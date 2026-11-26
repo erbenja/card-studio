@@ -1,0 +1,13 @@
+# dependencies / build artifacts
+node_modules/
+generator/bin/
+
+# generated cards (regenerate with the commands in generator/README.md)
+generator/output/
+generator/testdata/
+generator/demo/
+generator/rendered/
+results.json
+art-crops/
+
+.DS_Store

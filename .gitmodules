@@ -1,0 +1,3 @@
+[submodule "cardconjurer"]
+	path = cardconjurer
+	url = https://github.com/Investigamer/cardconjurer.git
