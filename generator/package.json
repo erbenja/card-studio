@@ -1,22 +1,30 @@
 {
   "name": "mtg-card-generator",
   "version": "1.0.0",
+  "description": "Generate, OCR and re-render MTG-style cards with a local Card Conjurer",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "build:ocr": "swiftc -O tools/ocr.swift -o bin/ocr",
     "postinstall": "npm run build:ocr",
-    "generate": "node generate.mjs",
-    "extract": "node extract.mjs",
-    "render": "node render.mjs",
-    "eval": "node eval.mjs",
-    "studio": "node server.mjs"
+    "generate": "node cli/generate.js",
+    "extract": "node cli/extract.js",
+    "render": "node cli/render.js",
+    "eval": "node cli/eval.js",
+    "examples": "node cli/examples.js",
+    "migrate-store": "node cli/migrate-store.js",
+    "compact-cc": "node tools/compact-cardconjurer.js",
+    "studio": "node server/main.js",
+    "test": "node --test 'test/*.test.js'"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": "Generate, OCR and re-render MTG-style cards with a local Card Conjurer",
   "dependencies": {
     "playwright": "^1.65.1",
     "sharp": "^0.35.5"
   },
-  "private": true
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
 }

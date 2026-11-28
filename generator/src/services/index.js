@@ -1,0 +1,34 @@
+// Wires the services together. Each gets only the stores and services it needs.
+import { UploadService } from './upload-service.js';
+import { ArtPlacementService } from './art-placement-service.js';
+import { RenderService } from './render-service.js';
+import { CardService } from './card-service.js';
+import { ArtLibraryService } from './art-library-service.js';
+import { ArtMatchingService } from './art-matching-service.js';
+import { PairingService } from './pairing-service.js';
+import { ExtractService } from './extract-service.js';
+import { ExportService } from './export-service.js';
+import { AssetService } from './asset-service.js';
+import { StudioInfoService } from './studio-info-service.js';
+
+/**
+ * @param {{config, store, engine, ocr, ccRoot}} deps  engine: Card Conjurer renderer; ocr: OCR server or null
+ */
+export function createServices({ config, store, engine, ocr, ccRoot }) {
+  const { blobs } = store;
+  const uploads = new UploadService({ uploads: blobs.uploads });
+  const placement = new ArtPlacementService({ tmpDir: config.dirs.tmp });
+  const render = new RenderService({ engine, placement, uploads });
+  const cards = new CardService({ cards: store.cards, cardImages: blobs.cardImages, renderer: render });
+  let matcher = null;
+  const library = new ArtLibraryService({ art: store.art, uploads: blobs.uploads, artThumbs: blobs.artThumbs, onRemove: (id) => matcher?.forget(id) });
+  matcher = new ArtMatchingService({ library, uploads });
+  const pairing = new PairingService({ matcher, library, placement, uploads, cards });
+  return {
+    uploads, render, cards, library, pairing,
+    extract: new ExtractService({ ocr, uploads, pairing, library, workDir: config.workspace, cropsDir: config.dirs.crops }),
+    exports: new ExportService({ cards: store.cards, cardImages: blobs.cardImages }),
+    assets: new AssetService({ uiDir: config.uiDir, ccRoot }),
+    info: new StudioInfoService({ ocrAvailable: !!ocr }),
+  };
+}

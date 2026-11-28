@@ -1,6 +1,7 @@
 # MTG card generator / extractor (Card Conjurer, local)
 
-Drives the local `../cardconjurer` app (a git submodule: `git submodule update --init` after cloning) in headless Chrome. Requires macOS (Vision OCR), Google Chrome, Node 20, Xcode CLT (`swiftc`).
+Drives a local Card Conjurer in headless Chrome: `../cardconjurer-compact` if present, else the full `../cardconjurer`
+(a git submodule: `git submodule update --init` after cloning), or the folder in `CC_ROOT`. Requires macOS (Vision OCR), Google Chrome, Node 22.13+ (24 recommended, see `.node-version`), Xcode CLT (`swiftc`).
 
 ```
 npm install            # also builds bin/ocr (Apple Vision OCR helper)
@@ -8,7 +9,8 @@ npm install            # also builds bin/ocr (Apple Vision OCR helper)
 
 ## Card Studio (web UI)
 ```
-npm run studio          # or: node server.mjs [--port 4300] [--jobs 2]  ->  http://127.0.0.1:4300
+npm run studio          # or: node server/main.js [--port 4300] [--jobs 2] [--store sqlite|files] [--workspace dir]
+                        #  ->  http://127.0.0.1:4300
 ```
 - **Create** a card: frame (regular/borderless), name, mana cost, type, rules, flavor, P/T, art, collector info
   and set symbol. The preview re-renders as you type (~0.3–0.4 s); symbol buttons insert `{W}`, `{T}`, … at the cursor.
@@ -46,17 +48,37 @@ npm run studio          # or: node server.mjs [--port 4300] [--jobs 2]  ->  http
   placed where it sits on the card. The list shows which art each card got. So you can process a batch of card images
   first and add their art afterwards, in any order.
 
-Runs only on this machine (bound to 127.0.0.1). Uploads and saved cards live in `workspace/` (git-ignored);
-the current card is also kept in the browser between visits.
+Runs only on this machine (bound to 127.0.0.1). Uploads and saved cards live in `workspace/` (git-ignored;
+`WORKSPACE=dir` or `--workspace dir` uses another folder); the current card is also kept in the browser between visits.
+
+**Storage.** Card and art-library records are kept by a store backend; images (uploads, renders, thumbnails) are plain
+files in the workspace for every backend.
+- `STORE=sqlite` (default): `workspace/studio.db` (built-in `node:sqlite`). When the Studio creates the database it
+  imports any existing `cards/<id>.json` and `art-library.json` once; those files are left as they are.
+- `STORE=files`: `cards/<id>.json` and `art-library.json`. `npm run migrate-store -- --from sqlite --to files` copies
+  records back (safe to re-run, images are not touched).
+
+**Compact Card Conjurer.** The full Card Conjurer checkout is ~8 GB (5.6 GB of it git history). `npm run compact-cc`
+copies only what the generator uses into `../cardconjurer-compact` (~72 MB): the creator page and scripts, fonts, mana
+symbols, and the M15 regular and borderless frame images (every color, crowns, P/T, holo stamps). It is used
+automatically once built, so a server deployment needs only that folder. Re-run it after updating Card Conjurer; after
+adding a template, add its frame folders to `tools/compact-cardconjurer.js`. `CC_ROOT=../cardconjurer` forces the
+full checkout.
+
+## Architecture
+Endpoints → services → data, with pure domain rules and the rendering/OCR engines underneath; records in JSON files or
+SQLite, images as files. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for layers, rules, the data interfaces,
+configuration, logging (`LOG_LEVEL`, `LOG_FORMAT=json`) and how to add endpoints, services or a database backend.
+`npm test` runs the test suite.
 
 ## 1. Generate random sample cards
 ```
-node generate.mjs [count] [outDir] [seed] [--template regular|borderless] [--jobs N]   # -> outDir/*.png + cards.json
+node cli/generate.js [count] [outDir] [seed] [--template regular|borderless] [--jobs N]   # -> outDir/*.png + cards.json
 ```
 
 ## 2. Extract text from card images
 ```
-node extract.mjs <imagesDir|image...> [--out results.json] [--crops dir] [--jobs N] [--debug] [--profile]
+node cli/extract.js <imagesDir|image...> [--out results.json] [--crops dir] [--jobs N] [--debug] [--profile]
 ```
 For each image (PNG/JPG/WebP…, any resolution, card aspect ratio, M15-style frame) it writes to `results.json`:
 `name`, `mana` (e.g. `{2}{W}`), `type`, `oracle` (rules, one ability per line), `flavor`,
@@ -72,7 +94,7 @@ from the source's border), `artCrop` (art cut from the source), `warnings`.
 
 ## 3. Re-render in high quality with full-resolution art
 ```
-node render.mjs results.json [--art <dir>] [--out <dir>] [--template regular|borderless] [--no-fallback] [--jobs N] [--autofit]
+node cli/render.js results.json [--art <dir>] [--out <dir>] [--template regular|borderless] [--no-fallback] [--jobs N] [--autofit]
 ```
 Art pairing (first match wins; names compared case-insensitively ignoring spaces/punctuation):
 1. `"art": "path/to/file.png"` on the card in results.json
@@ -85,7 +107,7 @@ Output is 2010×2814 PNG plus `rendered.json` listing which art each card used. 
 1704×1246 art window is flagged as upscaled. Unpaired art files are listed at the end.
 
 ### Art position
-Hi-res art is placed exactly where it sits on the source card: `lib/place-art.mjs` finds the scale and offset
+Hi-res art is placed exactly where it sits on the source card: `src/engines/place-art.js` finds the scale and offset
 by matching the art against an art-only area of the source image (~1 s per card) and saves them as
 `artPlacement` (`x`, `y` = top-left as card fractions, `scale` = card px per art px, `score` = match quality)
 in `rendered.json`. Copy `artPlacement` onto a card in results.json to fix or hand-tune it. If the art file is
@@ -100,7 +122,7 @@ R 0042   CUSTOM CARD                                  © 2026
 MTGCS • EN ￮ JJ
 ```
 - Fields come from the card's `footer` in results.json (`rarity`, `number`, `set`, `language`, `artist`, `year`,
-  `note`, `copyright`). `extract.mjs` reads them from the source footer. Small-caps artist names are often misread;
+  `note`, `copyright`). `extract.js` reads them from the source footer. Small-caps artist names are often misread;
   a warning says so. Edit results.json to fix them.
 - Flags override them for all cards: `--set CODE --rarity C|U|R|M|S --year YYYY --language EN --artist NAME
   --note TEXT --copyright TEXT`. `--number auto` numbers cards without a number 0001, 0002…
@@ -117,15 +139,15 @@ MTGCS • EN ￮ JJ
 
 Card Conjurer's autoFrame picks the color from the mana cost and type: W/U/B/R/G, gold (3+ colors), split
 pinlines for two-color and hybrid, artifact, colorless and land. Legendary cards get a crown (floating crown on
-borderless). `render.mjs` uses each card's `template` field unless `--template` is given.
+borderless). `render.js` uses each card's `template` field unless `--template` is given.
 Portrait art suits `borderless`.
 
 Rules text is set like printed cards rather than Card Conjurer's defaults: text area, maximum size, leading and the
 paragraph and flavor-divider gaps were tuned against scans of real M15 cards rendered with the same text (same line
-breaks, line widths within ~10 px, positions within ~6 px). See `RULES_INSET` in `lib/cardconjurer.mjs`. Reminder text
+breaks, line widths within ~10 px, positions within ~6 px). See `RULES_INSET` in `src/engines/cardconjurer.js`. Reminder text
 `(…)` and ability words (`Landfall — …`) are italicized automatically unless the text already has `{i}` tags.
 
-`node examples.mjs <art> [--template borderless] [--out dir] [--jobs N]` renders every color as a regular and a legendary
+`node cli/examples.js <art> [--template borderless] [--out dir] [--jobs N]` renders every color as a regular and a legendary
 card (some with flavor text, all with footers; rarities cycle C/U/R/M), plus `contact-sheet.png`.
 See `examples/borderless/` and `examples/regular/`.
 
@@ -142,18 +164,18 @@ Measured on a 10-core Apple Silicon Mac:
   Card Conjurer's per-image redraws are suppressed while frames load, so each card is drawn once.
 - Extraction runs cards in worker threads, each with one long-running Vision OCR process (`bin/ocr --serve`).
   Mana symbols are matched only where a cheap disc check (rim colour vs surroundings) passes.
-- `--jobs 1` runs everything sequentially; `extract.mjs --profile` prints per-phase timings.
+- `--jobs 1` runs everything sequentially; `extract.js --profile` prints per-phase timings.
 
 ## Accuracy check
-`node eval.mjs <truth cards.json> <results.json>` compares extraction with `generate.mjs` ground truth.
+`node cli/eval.js <truth cards.json> <results.json>` compares extraction with `cli/generate.js` ground truth.
 Generated images are not committed; the seed makes them reproducible:
 ```
-node generate.mjs 12 ./testdata 2024
-node extract.mjs testdata --out testdata/results.json
-node eval.mjs testdata/cards.json testdata/results.json   # 12/12 on every field
+node cli/generate.js 12 ./testdata 2024
+node cli/extract.js testdata --out testdata/results.json
+node cli/eval.js testdata/cards.json testdata/results.json   # 12/12 on every field
 
-node tools/italic-fixtures.mjs testdata-italic             # flavor/italic edge cases (ability words, reminder text…)
-node extract.mjs testdata-italic --out testdata-italic/results.json
-node eval.mjs testdata-italic/cards.json testdata-italic/results.json
+node tools/italic-fixtures.js testdata-italic             # flavor/italic edge cases (ability words, reminder text…)
+node cli/extract.js testdata-italic --out testdata-italic/results.json
+node cli/eval.js testdata-italic/cards.json testdata-italic/results.json
 ```
-`node tools/imgdiff.mjs <dirA> <dirB>` pixel-compares two render runs.
+`node tools/imgdiff.js <dirA> <dirB>` pixel-compares two render runs.

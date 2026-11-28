@@ -1,0 +1,113 @@
+// End-to-end: starts the Studio on a temporary workspace (once per store backend) and exercises every endpoint.
+// Needs Chrome (Card Conjurer renderer); the extract step also needs the OCR helper (skipped without it).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+async function startStudio(store, port) {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), `studio-${store}-`));
+  const proc = spawn(process.execPath, ['server/main.js', '--port', String(port), '--jobs', '1'], { cwd: ROOT, env: { ...process.env, WORKSPACE: ws, STORE: store }, stdio: ['ignore', 'pipe', 'inherit'] });
+  await new Promise((resolve, reject) => {
+    proc.stdout.on('data', (d) => { if (String(d).includes('running at')) resolve(); });
+    proc.on('exit', (code) => reject(new Error(`studio exited (${code})`)));
+  });
+  return { ws, stop: () => { proc.kill(); fs.rmSync(ws, { recursive: true, force: true }); } };
+}
+
+/** Structured noise: correlates well with itself after scaling, nothing else in the library looks like it. */
+const testArt = () => sharp({ create: { width: 160, height: 120, channels: 3, noise: { type: 'gaussian', mean: 128, sigma: 70 } } })
+  .resize(1600, 1200, { kernel: 'cubic' }).blur(6).png().toBuffer();
+
+for (const [k, store] of ['files', 'sqlite'].entries()) {
+  test(`studio API (${store} store)`, { timeout: 180_000 }, async (t) => {
+    const port = 4390 + k;
+    const studio = await startStudio(store, port);
+    t.after(studio.stop);
+    const url = (p) => `http://127.0.0.1:${port}${p}`;
+    const json = async (p, opts = {}) => {
+      const r = await fetch(url(p), opts.body && !(opts.body instanceof Buffer) ? { ...opts, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(opts.body) } : opts);
+      return { status: r.status, body: r.headers.get('content-type')?.startsWith('application/json') ? await r.json() : Buffer.from(await r.arrayBuffer()), headers: r.headers };
+    };
+
+    const config = (await json('/api/config')).body;
+    assert.deepEqual(Object.keys(config.templates), ['regular', 'borderless']);
+    assert.equal((await fetch(url('/'))).status, 200);
+    assert.equal((await json('/api/nothing')).status, 404);
+
+    const art = await testArt();
+    const up = await json('/api/upload?name=art.png', { method: 'POST', body: art });
+    assert.equal(up.status, 200); assert.match(up.body.id, /^[a-f0-9]{32}\.png$/);
+    assert.equal((await json('/api/upload?name=a.txt', { method: 'POST', body: Buffer.from('x') })).status, 415);
+    assert.equal((await json('/api/upload?name=a.png', { method: 'POST', body: Buffer.from('x') })).status, 415);
+    assert.equal((await json(`/api/file/${up.body.id}`)).body.length, art.length);
+
+    // render + save a card with that art
+    const card = { name: 'Test Drake', mana: '{2}{U}', type: 'Creature — Drake', oracle: 'Flying', flavor: '', pt: '2/2', template: 'regular',
+      artId: up.body.id, artMode: 'fit', artScale: 1, artOffsetX: 0, artOffsetY: 0, footerOn: true, footer: {} };
+    const preview = await json('/api/render', { method: 'POST', body: { card } });
+    assert.equal(preview.headers.get('content-type'), 'image/png');
+    const saved = (await json('/api/cards', { method: 'POST', body: { card } })).body;
+    assert.match(saved.id, /^[a-f0-9]{16}$/);
+    assert.equal((await json('/api/cards')).body.length, 1);
+    assert.equal((await json(`/api/cards/${saved.id}`)).body.card.name, 'Test Drake');
+    const png = (await json(`/api/cards/${saved.id}/png`)).body;
+    assert.equal((await sharp(png).metadata()).width, 2010);
+    assert.equal((await json(`/api/cards/${saved.id}/thumb`)).headers.get('content-type'), 'image/webp');
+    assert.equal((await json('/api/cards/nope')).status, 400);
+    assert.equal((await json('/api/cards/0000000000000000')).status, 404);
+
+    // art library: add, duplicate, thumb
+    const lib = (await json('/api/art?name=Test%20Drake.png', { method: 'POST', body: art })).body;
+    assert.equal(lib.name, 'Test Drake.png');
+    assert.equal((await json('/api/art?name=again.png', { method: 'POST', body: art })).body.duplicate, true);
+    assert.equal((await json('/api/art')).body.length, 1);
+    assert.equal((await json(`/api/art/${lib.id}/thumb`)).headers.get('content-type'), 'image/webp');
+
+    // the rendered card as an uploaded card image: rank, pair, extract
+    const source = (await json('/api/upload?name=card.png', { method: 'POST', body: png })).body;
+    const ranked = (await json('/api/art/match', { method: 'POST', body: { sourceId: source.id, template: 'regular', name: 'Test Drake' } })).body;
+    assert.equal(ranked[0].id, lib.id);
+    assert.equal((await json('/api/art/pair', { method: 'POST', body: { sourceId: source.id, template: 'regular', name: '' } })).body.art.id, lib.id);
+    if (config.ocr) {
+      const ex = (await json('/api/extract', { method: 'POST', body: { id: source.id } })).body;
+      assert.equal(ex.card.name, 'Test Drake');
+      assert.equal(ex.card.oracle, 'Flying');
+      assert.equal(ex.art.id, lib.id);
+      assert.equal(ex.librarySize, 1);
+    }
+    // a saved card opened from the image but without art → needsArt → pair fills it in
+    const orphan = (await json('/api/cards', { method: 'POST', body: { card: { ...card, artId: null, sourceId: source.id, sourceTemplate: 'regular', artMode: 'match' } } })).body;
+    assert.equal((await json('/api/cards')).body.find((c) => c.id === orphan.id).needsArt, true);
+    assert.equal((await json(`/api/cards/${orphan.id}/pair`, { method: 'POST' })).body.art.id, lib.id);
+    assert.equal((await json(`/api/cards/${orphan.id}`)).body.card.artId, lib.id);
+    assert.equal((await json(`/api/cards/${saved.id}/pair`, { method: 'POST' })).status, 400); // not opened from an image
+
+    // bulk edit
+    assert.deepEqual((await json(`/api/cards/${saved.id}/patch`, { method: 'POST', body: { template: 'borderless', footer: { set: 'TST', number: '007' } } })).body, { ok: true });
+    const patched = (await json(`/api/cards/${saved.id}`)).body.card;
+    assert.equal(patched.template, 'borderless'); assert.equal(patched.footer.set, 'TST'); assert.equal(patched.footer.number, '007');
+    assert.equal((await json(`/api/cards/${saved.id}/patch`, { method: 'POST', body: { template: 'weird' } })).status, 400);
+
+    // zip
+    const z = await json('/api/cards/zip', { method: 'POST', body: { ids: [saved.id, orphan.id, '0000000000000000'] } });
+    assert.equal(z.headers.get('content-type'), 'application/zip');
+    assert.equal(z.body.subarray(0, 2).toString(), 'PK');
+    assert.equal((await json('/api/cards/zip', { method: 'POST', body: { ids: [] } })).status, 400);
+
+    // delete
+    assert.deepEqual((await json(`/api/art/${lib.id}`, { method: 'DELETE' })).body, { ok: true });
+    assert.equal((await json(`/api/art/${lib.id}`, { method: 'DELETE' })).status, 404);
+    assert.equal((await json('/api/art')).body.length, 0);
+    await json(`/api/cards/${orphan.id}`, { method: 'DELETE' });
+    assert.equal((await json(`/api/cards/${orphan.id}`)).status, 404);
+    assert.equal((await json(`/api/cards/${orphan.id}/png`)).status, 404);
+    assert.equal((await json('/api/cards')).body.length, 1);
+  });
+}

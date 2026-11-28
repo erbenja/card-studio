@@ -1,0 +1,57 @@
+// Build a compact copy of Card Conjurer with only what the generator uses: the creator page and its scripts, fonts,
+// mana symbols, and the frame images of the M15 regular and borderless packs (every color, legendary crowns,
+// P/T boxes, holo stamps). The full checkout is ~8 GB (5.6 GB of it git history); the compact copy is ~70 MB and is
+// enough for rendering, the Studio's symbol picker and OCR symbol matching.
+// Usage: node tools/compact-cardconjurer.js [--from ../cardconjurer] [--to ../cardconjurer-compact]
+// Re-running replaces the target folder. After adding a template (src/domain/templates.js), add its pack's
+// frame folders to DIRS below.
+import fs from 'node:fs';
+import path from 'node:path';
+import { ROOT } from '../src/config.js';
+import { TEMPLATES } from '../src/domain/templates.js';
+import { createLogger } from '../src/util/logger.js';
+
+const log = createLogger('compact', { plain: true });
+const args = process.argv.slice(2);
+const opt = (name, def) => { const i = args.indexOf(name); return i < 0 ? def : args[i + 1]; };
+const from = path.resolve(opt('--from', path.join(ROOT, '..', 'cardconjurer')));
+const to = path.resolve(opt('--to', path.join(ROOT, '..', 'cardconjurer-compact')));
+
+// Whole folders: page code, fonts (all are loaded up front), mana symbols (the Studio and OCR use every one), and the
+// frame folders autoFrame builds paths into for the two packs.
+const DIRS = [
+  'core', 'creator', 'css', 'js', 'fonts', 'img/manaSymbols',
+  'img/frames/m15/regular', 'img/frames/m15/crowns', 'img/frames/m15/innerCrowns',
+  'img/frames/m15/borderless', 'img/frames/m15/holoStamps',
+];
+// Single files the page loads at start-up (found by tracing every request during renders).
+const FILES = [
+  'index.html', 'README.md',
+  'img/black.png', 'img/blank.png', 'img/blankThumb.png', 'img/blackThumb.png', 'img/lowpolyBackground.svg',
+  'img/samples/sample1.png', 'img/samples/sample2.png', 'img/samples/sample3.png',
+  'img/frames/cornerCutout.png', 'img/frames/maskMiddleThird.png', 'img/frames/maskRightHalf.png', 'img/frames/serial.png',
+];
+
+if (!fs.existsSync(path.join(from, 'creator', 'index.html'))) { log.error(`No Card Conjurer checkout at ${from}`); process.exit(1); }
+if (path.relative(from, to) === '' || !path.relative(from, to).startsWith('..')) { log.error('--to must be outside --from'); process.exit(1); }
+
+// Every image a used frame pack references directly (packs may point into other folders, e.g. genericShowcase).
+const packFiles = Object.values(TEMPLATES).flatMap(({ pack }) => {
+  const src = fs.readFileSync(path.join(from, 'js/frames', `pack${pack}.js`), 'utf8');
+  return [...src.matchAll(/['"`]\/(img\/[^'"`$]+\.(?:png|svg|jpg))['"`]/g)].map((m) => m[1]);
+});
+
+fs.rmSync(to, { recursive: true, force: true });
+const copy = (rel) => {
+  const src = path.join(from, rel);
+  if (!fs.existsSync(src)) { log.warn(`missing in source: ${rel}`); return; }
+  fs.cpSync(src, path.join(to, rel), { recursive: true });
+};
+DIRS.forEach(copy);
+[...new Set([...FILES, ...packFiles])].forEach(copy);
+// Thumbnails sit next to the frames that the creator lists.
+for (const rel of packFiles) { const thumb = rel.replace(/\.png$/, 'Thumb.png'); if (fs.existsSync(path.join(from, thumb))) copy(thumb); }
+
+const size = (dir) => fs.readdirSync(dir, { withFileTypes: true, recursive: true })
+  .filter((e) => e.isFile()).reduce((n, e) => n + fs.statSync(path.join(e.parentPath, e.name)).size, 0);
+log.info(`Compact Card Conjurer written to ${to} (${(size(to) / 1e6).toFixed(1)} MB).`);
