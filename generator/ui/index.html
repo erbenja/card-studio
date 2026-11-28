@@ -13,7 +13,7 @@
     <div class="doc-title" id="docTitle">New card</div>
     <nav class="actions">
       <button id="btnNew" class="btn icon new" title="New card" aria-label="New card"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
-      <button id="btnOpen" class="btn ghost" title="Upload card images: one opens in the editor, several are processed as a batch (read, pair art, render, save)">Upload card</button>
+      <button id="btnOpen" class="btn ghost" title="Upload cards images: one opens in the editor, several are processed as a batch (read, pair art, render, save)">Upload cards</button>
       <button id="btnBatch" class="btn ghost small batch-chip" title="Show the batch in progress" hidden>Batch</button>
       <span class="sep"></span>
       <div class="btn-group" role="group" aria-label="Libraries">
@@ -226,6 +226,15 @@
     </div>
   </dialog>
 
+  <dialog class="confirm warnings" id="warnDlg" aria-labelledby="warnTitle">
+    <h2 id="warnTitle"></h2>
+    <div class="confirm-body" id="warnBody"></div>
+    <div class="row gap end">
+      <button class="btn ghost" id="warnOpen">Open card</button>
+      <button class="btn" id="warnClose">Close</button>
+    </div>
+  </dialog>
+
   <!-- ================= library ================= -->
   <dialog class="library" id="library">
     <div class="lib-head">
@@ -256,7 +265,7 @@
         <p class="lib-sub" id="artLibSub">Original art, kept here to pair with cards.</p>
       </div>
       <div class="row gap">
-        <button class="btn" id="btnArtSelect" title="Select art to delete">Select</button>
+        <button class="btn" id="btnArtSelect" title="Select art to download or delete">Select</button>
         <button class="btn" id="btnArtAdd">Add art…</button>
         <button class="btn ghost" id="btnArtLibClose">Close</button>
       </div>
@@ -271,6 +280,7 @@
       <span class="count" id="artSelCount">0 selected</span>
       <button class="btn small ghost" id="btnArtSelAll">Select all</button>
       <span class="grow"></span>
+      <button class="btn small" id="btnArtSelZip" disabled>Download</button>
       <button class="btn small danger" id="btnArtSelDel" disabled>Delete</button>
       <button class="btn small ghost" id="btnArtSelDone">Done</button>
     </div>

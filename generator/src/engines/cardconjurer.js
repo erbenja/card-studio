@@ -1,5 +1,5 @@
-// Drives a local Card Conjurer instance in headless Chrome and renders cards to PNG.
-import { chromium } from 'playwright';
+// Drives a local Card Conjurer instance in a browser page and renders cards to PNG. The page comes from a driver:
+// browsers/playwright.js (installed Chrome, the default) or browsers/electron.js (desktop app).
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -42,13 +42,6 @@ export function realCardRules(rules) { // rules text as on real cards: italics, 
   return oracle + rest;
 }
 
-// Headless Chrome rasterizes canvases through SwiftShader (software GL) by default: ~2 s per 2010x2814 card.
-// Use the real GPU instead: Metal on macOS (~0.3 s, visually identical; edge anti-aliasing differs slightly),
-// Direct3D 11 on Windows (Chrome falls back to software by itself if the GPU can't be used).
-// Override with CC_CHROME_ARGS (e.g. CC_CHROME_ARGS=" " for Chrome's defaults).
-const GPU_ARGS = { darwin: '--use-angle=metal', win32: '--use-angle=d3d11' };
-const chromeArgs = () => (process.env.CC_CHROME_ARGS !== undefined ? process.env.CC_CHROME_ARGS
-  : GPU_ARGS[process.platform] ? `${GPU_ARGS[process.platform]} --enable-gpu-rasterization --ignore-gpu-blocklist` : '').split(' ').filter(Boolean);
 const MIME = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif',
   '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -56,13 +49,15 @@ const MIME = {
   '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf',
 };
 
-// Static file server for the Card Conjurer folder, shared by all Chrome instances (no Python needed).
-async function startServer(ccRoot) {
+// Static file server for the Card Conjurer folder, shared by all pages (no Python needed). Local files the cards use
+// (art, set symbols) are exposed under /__file/<id>/<name>; only files registered in `files` can be reached that way.
+async function startServer(ccRoot, files) {
   const root = path.resolve(ccRoot);
   const server = http.createServer((req, res) => {
     let file;
     try { file = path.resolve(root, '.' + decodeURIComponent(new URL(req.url, 'http://x').pathname)); } catch { res.writeHead(400).end(); return; }
-    if (file !== root && !file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; } // stay inside the folder
+    if (req.url.startsWith('/__file/')) file = files.get(req.url.slice('/__file/'.length).split('/')[0]) || path.join(root, '__file-not-registered__');
+    else if (file !== root && !file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; } // stay inside the folder
     fs.stat(file, (err, st) => {
       if (!err && st.isDirectory()) { file = path.join(file, 'index.html'); st = fs.existsSync(file) ? fs.statSync(file) : null; }
       if (err || !st) { res.writeHead(404).end(); return; }
@@ -75,15 +70,17 @@ async function startServer(ccRoot) {
 }
 
 /**
- * Open Card Conjurer for rendering. With jobs > 1, N independent headless Chrome instances share one
- * server and render() calls are spread over them (each Chrome has its own renderer main thread).
+ * Open Card Conjurer for rendering. With jobs > 1, N independent pages (each with its own renderer process) share one
+ * server and render() calls are spread over them. `driver`: a page driver (default: Playwright + installed Chrome).
  * Returns { render(card, opts) -> Promise<PNG Buffer>, close(), jobs }.
  */
-export async function openCardConjurer({ ccRoot = CC_ROOT, verbose = false, jobs = 1 } = {}) {
-  const server = await startServer(ccRoot);
+export async function openCardConjurer({ ccRoot = CC_ROOT, verbose = false, jobs = 1, driver = null } = {}) {
+  driver ??= (await import('./browsers/playwright.js')).playwrightDriver; // loaded lazily: the desktop app ships without Playwright
+  const files = new Map(); // /__file/<id> → local path
+  const server = await startServer(ccRoot, files);
   let instances;
   try {
-    instances = await Promise.all(Array.from({ length: Math.max(1, jobs) }, () => openInstance(server.base, verbose)));
+    instances = await Promise.all(Array.from({ length: Math.max(1, jobs) }, () => openInstance(server.base, files, driver, verbose)));
   } catch (e) { server.close(); throw e; }
   const idle = [...instances], waiting = [];
   async function render(c, opts) {
@@ -98,32 +95,16 @@ export async function openCardConjurer({ ccRoot = CC_ROOT, verbose = false, jobs
   return { render, close, jobs: instances.length };
 }
 
-async function openInstance(base, verbose) {
-  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: chromeArgs() });
-  const page = await browser.newPage({ viewport: { width: 1600, height: 1200 } });
-  page.on('pageerror', (e) => {
-    // Card Conjurer re-declares a couple of globals when htmx swaps the creator in; harmless.
-    if (verbose || !/has already been declared/.test(e.message)) log.warn('Card Conjurer page error', { message: e.message });
-  });
-
-  // Local files (art) are exposed to the page under /__file/<id>/<name>; external requests are blocked.
-  const files = new Map();
-  await page.route('**/*', async (route) => {
-    const url = route.request().url();
-    if (url.startsWith(`${base}/__file/`)) {
-      const id = url.slice(`${base}/__file/`.length).split('/')[0];
-      const file = files.get(id);
-      if (!file) return route.fulfill({ status: 404 });
-      return route.fulfill({ status: 200, contentType: MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', body: fs.readFileSync(file) });
-    }
-    return url.startsWith(base) ? route.continue() : route.abort();
-  });
+async function openInstance(base, files, driver, verbose) {
+  // Card Conjurer re-declares a couple of globals when htmx swaps the creator in; harmless.
+  const onError = (message) => { if (verbose || !/has already been declared/.test(message)) log.warn('Card Conjurer page error', { message }); };
+  // External requests are blocked by the driver; the page only talks to the local server.
+  const page = await driver.openPage({ base, viewport: { width: 1600, height: 1200 }, onError });
 
   // The creator is an htmx fragment loaded into the root page.
-  await page.goto(`${base}/`, { waitUntil: 'load' });
-  await page.waitForFunction(() => window.htmx && window.bindInputs);
+  await page.waitFor(() => window.htmx && window.bindInputs);
   await page.evaluate(() => htmx.trigger(document.body, 'doCreate'));
-  await page.waitForFunction(() => window.card && card.text && card.text.title && card.version === 'm15Regular', null, { timeout: 30000 });
+  await page.waitFor(() => window.card && card.text && card.text.title && card.version === 'm15Regular', 30000);
   // Fonts load lazily on first use, so document.fonts.ready alone resolves before any card font is loaded;
   // load every @font-face up front (all local files) so the first card renders like the rest.
   const fontInfo = await page.evaluate(async () => {
@@ -286,8 +267,5 @@ async function openInstance(base, verbose) {
     return png;
   }
 
-  async function close() {
-    await browser.close();
-  }
-  return { render, close };
+  return { render, close: () => page.close() };
 }

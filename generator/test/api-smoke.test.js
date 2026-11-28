@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
@@ -40,6 +41,10 @@ for (const [k, store] of ['files', 'sqlite'].entries()) {
     assert.deepEqual(Object.keys(config.templates), ['regular', 'borderless']);
     assert.equal((await fetch(url('/'))).status, 200);
     assert.equal((await json('/api/nothing')).status, 404);
+    // DNS rebinding: a request carrying a foreign Host header is refused
+    const hostStatus = (host) => new Promise((resolve, reject) => http.get({ host: '127.0.0.1', port, path: '/api/config', headers: { Host: host } }, (r) => { r.resume(); resolve(r.statusCode); }).on('error', reject));
+    assert.equal(await hostStatus('evil.example:' + port), 403);
+    assert.equal(await hostStatus('localhost:' + port), 200);
 
     const art = await testArt();
     const up = await json('/api/upload?name=art.png', { method: 'POST', body: art });
@@ -69,6 +74,16 @@ for (const [k, store] of ['files', 'sqlite'].entries()) {
     assert.equal((await json('/api/art?name=again.png', { method: 'POST', body: art })).body.duplicate, true);
     assert.equal((await json('/api/art')).body.length, 1);
     assert.equal((await json(`/api/art/${lib.id}/thumb`)).headers.get('content-type'), 'image/webp');
+    // art download: one original with its name, several as a ZIP
+    const one = await json(`/api/art/${lib.id}/download`);
+    assert.equal(one.headers.get('content-type'), 'image/png');
+    assert.match(one.headers.get('content-disposition'), /filename="Test Drake\.png"/);
+    assert.equal(one.body.length, art.length);
+    const az = await json('/api/art/zip', { method: 'POST', body: { ids: [lib.id, 'f'.repeat(32) + '.png'] } });
+    assert.equal(az.headers.get('content-type'), 'application/zip');
+    assert.ok(az.body.includes(Buffer.from('Test Drake.png')));
+    assert.equal((await json('/api/art/zip', { method: 'POST', body: { ids: ['f'.repeat(32) + '.png'] } })).status, 404);
+    assert.equal((await json(`/api/art/${'f'.repeat(32)}.png/download`)).status, 404);
 
     // the rendered card as an uploaded card image: rank, pair, extract
     const source = (await json('/api/upload?name=card.png', { method: 'POST', body: png })).body;

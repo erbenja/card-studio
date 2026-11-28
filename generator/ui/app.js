@@ -406,12 +406,16 @@ async function loadCard(id, { warnings = [], artNote = '' } = {}) {
   view = card.sourceId ? 'split' : 'new';
   lib.close(); batchDlg.close(); fillForm(); showNotes(); saveDraft(); render();
 }
-async function downloadZip(ids, filename) {
-  const blob = await (await api('/api/cards/zip', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) })).blob();
+function saveAs(href, filename = '') {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = filename;
+  a.href = href; a.download = filename; // empty: the server's file name (Content-Disposition)
   document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function downloadZip(ids, filename, endpoint = '/api/cards/zip') {
+  const blob = await (await api(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) })).blob();
+  const href = URL.createObjectURL(blob);
+  saveAs(href, filename);
+  setTimeout(() => URL.revokeObjectURL(href), 5000);
 }
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
 $('#libGrid').addEventListener('click', async (e) => {
@@ -546,7 +550,8 @@ function updateArtSel() {
   $('#btnArtSelect').hidden = artSelecting;
   const n = artSelected.size;
   $('#artSelCount').textContent = `${n} selected`;
-  $('#btnArtSelDel').disabled = !n;
+  $('#btnArtSelDel').disabled = $('#btnArtSelZip').disabled = !n;
+  $('#btnArtSelZip').textContent = n > 1 ? 'Download (ZIP)' : 'Download';
   $('#btnArtSelAll').textContent = n && n === artItems.length ? 'Select none' : 'Select all';
   for (const el of $('#artGrid').querySelectorAll('.art-item')) {
     el.classList.toggle('selected', artSelected.has(el.dataset.id));
@@ -720,6 +725,17 @@ $('#btnArtSelAll').addEventListener('click', () => {
   updateArtSel();
 });
 $('#btnArtSelDel').addEventListener('click', () => deleteArt([...artSelected]).catch((err) => toast(err.message, 'error')));
+// One piece of art downloads as its original file (original name); several as a ZIP.
+$('#btnArtSelZip').addEventListener('click', async (e) => {
+  const btn = e.currentTarget, ids = artItems.filter((i) => artSelected.has(i.id)).map((i) => i.id);
+  if (!ids.length) return;
+  btn.disabled = true;
+  try {
+    if (ids.length === 1) saveAs(`/api/art/${encodeURIComponent(ids[0])}/download`);
+    else { await downloadZip(ids, `art-${stamp()}.zip`, '/api/art/zip'); toast(`Downloading ${plural(ids.length, 'art file')}`); }
+  } catch (err) { toast(`Download failed: ${err.message}`, 'error'); }
+  finally { btn.disabled = !artSelected.size; }
+});
 $('#btnArtLibrary').addEventListener('click', openArtLibrary);
 $('#btnArtLib').addEventListener('click', openArtLibrary);
 $('#btnArtLibClose').addEventListener('click', () => artLib.close());
@@ -746,7 +762,7 @@ function updateRow(b) {
   el.title = b.status === 'done' ? 'Open in the editor' : '';
   const badges = b.status === 'done' ? [
     b.art ? `<span class="badge ok" title="${esc(b.art.name)}">art paired</span>` : '<span class="badge" title="No matching art in the art library">no art</span>',
-    b.warnings?.length ? `<span class="badge" title="${esc(b.warnings.join('\n'))}">${b.warnings.length} warning${b.warnings.length === 1 ? '' : 's'}</span>` : '',
+    b.warnings?.length ? `<button type="button" class="badge warn" data-warnings title="Show the warnings">${b.warnings.length} warning${b.warnings.length === 1 ? '' : 's'}</button>` : '',
   ].join('') : '';
   el.innerHTML = `
     <img src="${b.srcUrl}" alt="">
@@ -851,11 +867,29 @@ $('#btnBatchZip').addEventListener('click', async (e) => {
   catch (err) { toast(`Download failed: ${err.message}`, 'error'); }
   finally { btn.disabled = !batch.some((b) => b.status === 'done'); }
 });
+const openBatchCard = (b) => loadCard(b.id, { warnings: b.warnings || [], artNote: b.artNote }).catch((err) => toast(err.message, 'error'));
 $('#batchList').addEventListener('click', (e) => {
   const row = e.target.closest('.batch-row.done');
   const b = row && batch.find((x) => x.el === row);
-  if (b) loadCard(b.id, { warnings: b.warnings || [], artNote: b.artNote }).catch((err) => toast(err.message, 'error'));
+  if (!b) return;
+  if (e.target.closest('[data-warnings]')) { e.stopPropagation(); return showWarnings(b); }
+  openBatchCard(b);
 });
+
+// Recognition warnings of one batch card, listed in a modal (the badge only shows how many).
+const warnDlg = $('#warnDlg');
+let warnCard = null;
+function showWarnings(b) {
+  warnCard = b;
+  $('#warnTitle').textContent = `${plural(b.warnings.length, 'warning')} · ${b.card?.name || b.fileName}`;
+  $('#warnBody').innerHTML = `<p>Text recognition flagged these; check them in the editor.</p>
+    <ul class="warn-list">${b.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
+    <p class="file">${esc(b.fileName)}</p>`;
+  warnDlg.showModal();
+  $('#warnClose').focus();
+}
+$('#warnClose').addEventListener('click', () => warnDlg.close());
+$('#warnOpen').addEventListener('click', () => { warnDlg.close(); if (warnCard) openBatchCard(warnCard); });
 const batchDrop = $('#batchDrop');
 let batchDragDepth = 0;
 batchDrop.addEventListener('dragenter', (e) => { if (e.dataTransfer.types.includes('Files')) { batchDragDepth++; batchDrop.classList.add('dragging'); } });

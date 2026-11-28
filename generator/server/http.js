@@ -20,6 +20,9 @@ const BINARY = Symbol('binary');
 /** Raw response body with its content type (and extra headers, e.g. caching). */
 export const binary = (data, type, headers = {}) => ({ [BINARY]: true, data, type, headers });
 /** {data, type} from a service, optionally cacheable for `maxAge` seconds. */
+/** Content-Disposition for a download named `name` (ASCII fallback + UTF-8 name for accents and other scripts). */
+export const attachment = (name) => ({ 'Content-Disposition':
+  `attachment; filename="${name.replace(/[^\x20-\x7e]|["\\]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}` });
 export const file = ({ data, type }, maxAge) => binary(data, type, maxAge ? { 'Cache-Control': `max-age=${maxAge}` } : {});
 
 export function send(res, status, body) {

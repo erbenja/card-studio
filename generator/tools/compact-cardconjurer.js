@@ -3,6 +3,8 @@
 // P/T boxes, holo stamps). The full checkout is ~8 GB (5.6 GB of it git history); the compact copy is ~70 MB and is
 // enough for rendering, the Studio's symbol picker and OCR symbol matching.
 // Usage: node tools/compact-cardconjurer.js [--from ../cardconjurer] [--to ../cardconjurer-compact]
+//        node tools/compact-cardconjurer.js --list [--from dir]   print the paths used, as git sparse-checkout patterns
+//        (CI fetches only these: first without the frame packs present, then again once js/ is checked out).
 // Re-running replaces the target folder. After adding a template (src/domain/templates.js), add its pack's
 // frame folders to DIRS below.
 import fs from 'node:fs';
@@ -32,14 +34,22 @@ const FILES = [
   'img/frames/cornerCutout.png', 'img/frames/maskMiddleThird.png', 'img/frames/maskRightHalf.png', 'img/frames/serial.png',
 ];
 
-if (!fs.existsSync(path.join(from, 'creator', 'index.html'))) { log.error(`No Card Conjurer checkout at ${from}`); process.exit(1); }
+const list = args.includes('--list');
+if (!list && !fs.existsSync(path.join(from, 'creator', 'index.html'))) { log.error(`No Card Conjurer checkout at ${from}`); process.exit(1); }
 if (path.relative(from, to) === '' || !path.relative(from, to).startsWith('..')) { log.error('--to must be outside --from'); process.exit(1); }
 
 // Every image a used frame pack references directly (packs may point into other folders, e.g. genericShowcase).
 const packFiles = Object.values(TEMPLATES).flatMap(({ pack }) => {
-  const src = fs.readFileSync(path.join(from, 'js/frames', `pack${pack}.js`), 'utf8');
-  return [...src.matchAll(/['"`]\/(img\/[^'"`$]+\.(?:png|svg|jpg))['"`]/g)].map((m) => m[1]);
+  const file = path.join(from, 'js/frames', `pack${pack}.js`);
+  if (list && !fs.existsSync(file)) return [];
+  return [...fs.readFileSync(file, 'utf8').matchAll(/['"`]\/(img\/[^'"`$]+\.(?:png|svg|jpg))['"`]/g)].map((m) => m[1]);
 });
+
+if (list) { // non-cone sparse-checkout patterns: folders end with "/", thumbnails are matched by a wildcard
+  const pats = [...DIRS.map((d) => `/${d}/`), ...FILES.map((f) => `/${f}`), ...packFiles.flatMap((f) => [`/${f}`, `/${f.replace(/\.png$/, 'Thumb.png')}`])];
+  process.stdout.write([...new Set(pats)].join('\n') + '\n');
+  process.exit(0);
+}
 
 fs.rmSync(to, { recursive: true, force: true });
 const copy = (rel) => {

@@ -32,7 +32,8 @@ export async function createStore(config, backend = config.store, { importFiles 
       import('./sqlite/db.js'), import('./sqlite/card-repo.js'), import('./sqlite/art-repo.js')]);
     const fresh = !fs.existsSync(config.files.sqlite);
     const db = openDb(config.files.sqlite);
-    const store = { backend, cards: new SqliteCardRepo(db), art: new SqliteArtRepo(db), blobs, close: () => db.close() };
+    let closed = false; // closing twice would throw "database is not open"
+    const store = { backend, cards: new SqliteCardRepo(db), art: new SqliteArtRepo(db), blobs, close: () => { if (!closed) { closed = true; db.close(); } } };
     if (fresh && importFiles) {
       const n = await copyRecords(filesStore(config, blobs), store);
       if (n.cards || n.art) log.info('imported records from the files store', { cards: n.cards, art: n.art, db: config.files.sqlite });

@@ -14,3 +14,6 @@ art-crops/
 
 .DS_Store
 generator/workspace/
+
+# desktop app builds (npm run dist:mac / dist:win)
+generator/dist/

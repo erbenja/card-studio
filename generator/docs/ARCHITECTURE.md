@@ -1,9 +1,11 @@
 # Generator architecture
 
 The generator renders Magic-style cards with a local copy of Card Conjurer, reads finished card images back with OCR,
-and pairs them with their original full-resolution art. It has two front doors:
+and pairs them with their original full-resolution art. It has three front doors:
 
 - **Card Studio**: a local web app (`server/` + `ui/`) for editing, batch-processing and saving cards.
+- **Desktop app** (`desktop/`): the same Studio in an Electron window for macOS and Windows, rendering with
+  Electron's own Chromium.
 - **CLIs** (`cli/`): scripted generation, extraction, re-rendering, evaluation and store migration.
 
 Both use the same layers underneath.
@@ -15,14 +17,17 @@ The code is plain JavaScript ES modules: `"type": "module"` in `package.json`, `
 
 ```mermaid
 flowchart TD
-  UI["ui/ (browser)"] -->|HTTP JSON / images| R
+  UI["ui/ (browser or app window)"] -->|HTTP JSON / images| R
+  DESK["desktop/main.js<br/>Electron"] -->|startStudio| APP
+  MAIN["server/main.js"] -->|startStudio| APP
   subgraph server/
-    R[router.js] --> E["endpoints/*.js<br/>one handler per file"]
+    APP[app.js] --> R[router.js] --> E["endpoints/*.js<br/>one handler per file"]
   end
   CLI["cli/*.js"] --> S
   E --> S["src/services/<br/>one responsibility each"]
   S --> D["src/domain/<br/>pure rules + data"]
   S --> G["src/engines/<br/>Card Conjurer, OCR, extraction, placement"]
+  G --> BR["browsers/<br/>playwright.js · electron.js"]
   S --> DATA["src/data/<br/>repositories + blob stores"]
   DATA --> Q[("sqlite backend (default)<br/>studio.db")]
   DATA --> F[("files backend<br/>JSON")]
@@ -31,12 +36,12 @@ flowchart TD
 
 | Layer | Folder | Does | Never |
 |---|---|---|---|
-| Entrypoints | `server/main.js`, `cli/*.js` | read config/flags, build the object graph, print results | hold business rules |
+| Entrypoints | `server/main.js`, `desktop/main.js`, `cli/*.js` | read config/flags, pick the renderer and OCR, build the object graph (`server/app.js` `startStudio`), print results | hold business rules |
 | HTTP | `server/router.js`, `server/http.js` | match method + path, parse bodies, send JSON or bytes, map errors to status codes | know what a card is |
 | Endpoints | `server/endpoints/*.js` | read the request, call **one** service method, return its result | touch files, engines or stores |
 | Services | `src/services/*.js` | the application logic, one responsibility each | see `req`/`res`, know which backend stores records |
 | Domain | `src/domain/*.js` | pure functions and data: card record rules, templates, error types | do I/O |
-| Engines | `src/engines/*.js` | heavy algorithms: rendering in headless Chrome, Vision OCR, text extraction, art matching math | know about the Studio |
+| Engines | `src/engines/*.js` | heavy algorithms: rendering Card Conjurer in a browser page, OCR, text extraction, art matching math | know about the Studio |
 | Data | `src/data/` | persist records (repositories) and images (blob stores) | contain logic beyond storage |
 
 Dependencies point downwards only. Services get their collaborators through the constructor (wired in
@@ -89,7 +94,7 @@ the router turns them into `{ error }` responses.
 | `ArtMatchingService` | which library art a card image shows: fast visual ranking, then exact verification |
 | `PairingService` | pair art with an uploaded card image or a saved card, remember placements |
 | `ExtractService` | uploaded card image → editable card (OCR text, art crop, library match) |
-| `ExportService` | ZIP of several cards' PNGs with safe, unique names |
+| `ExportService` | downloads: cards' PNGs or art library originals as a ZIP, one art original, with safe, unique names |
 | `AssetService` | the web UI files and Card Conjurer's mana symbols |
 | `StudioInfoService` | what the UI needs to know (templates, card size, OCR availability) |
 
@@ -126,6 +131,29 @@ Blob keys are validated against strict patterns (no paths), so ids from requests
 interfaces, add a branch in `createStore`, and add the name to the loop in `test/store-contract.test.js`. No
 service or endpoint changes.
 
+## Renderer and OCR per platform
+
+`openCardConjurer({ driver })` renders through a **page driver**: `driver.openPage({ base, viewport, onError })` returns
+`{ evaluate(fn, arg), waitFor(fn, timeout), close() }`, and the driver blocks every request outside the local Card
+Conjurer server. Card Conjurer and the per-card files (art, set symbols under `/__file/<id>/`) come from one Node static
+server shared by all pages.
+
+| Driver | Used by | Browser |
+|---|---|---|
+| `browsers/playwright.js` (default, loaded lazily) | CLIs, tests, `npm run studio` | installed Google Chrome via Playwright |
+| `browsers/electron.js` | desktop app, `desktop/smoke.js` | hidden Electron windows (one renderer process each) |
+
+Both give the same pixels (verified within anti-aliasing on 48 cards). OCR is one JSON line protocol with a helper per
+platform (`src/engines/ocr.js`): `bin/ocr` (Apple Vision, `tools/ocr.swift`) on macOS, `tools/ocr.ps1` (Windows'
+built-in `Windows.Media.Ocr` through Windows PowerShell) on Windows. Windows reports word boxes only; each character gets
+its word's box, which the extractor already splits evenly.
+
+**Desktop app** (`desktop/main.js`): single instance; sets `CC_ROOT` / `OCR_BIN` to the app's resources folder when
+packaged, then imports the engines and calls `startStudio({ port: 0 })` with the Electron driver and the window loads
+the returned loopback URL. Workspace: Electron's `userData/workspace`. The router accepts only loopback `Host` headers,
+so web pages can't reach the API through DNS rebinding. Packaging: `electron-builder.yml` (Card Conjurer and the OCR
+helper as `extraResources`, sharp unpacked from the archive, ad-hoc macOS signature in `desktop/after-pack.cjs`).
+
 ## Configuration
 
 `src/config.js` reads flags and environment once; nothing else decides paths or backends.
@@ -137,6 +165,7 @@ service or endpoint changes.
 | store backend | `--store` | `STORE` | `sqlite` (`files` also available) |
 | workspace folder | `--workspace` | `WORKSPACE` | `./workspace` |
 | Card Conjurer folder | | `CC_ROOT` | `../cardconjurer-compact` if built, else `../cardconjurer` |
+| OCR helper | | `OCR_BIN` | `bin/ocr` (macOS), `tools/ocr.ps1` (Windows) |
 | log level | | `LOG_LEVEL` | `info` |
 | log format | | `LOG_FORMAT` (`pretty` / `json`) | `pretty` |
 
@@ -175,17 +204,18 @@ Extraction accuracy is measured separately with `cli/generate.js` + `cli/extract
 
 ```
 generator/
-  server/        main.js, router.js, http.js, endpoints/
+  desktop/       main.js (Electron app), smoke.js, switches.js, after-pack.cjs, icons/
+  server/        main.js, app.js (startStudio), router.js, http.js, endpoints/
   src/
     config.js
     domain/      card.js, templates.js, errors.js
     services/    *-service.js, index.js
     data/        index.js, blobs.js, copy-records.js, files/, sqlite/
-    engines/     cardconjurer, extract-card, extract-pool, extract-worker, ocr, symbols, place-art, art-window, setsymbol
+    engines/     cardconjurer, browsers/, extract-card, extract-pool, extract-worker, ocr, symbols, place-art, art-window, setsymbol
     util/        logger.js, pool.js, zip.js
   cli/           generate, extract, render, examples, eval, migrate-store
   ui/            the Studio's browser app (index.html, app.js, style.css)
-  tools/         ocr.swift (Vision OCR helper), compact-cardconjurer, imgdiff, italic-fixtures
+  tools/         ocr.swift / ocr.ps1 (OCR helpers), build-ocr, compact-cardconjurer, sharp-binaries, make-icons, imgdiff, italic-fixtures
   test/
   docs/          this document
 ```

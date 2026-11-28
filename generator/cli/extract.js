@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { createExtractPool } from '../src/engines/extract-pool.js';
-import { OCR_BIN } from '../src/engines/ocr.js';
+import { ocrAvailable } from '../src/engines/ocr.js';
 import { mapLimit } from '../src/util/pool.js';
 import { createLogger, configureLogging } from '../src/util/logger.js';
 
@@ -26,9 +26,9 @@ if (debug) { configureLogging({ level: 'debug' }); process.env.LOG_LEVEL = 'debu
 const profile = flag('--profile');
 const jobs = Math.max(1, parseInt(opt('--jobs', String(Math.max(1, os.cpus().length - 2))), 10));
 if (!args.length) { log.error('Usage: node cli/extract.js <imagesDir|image...> [--out results.json] [--crops dir] [--jobs N] [--debug] [--profile]'); process.exit(1); }
-if (!fs.existsSync(OCR_BIN)) {
+if (!ocrAvailable()) {
   log.error(process.platform === 'darwin' ? `OCR helper missing. Build it with:\n  npm run build:ocr`
-    : 'Text extraction needs macOS (Apple Vision OCR). Rendering and generating work on this system.');
+    : 'Text extraction needs macOS (Apple Vision) or Windows (built-in OCR). Rendering and generating work on this system.');
   process.exit(1);
 }
 const inputs = args.flatMap((a) => fs.statSync(a).isDirectory()

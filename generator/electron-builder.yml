@@ -1,0 +1,77 @@
+# Desktop app packaging (electron-builder). Build with `npm run dist:mac` (on a Mac) or `npm run dist:win`.
+# Unsigned builds for private distribution: see README "Desktop app" for opening them on macOS and Windows.
+appId: local.cardstudio.app
+productName: Card Studio
+copyright: Card Studio
+electronLanguages: [en, en-GB, cs]
+afterPack: desktop/after-pack.cjs
+directories:
+  output: dist
+  buildResources: desktop/icons
+
+# App code only: CLIs, tests, tools, docs and Playwright (CLI renderer) stay out. Listed per platform (a platform's
+# `files` replaces the top-level list), each with only its own sharp image libraries.
+
+# Read and executed from disk, so outside the app archive.
+extraResources:
+  - from: ../cardconjurer-compact
+    to: cardconjurer
+    filter: ["**/*", "!README.md"]
+
+# sharp's native libraries must be real files.
+asarUnpack:
+  - "**/node_modules/sharp/**/*"
+  - "**/node_modules/@img/**/*"
+
+mac:
+  category: public.app-category.graphics-design
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  icon: desktop/icons/icon.icns
+  files:
+    - package.json
+    - desktop/**/*
+    - server/**/*
+    - src/**/*
+    - ui/**/*
+    - "!desktop/icons/**/*"
+    - "!desktop/after-pack.cjs"
+    - "!**/node_modules/playwright/**"
+    - "!**/node_modules/playwright-core/**"
+    - "!**/node_modules/electron-builder/**"
+    - "!**/node_modules/@img/*win32*/**"
+  identity: null # no keychain certificate; desktop/after-pack.cjs signs ad-hoc. For a real Developer ID, set its name here and drop the hook
+  extraResources:
+    - from: bin/ocr
+      to: ocr
+
+dmg:
+  artifactName: Card-Studio-${version}-mac-${arch}.dmg
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: desktop/icons/icon.ico
+  files:
+    - package.json
+    - desktop/**/*
+    - server/**/*
+    - src/**/*
+    - ui/**/*
+    - "!desktop/icons/**/*"
+    - "!desktop/after-pack.cjs"
+    - "!**/node_modules/playwright/**"
+    - "!**/node_modules/playwright-core/**"
+    - "!**/node_modules/electron-builder/**"
+    - "!**/node_modules/@img/*darwin*/**"
+  extraResources:
+    - from: tools/ocr.ps1
+      to: ocr.ps1
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: Card-Studio-${version}-win-x64-setup.exe

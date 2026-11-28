@@ -62,9 +62,14 @@ export const fromExtraction = (r, { sourceId, cropId, artId }) => ({
 
 /** File name for a card PNG in downloads: safe characters, unique within `used` (a Set of lowercase names). */
 export function downloadName(card, used) {
-  const base = (card.name || 'card').trim().replace(/[\\/:*?"<>|\x00-\x1f]+/g, '_') || 'card';
-  let name = `${base}.png`;
-  for (let k = 2; used.has(name.toLowerCase()); k++) name = `${base} (${k}).png`;
+  return safeFileName(card.name, '.png', used, 'card');
+}
+
+/** File name safe on macOS and Windows from `stem` + `ext`, unique (case-insensitive) within `used` (a Set it adds to). */
+export function safeFileName(stem, ext, used, fallback = 'file') {
+  const base = String(stem || '').trim().replace(/[\\/:*?"<>|\x00-\x1f]+/g, '_') || fallback;
+  let name = `${base}${ext}`;
+  for (let k = 2; used.has(name.toLowerCase()); k++) name = `${base} (${k})${ext}`;
   used.add(name.toLowerCase());
   return name;
 }

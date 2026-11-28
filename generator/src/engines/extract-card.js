@@ -2,6 +2,7 @@
 // plus an art crop. Used by extract.js (directly or from worker threads).
 import sharp from 'sharp';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { findSymbols, textSlant } from './symbols.js';
 import { TEMPLATES } from '../domain/templates.js';
@@ -9,6 +10,14 @@ import { ocrOnce } from './ocr.js';
 import { createLogger } from '../util/logger.js';
 
 const log = createLogger('extract');
+
+// Windows' image decoder reads WebP/AVIF only with optional codecs installed: give its OCR a PNG copy of those.
+async function ocrReadable(file, ocr) {
+  if (process.platform !== 'win32' || /\.(png|jpe?g|bmp|gif|tiff?)$/i.test(file)) return ocr(file);
+  const png = path.join(os.tmpdir(), `card-ocr-${process.pid}-${Math.random().toString(36).slice(2)}.png`);
+  await sharp(file).png().toFile(png);
+  try { return await ocr(png); } finally { fs.rmSync(png, { force: true }); }
+}
 
 const W = 2010, H = 2814; // Card Conjurer's standard card size; images are normalized to it
 // Normalized layout of the M15 frame (matches Card Conjurer's m15Regular text boxes)
@@ -180,7 +189,7 @@ export async function extractCard(file, { outDir, cropsDir, debug = false, ocr =
   const { data, info } = await sharp(file).rotate().resize(W, H, { fit: 'fill' }).flatten({ background: '#000' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const img = { data, width: info.width, height: info.height, channels: info.channels };
   lap('decode');
-  const lines = toLines(await ocr(file));
+  const lines = toLines(await ocrReadable(file, ocr));
   lap('ocr');
   const inBand = (l, [a, b]) => l.cy > a * H && l.cy < b * H;
 

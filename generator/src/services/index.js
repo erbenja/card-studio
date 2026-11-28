@@ -27,7 +27,7 @@ export function createServices({ config, store, engine, ocr, ccRoot }) {
   return {
     uploads, render, cards, library, pairing,
     extract: new ExtractService({ ocr, uploads, pairing, library, workDir: config.workspace, cropsDir: config.dirs.crops }),
-    exports: new ExportService({ cards: store.cards, cardImages: blobs.cardImages }),
+    exports: new ExportService({ cards: store.cards, cardImages: blobs.cardImages, art: store.art, uploads: blobs.uploads }),
     assets: new AssetService({ uiDir: config.uiDir, ccRoot }),
     info: new StudioInfoService({ ocrAvailable: !!ocr }),
   };

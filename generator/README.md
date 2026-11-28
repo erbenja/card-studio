@@ -11,7 +11,7 @@ npm install            # on macOS also builds bin/ocr (Apple Vision OCR helper)
 | | macOS | Windows / Linux |
 |---|---|---|
 | render, generate, examples, Card Studio | ✓ (GPU via Metal) | ✓ (Windows: GPU via Direct3D 11; Linux: software, ~2 s/card) |
-| extract (text from card images) | ✓ needs Xcode CLT (`swiftc`) | ✗ Apple Vision OCR is macOS-only; Card Studio runs with OCR off |
+| extract (text from card images) | ✓ Apple Vision, needs Xcode CLT (`swiftc`) | Windows ✓ built-in Windows OCR (`tools/ocr.ps1`, English OCR language needed, see Desktop app); Linux ✗, Card Studio runs with OCR off |
 
 On other systems `npm install` skips the OCR helper; on macOS without `swiftc` it warns and continues
 (`npm run build:ocr` retries and fails loudly).
@@ -24,7 +24,7 @@ npm run studio          # or: node server/main.js [--port 4300] [--jobs 2] [--st
 - **Create** a card: frame (regular/borderless), name, mana cost, type, rules, flavor, P/T, art, collector info
   and set symbol. The preview re-renders as you type (~0.3–0.4 s); symbol buttons insert `{W}`, `{T}`, … at the cursor.
 - **+** (green) starts a new card.
-- **Upload card** (or drop a card image on the preview): reads the text with OCR, fills the form, uses the
+- **Upload cards** (or drop a card image on the preview): reads the text with OCR, fills the form, uses the
   art cropped from the card and shows the original next to the re-render. Recognition warnings appear under the card.
 - **Art library** (header button, or "Choose from art library…" in the Art panel): upload the original art your
   cards were made from — many at once, by drag & drop. Identical files are stored once. When a card image is opened,
@@ -43,12 +43,13 @@ npm run studio          # or: node server/main.js [--port 4300] [--jobs 2] [--st
 - **Select** in Cards: tick cards to download them as a ZIP, delete them, or **Edit…** them together: set code, set
   symbol, border style, rarity, language, artist, year, note, copyright, and numbering as a series (start, digits, in the
   order selected / by name / as listed). Only ticked fields change; each card is re-rendered. **Select** in the Art library: tick art to
-  delete it; if any card uses it, a confirmation lists those cards (they keep their art, it just leaves the library).
+  **Download** it (one piece as its original file, several as a ZIP, under the names they were added with) or delete it;
+  if any card uses art being deleted, a confirmation lists those cards (they keep their art, it just leaves the library).
 - **Save** (⌘S) keeps the card in the Library; **Download PNG** saves the 2010×2814 render.
-- **Batch**: select or drop several card images at once with **Upload card** and the Studio processes dozens of cards in one go. Each image is
+- **Batch**: select or drop several card images at once with **Upload cards** and the Studio processes dozens of cards in one go. Each image is
   read, paired with art from the art library, re-rendered and saved to Cards, three at a time (~2.5 s per card).
-  The list shows each card's progress, whether art was paired and any recognition warnings. Click a card to open it
-  in the editor. While a batch exists a **Batch n/N** chip in the header reopens the list. **Pair missing art** looks again for cards without art (add their originals to the art library first),
+  The list shows each card's progress, whether art was paired and any recognition warnings; click a card's
+  **n warnings** badge to list them (with **Open card**). Click a card to open it in the editor. While a batch exists a **Batch n/N** chip in the header reopens the list. **Pair missing art** looks again for cards without art (add their originals to the art library first),
   **Retry failed** re-runs failed cards, and **Download ZIP** saves every PNG in the batch. **Cards → Download all (ZIP)**
   exports the whole library.
 - **Bulk art**: select or drop dozens of art files in the Art library. They are added three at a time with per-file
@@ -73,6 +74,36 @@ symbols, and the M15 regular and borderless frame images (every color, crowns, P
 automatically once built, so a server deployment needs only that folder. Re-run it after updating Card Conjurer; after
 adding a template, add its frame folders to `tools/compact-cardconjurer.js`. `CC_ROOT=../cardconjurer` forces the
 full checkout.
+
+## Desktop app (macOS and Windows)
+The Card Studio also ships as a desktop app (Electron). It is the same UI, API, services and data; the difference is
+that Electron's own Chromium renders the cards in hidden windows, so users need neither Google Chrome nor Node.
+
+```
+npm run desktop          # run from source (WORKSPACE=dir to use another workspace)
+npm run desktop:smoke    # render one card with Electron, read it back with OCR (also: --cards cards.json --out dir)
+npm run dist:mac         # dist/Card-Studio-<version>-mac-arm64.dmg and -mac-x64.dmg   (on a Mac)
+npm run dist:win         # dist/Card-Studio-<version>-win-x64-setup.exe                (on a Mac or Windows)
+```
+Building needs `../cardconjurer-compact` (`npm run compact-cc`); it is bundled into the app (~72 MB) together with the OCR
+helper. Installers are ~180-200 MB. The GitHub workflow `.github/workflows/desktop.yml` builds and tests both platforms
+(run it manually or push a `v*` tag); it fetches only the Card Conjurer files it needs.
+
+- **Workspace**: `~/Library/Application Support/Card Studio/workspace` (macOS), `%APPDATA%\Card Studio\workspace`
+  (Windows). *File → Show Workspace Folder* opens it. Records are kept in SQLite.
+- **OCR**: Apple Vision on macOS (universal `bin/ocr`, Apple Silicon and Intel). On Windows the OCR built into
+  Windows 10/11 through Windows PowerShell; it needs the English OCR language, which non-English Windows may lack.
+  Install it once in an administrator PowerShell:
+  `Add-WindowsCapability -Online -Name "Language.OCR~~~en-US~0.0.1.0"`. Without it the app uses the system language's
+  OCR and says so in its log. Windows OCR has no language correction, so check results more carefully.
+- **Unsigned builds** (private distribution, no Apple or Windows certificates):
+  - macOS: the app is signed ad-hoc only. On first launch right-click the app → *Open* → *Open*, or run
+    `xattr -cr "/Applications/Card Studio.app"`. To sign properly, set a Developer ID in `electron-builder.yml`
+    (`mac.identity`), drop the `afterPack` hook, and notarize.
+  - Windows: SmartScreen shows "Windows protected your PC": *More info* → *Run anyway*.
+- **Keep it private**: the app bundles Card Conjurer (no license file) and its frame images, which are Wizards of the
+  Coast artwork. Don't publish the installers.
+- **Icons**: `npm run icons` regenerates `desktop/icons/` from the SVG in `tools/make-icons.js`.
 
 ## Architecture
 Endpoints → services → data, with pure domain rules and the rendering/OCR engines underneath; records in JSON files or

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { artFileName } from '../src/services/export-service.js';
 import { rulesText, renderFooter, toRenderText, needsArt, applyPatch, withArt, downloadName, summary } from '../src/domain/card.js';
 
 test('rules text joins oracle and flavor', () => {
@@ -42,5 +43,9 @@ test('download names are safe and unique', () => {
   const used = new Set();
   assert.equal(downloadName({ name: 'Fire / Ice' }, used), 'Fire _ Ice.png');
   assert.equal(downloadName({ name: 'fire / ice' }, used), 'fire _ ice (2).png');
+  const art = new Set();
+  assert.equal(artFileName({ id: `${'a'.repeat(32)}.jpg`, name: 'Forest: Dusk.jpeg' }, art), 'Forest_ Dusk.jpg');
+  assert.equal(artFileName({ id: `${'b'.repeat(32)}.jpg`, name: 'forest: dusk.png' }, art), 'forest_ dusk (2).jpg');
+  assert.equal(artFileName({ id: `${'c'.repeat(32)}.png`, name: '' }, art), 'art.png');
   assert.equal(downloadName({}, used), 'card.png');
 });
