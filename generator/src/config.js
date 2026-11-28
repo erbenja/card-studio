@@ -26,6 +26,7 @@ export function loadConfig(argv = process.argv.slice(2), env = process.env) {
       crops: path.join(workspace, 'crops'),
       tmp: path.join(workspace, 'tmp'),
       logs: path.join(workspace, 'logs'),
+      setSymbols: path.join(workspace, 'set-symbols'), // uploaded set symbol sets
     },
     files: { artIndex: path.join(workspace, 'art-library.json'), sqlite: path.join(workspace, 'studio.db'), settings: path.join(workspace, 'settings.json') },
   };

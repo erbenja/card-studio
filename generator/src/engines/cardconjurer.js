@@ -170,6 +170,8 @@ async function openInstance(base, files, driver, verbose) {
     }
     const result = await page.evaluate(async ({ c, artUrl, tpl, footer, symbolUrl, artPlacement, rulesInset, TITLE_GAP, token }) => {
       const stamped = !!footer && /^[RM]$/.test(footer.rarity); // rare/mythic: holo stamp under the text box
+      // the cost Card Conjurer picks frames from: Phyrexian marks removed (see autoFrame below)
+      const framePickCost = (mana) => (mana || '').replace(/\{([^}]*)\}/g, (sym, inner) => `{${inner.split('/').filter((p) => p.toUpperCase() !== 'P').join('/')}}`);
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       const prof = {}; let tp = performance.now();
       const lap = (k) => { const n = performance.now(); prof[k] = Math.round(n - tp); tp = n; };
@@ -259,9 +261,15 @@ async function openInstance(base, files, driver, verbose) {
             card.frames.push(copy); addFrame([], copy);
           }
         } else {
+          // Card Conjurer also treats any "/" in the cost as hybrid (neutral silver bars, split frame), but Phyrexian
+          // mana is written with one too: {G}{W/P} is an ordinary green-white gold card on printed cards. Frames are
+          // picked with the Phyrexian marks removed ({W/P} → {W}, hybrid Phyrexian {G/W/P} → {G/W}, still hybrid);
+          // the card keeps its real cost.
           card.text.type.text = (c.type || '').replace(/snow/gi, '');
+          card.text.mana.text = framePickCost(c.mana);
           autoFrame();
           card.text.type.text = c.type || '';
+          card.text.mana.text = c.mana || '';
         }
         // holo stamp (rare/mythic): frame-colored tab under the text box + the oval foil stamp on top
         if (stamped && card.frames.length) {

@@ -83,6 +83,16 @@ for (const [k, store] of ['files', 'sqlite'].entries()) {
       [['Zesty Human', 'Token Creature — Zesty Human', '1/1', 'G', 'Lifelink']]);
     // "Snow" in the type line made Card Conjurer ask for snow frames that aren't bundled (render failed)
     assert.equal((await json('/api/render', { method: 'POST', body: { card: { ...card, type: 'Snow Creature — Zesty Snowman' } } })).status, 200);
+    // frame color as on printed cards: gold for {G}{W/P} (Phyrexian mana is not hybrid), neutral silver bars for hybrid.
+    // Sampled on the type bar, left of the text; gold is clearly more red than blue, silver is not.
+    const typeBar = async (mana) => {
+      const png = (await json('/api/render', { method: 'POST', body: { card: { ...card, template: 'regular', mana, type: 'Creature — Elf' } } })).body;
+      const { data } = await sharp(png).extract({ left: 70, top: 1600, width: 20, height: 20 }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      let r = 0, b = 0; for (let i = 0; i < data.length; i += 3) { r += data[i]; b += data[i + 2]; }
+      return (r - b) / (data.length / 3);
+    };
+    assert.ok(await typeBar('{2}{G}{W/P}') > 40, 'green-white with Phyrexian mana gets the gold frame');
+    assert.ok(await typeBar('{2}{G/W}{G/W}') < 25, 'hybrid gets the neutral bars');
     const notesOf = (r) => JSON.parse(decodeURIComponent(r.headers.get('X-Render-Notes')));
     assert.ok(!notesOf(preview).some((n) => n.startsWith('The name')));
     const longName = await json('/api/render', { method: 'POST', body: { card: { ...card, name: 'Zlatan, Fairhair the Unbelievably Zesty', mana: '{3}{W}{U}{B}{R}{G}' } } });

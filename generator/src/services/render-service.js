@@ -7,7 +7,7 @@ import { adjustPlacement, adjustmentFor } from '../engines/art-window.js';
 
 export class RenderService {
   /** @param {{engine: {render(c, opts)}, placement: import('./art-placement-service.js').ArtPlacementService, uploads: import('./upload-service.js').UploadService}} deps */
-  constructor({ engine, placement, uploads, symbols = null }) { Object.assign(this, { engine, placement, uploads, symbols }); }
+  constructor({ engine, placement, uploads, symbols = null, settings = null }) { Object.assign(this, { engine, placement, uploads, symbols, settings }); }
 
   /** @returns {{png: Buffer, notes: string[], ms: number}} */
   async render(card) {
@@ -21,9 +21,12 @@ export class RenderService {
         key: placementKey(card.sourceId, card.artId, template),
       });
     }
-    // a ready-made design in the card's rarity, an uploaded image, or (null) the default star
-    const setSymbolPath = !c.footer ? null : card.setSymbolPreset ? this.symbols?.path(card.setSymbolPreset, c.footer.rarity) ?? null
-      : card.setSymbolId ? this.uploads.path(card.setSymbolId) : null;
+    // a ready-made design in the card's rarity, an uploaded image, or the default: the design chosen as default in the
+    // settings (defaultSetSymbol), else (null) the built-in star. A design that no longer exists falls back to the default.
+    const design = (id) => (id && this.symbols?.path(id, c.footer.rarity)) || null;
+    const setSymbolPath = !c.footer ? null
+      : (card.setSymbolPreset && design(card.setSymbolPreset)) || (card.setSymbolId && !card.setSymbolPreset ? this.uploads.path(card.setSymbolId) : null)
+        || design(this.settings?.get().defaultSetSymbol);
     const t0 = performance.now();
     try {
       const png = await this.engine.render(c, { artPath: art.artPath, template, setSymbolPath, artPlacement: art.artPlacement });

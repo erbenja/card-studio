@@ -22,9 +22,9 @@ export function createServices({ config, store, engine, ocr, ccRoot }) {
   const { blobs } = store;
   const uploads = new UploadService({ uploads: blobs.uploads });
   const placement = new ArtPlacementService({ tmpDir: config.dirs.tmp });
-  const symbols = new SetSymbolService({ dir: config.setSymbolsDir });
+  const symbols = new SetSymbolService({ dir: config.setSymbolsDir, userDir: config.dirs.setSymbols });
   const settings = new SettingsService({ file: config.files.settings });
-  const render = new RenderService({ engine, placement, uploads, symbols });
+  const render = new RenderService({ engine, placement, uploads, symbols, settings });
   const cards = new CardService({ cards: store.cards, cardImages: blobs.cardImages, renderer: render });
   let matcher = null;
   const library = new ArtLibraryService({ art: store.art, uploads: blobs.uploads, artThumbs: blobs.artThumbs, cards: store.cards, onRemove: (id) => matcher?.forget(id) });

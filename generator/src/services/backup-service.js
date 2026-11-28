@@ -38,15 +38,18 @@ export class BackupService {
     const files = (dir, keep) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter(keep).sort() : []);
     const uploads = files(this.dirs.uploads, (f) => !f.startsWith('.'));
     const renders = files(this.dirs.cards, (f) => f.endsWith('.png'));
+    const symbolSets = this.dirs.setSymbols ? files(this.dirs.setSymbols, (f) => !f.startsWith('.') && fs.statSync(path.join(this.dirs.setSymbols, f)).isDirectory()) : [];
+    const symbolFiles = symbolSets.flatMap((set) => files(path.join(this.dirs.setSymbols, set), (f) => !f.startsWith('.')).map((f) => `${set}/${f}`));
     const manifest = {
       format: 'card-studio-backup', version: 1, app: pkg.version, created: new Date().toISOString(),
-      contents: { cards: cards.length, art: art.length, uploads: uploads.length, renders: renders.length },
+      contents: { cards: cards.length, art: art.length, uploads: uploads.length, renders: renders.length, symbolSets: symbolSets.length },
       layout: {
         'settings.json': 'preferences: library view, table columns, custom card types and subtypes',
         'cards.json': 'every saved card: [{id, card, updated}] (the card fields as the editor saves them)',
         'art-library.json': 'the art library: [{id, name, width, height, hash, added}]; id = file in uploads/',
         'uploads/': 'uploaded images: card images, art originals, set symbols (cards refer to them by file name)',
         'cards/': 'rendered cards, <id>.png (2010×2814)',
+        'set-symbols/': 'uploaded set symbol sets: <set>/<design>-<rarity>.svg|png|webp|jpg + options.json (titles)',
       },
     };
     const json = (name, v) => ({ name, data: Buffer.from(JSON.stringify(v, null, 2) + '\n') });
@@ -56,6 +59,7 @@ export class BackupService {
         json('manifest.json', manifest), json('settings.json', this.settings.get()), json('cards.json', cards), json('art-library.json', art),
         ...uploads.map((f) => ({ name: `uploads/${f}`, data: fs.readFileSync(path.join(this.dirs.uploads, f)) })),
         ...renders.map((f) => ({ name: `cards/${f}`, data: fs.readFileSync(path.join(this.dirs.cards, f)) })),
+        ...symbolFiles.map((f) => ({ name: `set-symbols/${f}`, data: fs.readFileSync(path.join(this.dirs.setSymbols, f)) })),
       ]),
     };
   }

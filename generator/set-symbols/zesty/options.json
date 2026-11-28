@@ -93,5 +93,25 @@
     "title": "Lemon Pals: heart leaves",
     "idea": "The two leaves meet as a heart above the lemon: two friends, one heart. At small size it can also read as a bow.",
     "round": 3
+  },
+  "crown-pals": {
+    "title": "Lemon Royalty: pals",
+    "idea": "Lemon Pals (the lemon with two big leaves) with a small crown between the leaves: the friends, crowned.",
+    "round": 4
+  },
+  "crown-wheel": {
+    "title": "Lemon Royalty: slice",
+    "idea": "A lemon slice wearing a crown: the segments say citrus at any size, the crown says legendary.",
+    "round": 4
+  },
+  "crown-wedge": {
+    "title": "Lemon Royalty: wedge",
+    "idea": "A lemon wedge, the drink garnish, with a crown on its flat side: rind and segments make it lemon, not just fruit.",
+    "round": 4
+  },
+  "crown-jaunty": {
+    "title": "Lemon Royalty: jaunty",
+    "idea": "Just the lemon, with the crown slipped to one end and worn like a hat: the fewest parts, so the lemon shape carries it.",
+    "round": 4
   }
 }

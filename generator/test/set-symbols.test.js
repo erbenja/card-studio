@@ -23,8 +23,90 @@ test('picks the variant of the card rarity, mythic for special, nothing for unkn
   assert.equal(s.path('zesty/zest-z/x', 'R'), null);
 });
 
-test('serves only svg files inside a set folder', async () => {
+test('serves only symbol files inside a set folder', async () => {
   assert.equal((await s.file('zesty', 'zest-z-rare.svg')).type, 'image/svg+xml');
   await assert.rejects(s.file('zesty', '../../package.json'), /not found|Not found/i);
   await assert.rejects(s.file('..', 'package.json'), /not found|Not found/i);
+});
+
+// ---------- uploaded sets ----------
+import fs from 'node:fs';
+import os from 'node:os';
+import sharp from 'sharp';
+import { parseSymbolFile } from '../src/services/set-symbol-service.js';
+import zlib from 'node:zlib';
+import { zip, unzip } from '../src/util/zip.js';
+import { RenderService } from '../src/services/render-service.js';
+
+const SVG = (fill) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="${fill}"/></svg>`);
+const userSet = () => { const userDir = fs.mkdtempSync(path.join(os.tmpdir(), 'symsets-')); return { userDir, s: new SetSymbolService({ dir, userDir }) }; };
+
+test('reads design and rarity from uploaded file names', () => {
+  assert.deepEqual(parseSymbolFile('Crown_Rare.svg'), { design: 'crown', variant: 'rare' });
+  assert.deepEqual(parseSymbolFile('big crown-m.PNG'), { design: 'big-crown', variant: 'mythic' });
+  assert.deepEqual(parseSymbolFile('crown-uncommon.webp'), { design: 'crown', variant: 'uncommon' });
+  assert.deepEqual(parseSymbolFile('logo.svg'), { design: 'logo', variant: 'common' }); // one design for every rarity
+});
+
+test('unzip reads what zip writes, and deflated entries', () => {
+  const files = [{ name: 'a/crown-r.svg', data: SVG('red') }, { name: 'b.txt', data: Buffer.from('hi') }];
+  assert.deepEqual(unzip(zip(files)).map((f) => [f.name, f.data.toString()]), files.map((f) => [f.name, f.data.toString()]));
+  assert.throws(() => unzip(Buffer.from('nope')), /not a ZIP/);
+  // a deflated entry (what most ZIP tools write): rebuild zip()'s single stored entry with compressed data
+  const data = SVG('green'), name = Buffer.from('crown-m.svg'), raw = zlib.deflateRawSync(data), stored = zip([{ name: 'crown-m.svg', data }]);
+  const local = Buffer.from(stored.subarray(0, 30)), cen = Buffer.from(stored.subarray(30 + name.length + data.length, 30 + name.length + data.length + 46));
+  local.writeUInt16LE(8, 8); local.writeUInt32LE(raw.length, 18);
+  cen.writeUInt16LE(8, 10); cen.writeUInt32LE(raw.length, 20);
+  const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(46 + name.length, 12); end.writeUInt32LE(30 + name.length + raw.length, 16);
+  const [entry] = unzip(Buffer.concat([local, name, raw, cen, name, end]));
+  assert.ok(entry.data.equals(data));
+});
+
+test('an uploaded set: images and a ZIP become designs with rarity variants, listed after the built-in sets', async (t) => {
+  const { userDir, s } = userSet();
+  t.after(() => fs.rmSync(userDir, { recursive: true, force: true }));
+  const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#0f0' } }).png().toBuffer();
+  await s.addFile('My Set', 'crown-common.svg', SVG('black'));
+  await s.addFile('My Set', 'crown-r.png', png);
+  const z = await s.addFile('My Set', 'more.zip', zip([{ name: 'set/logo.svg', data: SVG('blue') }, { name: '__MACOSX/._logo.svg', data: Buffer.from('x') }, { name: 'readme.txt', data: Buffer.from('x') }]));
+  assert.deepEqual(z, { set: 'my-set', setTitle: 'My Set', designs: ['logo'], skipped: ['readme.txt'] });
+  const mine = s.list().filter((d) => d.set === 'my-set');
+  assert.deepEqual(mine.map((d) => [d.id, d.title, d.setTitle, d.custom, Object.keys(d.variants)]),
+    [['my-set/crown', 'Crown', 'My Set', true, ['common', 'rare']], ['my-set/logo', 'Logo', 'My Set', true, ['common']]]);
+  assert.ok(s.list().findIndex((d) => d.set === 'zesty') < s.list().findIndex((d) => d.set === 'my-set'));
+  assert.match(s.path('my-set/crown', 'R'), /crown-rare\.png$/);
+  assert.match(s.path('my-set/crown', 'M'), /crown-common\.svg$/); // no mythic: falls back to another variant
+  assert.equal((await s.file('my-set', 'crown-rare.png')).type, 'image/png');
+  // re-uploading the same design and rarity in another format replaces it
+  await s.addFile('My Set', 'crown-rare.svg', SVG('gold'));
+  assert.match(s.path('my-set/crown', 'R'), /crown-rare\.svg$/);
+  assert.ok(!fs.existsSync(path.join(userDir, 'my-set', 'crown-rare.png')));
+});
+
+test('uploads are refused for built-in set names, empty names and files that are not images; built-in sets cannot be deleted', async (t) => {
+  const { userDir, s } = userSet();
+  t.after(() => fs.rmSync(userDir, { recursive: true, force: true }));
+  await assert.rejects(s.addFile('Zesty', 'a-r.svg', SVG('red')), /built-in set/);
+  await assert.rejects(s.addFile('  ', 'a-r.svg', SVG('red')), /name/);
+  await assert.rejects(s.addFile('X', 'a-r.png', Buffer.from('not a png')), /no symbol images/);
+  assert.throws(() => s.deleteSet('zesty'), /can't be deleted/);
+  await s.addFile('X', 'a-r.svg', SVG('red'));
+  s.deleteSet('x');
+  assert.equal(s.list().some((d) => d.set === 'x'), false);
+  assert.equal(s.path('x/a', 'R'), null);
+});
+
+test('rendering: the card symbol, else the default symbol from the settings, else the star', async () => {
+  let got;
+  const engine = { render: async (c, o) => { got = o.setSymbolPath; return Object.assign(Buffer.alloc(0), { nameFit: 1 }); } };
+  let settings = {};
+  const r = new RenderService({ engine, placement: {}, uploads: { path: (id) => `/uploads/${id}` }, symbols: s, settings: { get: () => settings } });
+  const card = (extra) => ({ name: 'X', footerOn: true, footer: { rarity: 'R' }, ...extra });
+  await r.render(card({})); assert.equal(got, null); // the star
+  settings = { defaultSetSymbol: 'zesty/zest-z' };
+  await r.render(card({})); assert.match(got, /zest-z-rare\.svg$/);
+  await r.render(card({ setSymbolPreset: 'zesty/wedge' })); assert.match(got, /wedge-rare\.svg$/);
+  await r.render(card({ setSymbolId: 'abc.png' })); assert.equal(got, '/uploads/abc.png');
+  await r.render(card({ setSymbolPreset: 'gone/design' })); assert.match(got, /zest-z-rare\.svg$/); // deleted set → default
 });

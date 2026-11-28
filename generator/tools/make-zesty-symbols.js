@@ -9,6 +9,10 @@ const OUT = process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.
 // a lemon with round, larger tips (round 3)
 const BIG_LEMON = '<path d="M1 60 C1 55 7 53 13 53 C18 37 37 29 60 29 C83 29 102 37 107 53 C113 53 119 55 119 60 C119 65 113 67 107 67 C102 83 83 91 60 91 C37 91 18 83 13 67 C7 67 1 65 1 60 Z"/>';
 
+// round 4 lemon, centered on 0 0: an egg with soft tips that narrow into a short neck where they meet the body
+const LEMON = '<path d="M-56 0 C-56 -4 -52 -6 -47 -8 C-40 -26 -22 -32 0 -32 C22 -32 40 -26 47 -8 C52 -6 56 -4 56 0 C56 4 52 6 47 8 C40 26 22 32 0 32 C-22 32 -40 26 -47 8 C-52 6 -56 4 -56 0 Z"/>';
+const LEMON_SHINE = '<path d="M-34 -10 C-28 -19 -18 -23 -8 -24" fill="none" stroke="INK" stroke-width="4.5" stroke-linecap="round" opacity=".55"/>';
+
 // body: shapes filled with the rarity gradient (drawn in order); detail: black marks on top; light: inner light marks
 const OPTIONS = {
   'lemon-wheel': { round: 1,
@@ -134,6 +138,39 @@ const OPTIONS = {
     viewBox: '-4 -16 128 114',
     body: ['<path d="M60 32 C40 24 26 8 34 -4 C42 -12 54 -6 60 4 Z"/>', '<path d="M60 32 C80 24 94 8 86 -4 C78 -12 66 -6 60 4 Z"/>', BIG_LEMON],
     detail: ['<path d="M28 52 C35 44 45 40 55 39" fill="none" stroke="INK" stroke-width="4.5" stroke-linecap="round" opacity=".55"/>'],
+  },
+
+  // ---------- round 4: Lemon Royalty that reads as a lemon (tilted egg shape with soft tips, segments, smaller crown) ----------
+  'crown-pals': { round: 4,
+    title: 'Lemon Royalty: pals', idea: 'Lemon Pals (the lemon with two big leaves) with a small crown between the leaves: the friends, crowned.',
+    group: 'rotate(-10 60 62)', viewBox: '-6 -14 132 114',
+    body: ['<path d="M56 33 C46 17 28 11 7 17 C16 33 36 39 56 35 Z"/>', '<path d="M64 33 C74 17 92 11 113 17 C104 33 84 39 64 35 Z"/>', BIG_LEMON.replace('<path', '<path transform="translate(0 4)"'),
+      '<path d="M47 27 L46 5 L54 13 L60 -2 L66 13 L74 5 L73 27 Z"/>'],
+    detail: ['<path d="M53 33 C44 24 30 19 14 19 M67 33 C76 24 90 19 106 19" fill="none" stroke="INK" stroke-width="3.5" stroke-linecap="round"/>',
+      '<path d="M28 56 C35 48 45 44 55 43" fill="none" stroke="INK" stroke-width="4.5" stroke-linecap="round" opacity=".55"/>'],
+  },
+  'crown-wheel': { round: 4,
+    title: 'Lemon Royalty: slice', idea: 'A lemon slice wearing a crown: the segments say citrus at any size, the crown says legendary.',
+    viewBox: '-4 -4 128 110',
+    body: ['<circle cx="60" cy="64" r="37"/>', '<path d="M38 34 L37 9 L49 20 L60 2 L71 20 L83 9 L82 34 Z"/>'],
+    detail: ['<circle cx="60" cy="64" r="28" fill="none" stroke="INK" stroke-width="3.5"/>',
+      ...[0, 60, 120, 180, 240, 300].map((a) => `<path d="M${P(60, 64, 5, a - 90)} L${P(60, 64, 28, a - 90)}" stroke="INK" stroke-width="3.5" stroke-linecap="round"/>`),
+      '<circle cx="60" cy="64" r="5" fill="INK"/>', '<circle cx="60" cy="22" r="3.5" fill="INK"/>'],
+  },
+  'crown-wedge': { round: 4,
+    title: 'Lemon Royalty: wedge', idea: 'A lemon wedge, the drink garnish, with a crown on its flat side: rind and segments make it lemon, not just fruit.',
+    group: 'rotate(-12 60 56)', viewBox: '-4 -4 128 108',
+    body: ['<path d="M8 40 A52 52 0 0 0 112 40 Z"/>', '<path d="M40 42 L39 17 L50 27 L60 9 L70 27 L81 17 L80 42 Z"/>'],
+    detail: ['<path d="M18 44 A42 42 0 0 0 102 44" fill="none" stroke="INK" stroke-width="3.5" stroke-linecap="round"/>',
+      ...[35, 90, 145].map((a) => `<path d="M${P(60, 42, 8, a)} L${P(60, 42, 40, a)}" stroke="INK" stroke-width="3.5" stroke-linecap="round"/>`),
+      '<circle cx="60" cy="29" r="3.5" fill="INK"/>'],
+  },
+  'crown-jaunty': { round: 4,
+    title: 'Lemon Royalty: jaunty', idea: 'Just the lemon, with the crown slipped to one end and worn like a hat: the fewest parts, so the lemon shape carries it.',
+    group: 'translate(60 60) rotate(-18)', viewBox: '-6 -8 132 112',
+    body: [LEMON,
+      '<path transform="translate(28 -27) rotate(24)" d="M-17 6 L-18 -15 L-9 -6 L0 -21 L9 -6 L18 -15 L17 6 Z"/>'],
+    detail: ['<circle transform="translate(28 -27) rotate(24)" cx="0" cy="-8" r="3" fill="INK"/>', LEMON_SHINE],
   },
 };
 

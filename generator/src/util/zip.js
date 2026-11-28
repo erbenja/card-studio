@@ -31,3 +31,30 @@ export function zip(files) {
   end.writeUInt32LE(cenSize, 12); end.writeUInt32LE(offset, 16);
   return Buffer.concat([...parts, ...central, end]);
 }
+
+/**
+ * Minimal ZIP reader (stored and deflated entries, the two methods ZIP tools use): Buffer → [{ name, data }].
+ * Reads the central directory, so archives with data descriptors (sizes after the data) work too. Folders are skipped.
+ */
+export function unzip(buf, { maxTotal = 200 * 1024 * 1024 } = {}) {
+  let end = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 65535); i--) if (buf.readUInt32LE(i) === 0x06054b50) { end = i; break; }
+  if (end < 0) throw new Error('not a ZIP file');
+  const count = buf.readUInt16LE(end + 10);
+  let p = buf.readUInt32LE(end + 16), total = 0;
+  const out = [];
+  for (let n = 0; n < count; n++) {
+    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error('damaged ZIP file');
+    const method = buf.readUInt16LE(p + 10), csize = buf.readUInt32LE(p + 20), size = buf.readUInt32LE(p + 24);
+    const nameLen = buf.readUInt16LE(p + 28), extraLen = buf.readUInt16LE(p + 30), commentLen = buf.readUInt16LE(p + 32), local = buf.readUInt32LE(p + 42);
+    const name = buf.subarray(p + 46, p + 46 + nameLen).toString('utf8');
+    p += 46 + nameLen + extraLen + commentLen;
+    if (name.endsWith('/')) continue;
+    if ((total += size) > maxTotal) throw new Error('ZIP file too large when unpacked');
+    const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28), raw = buf.subarray(start, start + csize);
+    if (method === 0) out.push({ name, data: Buffer.from(raw) });
+    else if (method === 8) out.push({ name, data: zlib.inflateRawSync(raw) });
+    else throw new Error(`unsupported ZIP compression in ${name}`);
+  }
+  return out;
+}
