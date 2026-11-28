@@ -128,6 +128,10 @@
             <span>Set symbol</span>
             <div class="row gap">
               <img id="symbolThumb" class="symbol-thumb" alt="" hidden>
+              <span class="symbol-name" id="symbolName"></span>
+            </div>
+            <div class="row gap symbol-actions">
+              <button type="button" class="btn small" id="btnSymbolPick">Choose symbol…</button>
               <button type="button" class="btn small ghost" id="btnSymbol">Upload symbol…</button>
               <button type="button" class="btn small ghost" id="btnSymbolReset" hidden>Use default</button>
             </div>
@@ -172,6 +176,7 @@
       <label class="bk"><input type="checkbox" data-f="symbol"><span>Set symbol</span></label>
       <div class="row gap">
         <img id="bulkSymbolThumb" class="symbol-thumb" alt="" hidden>
+        <button type="button" class="btn small" id="btnBulkSymbolPick">Choose symbol…</button>
         <button type="button" class="btn small ghost" id="btnBulkSymbol">Upload symbol…</button>
         <button type="button" class="btn small ghost" id="btnBulkSymbolDefault">Use default</button>
         <span class="muted" id="bulkSymbolNote"></span>
@@ -226,6 +231,38 @@
     </div>
   </dialog>
 
+  <dialog class="confirm import" id="importDlg" aria-labelledby="importTitle">
+    <h2 id="importTitle">Import</h2>
+    <p class="lib-sub" id="importSummary"></p>
+    <div class="import-body" id="importBody"></div>
+    <div class="batch-progress" id="importProgress" hidden><div class="bar"><span id="importBar"></span></div><span id="importCount"></span></div>
+    <div class="row gap end">
+      <button class="btn ghost" id="importCancel">Cancel</button>
+      <button class="btn primary" id="importApply" disabled>Update cards</button>
+    </div>
+  </dialog>
+
+  <dialog class="library symbols" id="symDlg" aria-labelledby="symTitle">
+    <div class="lib-head">
+      <div>
+        <h2 id="symTitle">Set symbol</h2>
+        <p class="lib-sub">Pick a design. Each card shows it in the color of its own rarity: common, uncommon, rare or mythic.</p>
+      </div>
+      <div class="row gap"><button class="btn ghost" id="symCancel">Cancel</button></div>
+    </div>
+    <div class="sym-grid" id="symGrid"></div>
+  </dialog>
+
+  <dialog class="confirm" id="leaveDlg" aria-labelledby="leaveTitle">
+    <h2 id="leaveTitle"></h2>
+    <div class="confirm-body" id="leaveBody"></div>
+    <div class="row gap end">
+      <button class="btn ghost" id="leaveCancel">Cancel</button>
+      <button class="btn" id="leaveDiscard">Don't save</button>
+      <button class="btn primary" id="leaveSave">Save</button>
+    </div>
+  </dialog>
+
   <dialog class="confirm warnings" id="warnDlg" aria-labelledby="warnTitle">
     <h2 id="warnTitle"></h2>
     <div class="confirm-body" id="warnBody"></div>
@@ -239,7 +276,21 @@
   <dialog class="library" id="library">
     <div class="lib-head">
       <h2>Library</h2>
+      <div class="segmented small" id="libView" role="radiogroup" aria-label="View">
+        <button type="button" data-value="grid" role="radio" title="Card images">Grid</button>
+        <button type="button" data-value="table" role="radio" title="Card data in a table, editable in place">Table</button>
+      </div>
+      <input type="search" class="lib-search" id="libSearch" placeholder="Filter cards…" aria-label="Filter cards">
+      <button class="btn" id="btnLibCols" popovertarget="libColsMenu" title="Choose which columns the table shows" hidden>Columns</button>
+      <div class="cols-menu" id="libColsMenu" popover>
+        <div class="cols-list" id="libColsList"></div>
+        <div class="row gap cols-foot"><button class="btn small ghost" id="btnLibColsAll">Show all</button></div>
+      </div>
+      <span class="grow"></span>
       <div class="row gap">
+        <button class="btn" id="btnLibExport" title="Download every card's data (the table) as a CSV file for a spreadsheet" hidden>Export CSV</button>
+        <button class="btn" id="btnLibImport" title="Update cards from a CSV file: rows are paired with saved cards by id or name" hidden>Import CSV…</button>
+        <input type="file" id="fileLibImport" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden>
         <button class="btn" id="btnLibSelect" title="Select cards to download or delete">Select</button>
         <button class="btn" id="btnLibZip" title="Download every saved card as PNGs in one ZIP">Download all (ZIP)</button>
         <button class="btn ghost" id="btnLibClose" aria-label="Close">Close</button>
@@ -255,6 +306,22 @@
       <button class="btn small ghost" id="btnLibSelDone">Done</button>
     </div>
     <div class="lib-grid" id="libGrid"></div>
+    <div class="lib-table-wrap" id="libTableWrap" hidden>
+      <table class="lib-table" id="libTable">
+        <thead><tr>
+          <th class="c-check"><input type="checkbox" id="libTableAll" aria-label="Select all shown cards"></th>
+          <th class="c-open"><span class="sr">Open</span></th>
+          <th data-sort="name">Name</th><th data-sort="mana">Mana</th><th data-sort="type">Type</th>
+          <th data-sort="oracle">Rules text</th><th data-sort="flavor">Flavor</th><th data-sort="pt">P/T</th>
+          <th data-sort="template">Frame</th><th data-sort="footer.rarity">Rarity</th><th data-sort="footer.number">#</th>
+          <th data-sort="footer.set">Set</th><th data-sort="footer.language">Lang</th><th data-sort="footer.artist">Artist</th>
+          <th data-sort="footer.year">Year</th><th data-sort="footer.note">Note</th><th data-sort="footer.copyright">Copyright</th>
+          <th data-sort="art">Art</th><th data-sort="updated">Updated</th><th class="c-act"><span class="sr">Actions</span></th>
+        </tr></thead>
+        <tbody id="libRows"></tbody>
+      </table>
+      <p class="lib-table-hint">Click a cell to edit; Enter or leaving the cell saves and re-renders the card (Shift+Enter: new line in rules and flavor, Esc: undo). Collector fields left empty use the defaults.</p>
+    </div>
   </dialog>
 
   <!-- ================= art library ================= -->

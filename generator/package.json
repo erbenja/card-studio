@@ -24,12 +24,17 @@
     "dist:mac": "electron-builder --mac",
     "predist:win": "node tools/sharp-binaries.js win32-x64",
     "dist:win": "electron-builder --win",
+    "predist:win-portable": "node tools/sharp-binaries.js win32-x64",
+    "dist:win-portable": "electron-builder --win zip --x64 --config electron-builder.portable.yml",
+    "verify:win-portable": "node tools/verify-win-signatures.js",
     "icons": "node tools/make-icons.js",
     "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
     "playwright": "^1.65.1",
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.5",
+    "tesseract.js": "^7.0.0"
   },
   "keywords": [],
   "author": "",

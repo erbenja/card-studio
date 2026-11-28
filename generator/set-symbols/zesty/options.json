@@ -1,0 +1,97 @@
+{
+  "lemon-wheel": {
+    "title": "Lemon Wheel",
+    "idea": "A slice of lemon: the plain, instantly readable \"zesty\" mark.",
+    "round": 1
+  },
+  "friend-circle": {
+    "title": "Three Friends",
+    "idea": "Three lemon slices overlapping, one for each friend: together they make the set.",
+    "round": 1
+  },
+  "zest-z": {
+    "title": "Zesty Z",
+    "idea": "A bold Z with a fresh lemon leaf on top: the set's initial, sharp and simple.",
+    "round": 1
+  },
+  "zest-drop": {
+    "title": "Squeeze",
+    "idea": "A drop of lemon juice with a Z cut into it: what Zesty creatures are made of.",
+    "round": 1
+  },
+  "lemon-pals": {
+    "title": "Lemon Pals",
+    "idea": "A whole lemon with two leaves, like two friends side by side: friendlier and more playful.",
+    "round": 1
+  },
+  "wedge": {
+    "title": "Wedge",
+    "idea": "A single lemon wedge, the classic drink garnish: one clean shape that reads at any size.",
+    "round": 2
+  },
+  "peel-curl": {
+    "title": "Peel Curl",
+    "idea": "A curl of lemon zest, the twist on top of a drink. Literally the zest of Zesty, and it hints at a Z.",
+    "round": 2
+  },
+  "wheel-z": {
+    "title": "Zesty Wheel",
+    "idea": "The lemon slice from round 1 with the set's Z in the middle instead of segments: fruit and initial in one.",
+    "round": 2
+  },
+  "zest-shades": {
+    "title": "Zest Shades",
+    "idea": "Two lemon wedges as sunglasses, with a shine above: the cool friend group. Started as a toast, ended up as shades.",
+    "round": 2
+  },
+  "crowned-lemon": {
+    "title": "Lemon Royalty",
+    "idea": "A lemon wearing a crown: for a set full of legendary friends. A little pompous, on purpose.",
+    "round": 2
+  },
+  "guild-crest": {
+    "title": "Zesty Guild",
+    "idea": "A heraldic shield with a lemon slice: the friend group as an order with its own coat of arms.",
+    "round": 2
+  },
+  "spritz-bolt": {
+    "title": "Spritz",
+    "idea": "A lightning bolt shaped like a Z, with drops of juice flying off: the sharp, sour kick of Zesty.",
+    "round": 2
+  },
+  "smiling-lemon": {
+    "title": "Good Lemon",
+    "idea": "A smiling lemon with one leaf: a mascot more than a symbol. Friendly, silly, very recognizable.",
+    "round": 2
+  },
+  "five-friends": {
+    "title": "The Squad",
+    "idea": "Five wedges making one whole slice: every friend is a piece, together they are the fruit. At small size it can read a little like a wheel hub.",
+    "round": 2
+  },
+  "pals-big-leaves": {
+    "title": "Lemon Pals: big leaves",
+    "idea": "Same lemon, leaves about 1.7× larger with thicker veins and highlight, so they survive at card size.",
+    "round": 3
+  },
+  "pals-bold": {
+    "title": "Lemon Pals: bold",
+    "idea": "Lemon and big leaves as one silhouette, no inner lines at all: the most legible version at small size.",
+    "round": 3
+  },
+  "pals-one-leaf": {
+    "title": "Lemon Pals: one leaf",
+    "idea": "One big leaf instead of two small ones: simpler shape, same lemon. Loses the \"two friends\" idea.",
+    "round": 3
+  },
+  "pals-upright": {
+    "title": "Lemon Pals: upright",
+    "idea": "Level lemon with two big leaves spread to the sides, merged into one outline: calm and symmetric.",
+    "round": 3
+  },
+  "pals-heart": {
+    "title": "Lemon Pals: heart leaves",
+    "idea": "The two leaves meet as a heart above the lemon: two friends, one heart. At small size it can also read as a bow.",
+    "round": 3
+  }
+}

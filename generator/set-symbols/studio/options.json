@@ -1,0 +1,32 @@
+{
+  "card-fan": {
+    "title": "Card Stack",
+    "idea": "Three cards fanned out like a fresh hand: what the Studio makes, many at a time.",
+    "round": 1
+  },
+  "frame": {
+    "title": "The Frame",
+    "idea": "A card frame reduced to its parts (title bar, art window, text box): the Studio's own mark.",
+    "round": 1
+  },
+  "quill-card": {
+    "title": "Creator's Quill",
+    "idea": "A quill writing across a card: for a set we designed and wrote ourselves.",
+    "round": 1
+  },
+  "mana-gem": {
+    "title": "Mana Gem",
+    "idea": "A cut gem: the mana every card costs, and the polish every render gets.",
+    "round": 1
+  },
+  "studio-star": {
+    "title": "Studio Star",
+    "idea": "The Studio's built-in star, the symbol every card starts with, standing in front of a card.",
+    "round": 1
+  },
+  "zesty-card": {
+    "title": "Zesty Card",
+    "idea": "A card with a lemon slice for art: the Studio and the Zesty set in one.",
+    "round": 1
+  }
+}

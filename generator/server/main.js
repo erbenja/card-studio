@@ -6,7 +6,7 @@
 import { loadConfig } from '../src/config.js';
 import { openCardConjurer } from '../src/engines/cardconjurer.js';
 import { createPlaywrightDriver } from '../src/engines/browsers/playwright.js';
-import { ocrServer, ocrAvailable } from '../src/engines/ocr.js';
+import { ocrServer, ocrAvailable, ocrEngineName } from '../src/engines/ocr.js';
 import { startStudio } from './app.js';
 import { createLogger } from '../src/util/logger.js';
 
@@ -19,7 +19,7 @@ const engine = await openCardConjurer({ jobs: config.jobs, driver: createPlaywri
 const ocr = ocrAvailable() ? ocrServer() : null;
 const studio = await startStudio({ config, engine, ocr });
 log.info(`Card Studio running at ${studio.url}`,
-  { renderers: engine.jobs, ocr: ocr ? 'on' : 'off', store: studio.store.backend, workspace: config.workspace });
+  { renderers: engine.jobs, ocr: ocr ? ocrEngineName() : 'off', store: studio.store.backend, workspace: config.workspace });
 
 // Ctrl+C under `npm run` delivers SIGINT twice (terminal + npm), so run the shutdown only once.
 let stopping = null;

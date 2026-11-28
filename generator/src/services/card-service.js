@@ -2,6 +2,7 @@
 import crypto from 'node:crypto';
 import sharp from 'sharp';
 import { applyPatch, summary } from '../domain/card.js';
+import { cardsToCsv, planImport } from '../domain/card-table.js';
 import { badRequest, notFound } from '../domain/errors.js';
 
 const CARD_ID = /^[a-f0-9]{16}$/;
@@ -32,12 +33,21 @@ export class CardService {
     return { id, notes };
   }
 
-  /** Bulk edit (template, set symbol, collector fields), re-rendered. */
+  /** Bulk edit / Cards table (text, template, set symbol, collector fields), re-rendered. */
   async patch(id, patch) {
     const { card } = await this.get(id);
     await this.save(id, applyPatch(card, patch));
     return { ok: true };
   }
+
+  /** Every card's data as CSV (the Cards table): {name, data}. */
+  async exportCsv() {
+    const records = await this.cards.list();
+    return { name: `cards-${new Date().toISOString().slice(0, 10)}.csv`, data: Buffer.from(cardsToCsv(records)) };
+  }
+
+  /** What importing this CSV would change (nothing is written): see planImport. */
+  async planImport(text) { return planImport(await this.cards.list(), text); }
 
   async delete(id) {
     assertId(id);

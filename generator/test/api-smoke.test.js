@@ -46,6 +46,15 @@ for (const [k, store] of ['files', 'sqlite'].entries()) {
     assert.equal(await hostStatus('evil.example:' + port), 403);
     assert.equal(await hostStatus('localhost:' + port), 200);
 
+    // preferences: stored in the workspace, so they outlive the port (the desktop app gets a new one at every start)
+    assert.deepEqual((await json('/api/settings')).body, {});
+    assert.deepEqual((await json('/api/settings', { method: 'POST', body: { libView: 'table', libHiddenColumns: ['flavor', 'note'] } })).body,
+      { libView: 'table', libHiddenColumns: ['flavor', 'note'] });
+    assert.deepEqual((await json('/api/settings', { method: 'POST', body: { libView: null } })).body, { libHiddenColumns: ['flavor', 'note'] });
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(studio.ws, 'settings.json'), 'utf8')), { libHiddenColumns: ['flavor', 'note'] });
+    assert.equal((await json('/api/settings', { method: 'POST', body: ['x'] })).status, 400);
+    assert.equal((await json('/api/settings', { method: 'POST', body: { '../x': 1 } })).status, 400);
+
     const art = await testArt();
     const up = await json('/api/upload?name=art.png', { method: 'POST', body: art });
     assert.equal(up.status, 200); assert.match(up.body.id, /^[a-f0-9]{32}\.png$/);

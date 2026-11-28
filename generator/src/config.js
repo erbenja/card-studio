@@ -18,6 +18,7 @@ export function loadConfig(argv = process.argv.slice(2), env = process.env) {
     store,
     workspace,
     uiDir: path.join(ROOT, 'ui'),
+    setSymbolsDir: path.join(ROOT, 'set-symbols'),
     dirs: {
       uploads: path.join(workspace, 'uploads'),
       cards: path.join(workspace, 'cards'),
@@ -25,6 +26,6 @@ export function loadConfig(argv = process.argv.slice(2), env = process.env) {
       crops: path.join(workspace, 'crops'),
       tmp: path.join(workspace, 'tmp'),
     },
-    files: { artIndex: path.join(workspace, 'art-library.json'), sqlite: path.join(workspace, 'studio.db') },
+    files: { artIndex: path.join(workspace, 'art-library.json'), sqlite: path.join(workspace, 'studio.db'), settings: path.join(workspace, 'settings.json') },
   };
 }

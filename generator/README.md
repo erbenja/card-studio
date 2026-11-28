@@ -11,7 +11,7 @@ npm install            # on macOS also builds bin/ocr (Apple Vision OCR helper)
 | | macOS | Windows / Linux |
 |---|---|---|
 | render, generate, examples, Card Studio | ✓ (GPU via Metal) | ✓ (Windows: GPU via Direct3D 11; Linux: software, ~2 s/card) |
-| extract (text from card images) | ✓ Apple Vision, needs Xcode CLT (`swiftc`) | Windows ✓ built-in Windows OCR (`tools/ocr.ps1`, English OCR language needed, see Desktop app); Linux ✗, Card Studio runs with OCR off |
+| extract (text from card images) | ✓ Apple Vision, needs Xcode CLT (`swiftc`) | Windows ✓ built-in Windows OCR (`tools/ocr.ps1`, English OCR language needed, see Desktop app); Linux: Tesseract (less accurate) |
 
 On other systems `npm install` skips the OCR helper; on macOS without `swiftc` it warns and continues
 (`npm run build:ocr` retries and fails loudly).
@@ -40,6 +40,25 @@ npm run studio          # or: node server/main.js [--port 4300] [--jobs 2] [--st
   % field zooms around the window's center, Offset X/Y move it in card pixels (2010×2814). Or drag the art on the
   preview, and pinch / ⌘-scroll on it to zoom. Uncovered edges are reported (filled from the original card when
   the art is matched to one). Reset returns to 100% with no offset.
+- **Table** in Cards (next to Grid): every saved card as a row of data, no images: name, mana, type, rules text, flavor,
+  P/T, frame, collector fields, art status, last change. Click a cell to edit it; Enter or leaving the cell saves and
+  re-renders that card (Shift+Enter: new line in rules and flavor, Esc: undo). Click a header to sort; the filter box
+  searches all text (it also filters the Grid). Row checkboxes (Shift-click for a range) feed the same Edit… / Download /
+  Delete bar; the eye icon next to the checkbox opens a card in the editor. **Columns** picks which columns the table shows.
+  **Export CSV** downloads every card's data (id, name, mana, type, rules, flavor, P/T, frame, rarity, number, set,
+  language, artist, year, note, copyright) for a spreadsheet. **Import CSV…** reads such a file back (comma, semicolon or
+  tab separated) and shows what would change before anything is written. Rows pair with saved cards by the `id` column
+  when present, otherwise by name (case-insensitive); names shared by several cards are skipped as ambiguous, and names
+  with no card are listed as not found. Paired cards get the file's values for the columns in the file (other fields
+  stay; an empty cell empties a field, except frame and rarity), then are re-rendered. The view (Grid or Table) and the columns are saved in
+  `workspace/settings.json`, so they stay the same after restarting the Studio or the desktop app.
+- **Set symbol** (Collector info): **Choose symbol…** picks a ready-made design from `set-symbols/` (19 Zesty designs
+  and 6 Studio designs drawn from the app itself); a card keeps the design and is drawn in the variant of its own rarity (common, uncommon, rare, mythic;
+  special uses mythic), so changing the rarity changes the symbol's color. **Upload symbol…** uses your own image as it
+  is; **Use default** goes back to the star. Bulk edit has the same choices. To add a set of designs, put
+  `<design>-common|uncommon|rare|mythic.svg` files in `set-symbols/<set>/` (optional `options.json` for titles);
+  `node tools/make-zesty-symbols.js` and `node tools/make-studio-symbols.js` regenerate the shipped ones (shared drawing
+  style in `tools/set-symbols-lib.js`).
 - **Select** in Cards: tick cards to download them as a ZIP, delete them, or **Edit…** them together: set code, set
   symbol, border style, rarity, language, artist, year, note, copyright, and numbering as a series (start, digits, in the
   order selected / by name / as listed). Only ticked fields change; each card is re-rendered. **Select** in the Art library: tick art to
@@ -96,11 +115,25 @@ helper. Installers are ~180-200 MB. The GitHub workflow `.github/workflows/deskt
   Install it once in an administrator PowerShell:
   `Add-WindowsCapability -Online -Name "Language.OCR~~~en-US~0.0.1.0"`. Without it the app uses the system language's
   OCR and says so in its log. Windows OCR has no language correction, so check results more carefully.
+- **OCR fallback (Tesseract)**: when the platform OCR is missing or can't start, extraction uses Tesseract
+  (tesseract.js, WebAssembly inside the app, English model bundled, offline) and logs why. It reads only the card's
+  text areas (name, type line, rules, P/T, footer). Less accurate: 58/60 fields on the generated test cards
+  (Apple Vision 60/60), noticeably worse on photos/scans and custom frames, so review the results.
+  `OCR_ENGINE=auto` (default) | `native` (platform OCR only, fail instead of falling back) | `tesseract`.
+  Startup logs name the engine (`ocr=vision|windows|tesseract`). If the platform helper stops, its own error
+  message is shown (the desktop app has no console).
 - **Unsigned builds** (private distribution, no Apple or Windows certificates):
   - macOS: the app is signed ad-hoc only. On first launch right-click the app → *Open* → *Open*, or run
     `xattr -cr "/Applications/Card Studio.app"`. To sign properly, set a Developer ID in `electron-builder.yml`
     (`mac.identity`), drop the `afterPack` hook, and notarize.
   - Windows: SmartScreen shows "Windows protected your PC": *More info* → *Run anyway*.
+  - Windows with **Smart App Control** blocks unsigned apps with no override. Try the portable build
+    (`npm run dist:win-portable` → `dist/Card-Studio-<version>-win-x64-portable.zip`; unblock the zip in its Properties,
+    extract, run `Card Studio.exe`): every executable in it is byte-identical to the official Electron and sharp
+    releases. These are unsigned too, so it only runs if Microsoft's reputation service already knows those files
+    (untested). `npm run verify:win-portable` lists the signed/unsigned files. The dependable fix is a certificate
+    from a CA in Microsoft's Trusted Root Program, or Azure Artifact Signing (organizations; individuals only in the
+    US/Canada). Self-signed certificates don't satisfy Smart App Control.
 - **Keep it private**: the app bundles Card Conjurer (no license file) and its frame images, which are Wizards of the
   Coast artwork. Don't publish the installers.
 - **Icons**: `npm run icons` regenerates `desktop/icons/` from the SVG in `tools/make-icons.js`.

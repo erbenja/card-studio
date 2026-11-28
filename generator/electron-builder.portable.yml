@@ -1,0 +1,23 @@
+# Portable Windows build for PCs with Smart App Control (SAC), which blocks unsigned programs it doesn't know.
+# Build with `npm run dist:win-portable` → dist/Card-Studio-<version>-win-x64-portable.zip
+#
+# The normal build edits Electron's exe (icon, version info) and wraps it in an NSIS installer: new files no one has
+# seen. Here every executable stays byte-identical to the official Electron and sharp releases (the exe is only
+# renamed to "Card Studio.exe"). Those files are NOT signed (Electron doesn't sign its Windows binaries), so SAC
+# allows them only if Microsoft's cloud reputation already knows these exact files, the same situation as
+# `npm run desktop` from source. Untested on a SAC machine; a real certificate is the dependable fix.
+# The cost: Electron's icon and file details, and a zip to extract instead of an installer.
+# `npm run verify:win-portable` lists which files are signed.
+extends: electron-builder.yml
+
+# The app goes in as a plain resources/app folder: with an app.asar archive electron-builder embeds the archive's
+# hash in the exe ("asar integrity"), which edits the exe and breaks its signature.
+asar: false
+
+win:
+  # the zip target is also given on the command line (npm run dist:win-portable): targets from extended configs merge
+  target:
+    - target: zip
+      arch: [x64]
+  signAndEditExecutable: false # no rcedit/signing: leave Electron's official exe byte-identical
+  artifactName: Card-Studio-${version}-win-x64-portable.${ext}

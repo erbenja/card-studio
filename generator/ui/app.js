@@ -7,11 +7,11 @@ const BLANK = () => ({
   name: '', mana: '', type: '', oracle: '', flavor: '', pt: '', template: 'regular',
   artId: null, artInfo: null, artName: '', cropId: null, artMode: 'fit', artScale: 1, artOffsetX: 0, artOffsetY: 0, sourceId: null, sourceTemplate: null,
   footerOn: true, footer: { rarity: 'C', number: '', set: '', language: 'EN', artist: '', year: String(new Date().getFullYear()), note: '', copyright: '' },
-  setSymbolId: null,
+  setSymbolId: null, setSymbolPreset: null,
 });
 const STARTER = () => ({ ...BLANK(), name: 'New Card', mana: '{1}{W}', type: 'Creature — Human Soldier', oracle: 'Vigilance', pt: '2/2' });
 
-let state = { id: null, card: STARTER(), warnings: [], dirty: false };
+let state = { id: null, card: STARTER(), warnings: [], dirty: false, clean: null };
 let config = { templates: {}, ocr: true };
 let lastPng = null;          // Blob of the latest render
 let renderTimer = null, rendering = false, renderAgain = false;
@@ -57,10 +57,15 @@ form.addEventListener('input', (e) => {
   const el = e.target;
   if (!el.name) return;
   setPath(state.card, el.name, el.type === 'checkbox' ? el.checked : el.value);
-  if (el.name === 'footerOn') updateFooterUI();
+  if (el.name === 'footerOn' || el.name === 'footer.rarity') updateFooterUI(); // the symbol thumbnail follows the rarity
   if (el.name === 'name') updateTitle();
   changed();
 });
+// "Unsaved changes" means the card differs from how it was last opened or saved (state.clean, its JSON), so a click
+// that changes nothing, or an edit undone by hand, doesn't count. state.clean null: nothing saved to compare with.
+const snap = (card) => JSON.stringify(card);
+const markClean = () => { state.clean = snap(state.card); state.dirty = false; };
+const isDirty = () => state.dirty && snap(state.card) !== state.clean;
 function changed({ now = false, soon = false } = {}) {
   state.dirty = true; updateTitle(); saveDraft();
   if (soon) { if (!renderTimer) renderTimer = setTimeout(() => { renderTimer = null; render(); }, 60); return; } // continuous input: keep frames coming
@@ -68,7 +73,7 @@ function changed({ now = false, soon = false } = {}) {
   renderTimer = setTimeout(() => { renderTimer = null; render(); }, now ? 0 : 350);
 }
 function updateTitle() {
-  $('#docTitle').textContent = `${state.card.name || 'Untitled'}${state.id ? '' : ' — not saved'}${state.dirty && state.id ? ' — edited' : ''}`;
+  $('#docTitle').textContent = `${state.card.name || 'Untitled'}${state.id ? '' : ' — not saved'}${state.id && isDirty() ? ' — edited' : ''}`;
   document.title = `${state.card.name || 'Untitled'} · Card Studio`;
 }
 function setSeg(sel, value) {
@@ -180,9 +185,10 @@ imgNew.addEventListener('pointerdown', (e) => {
 });
 imgNew.addEventListener('pointermove', (e) => {
   if (!drag) return;
+  drag.moved = true;
   setAdjust({ artOffsetX: Math.round(drag.ox + (e.clientX - drag.x) * drag.k), artOffsetY: Math.round(drag.oy + (e.clientY - drag.y) * drag.k) }, { soon: true });
 });
-const endDrag = () => { if (drag) { drag = null; imgNew.classList.remove('dragging'); changed({ now: true }); } };
+const endDrag = () => { if (drag) { const { moved } = drag; drag = null; imgNew.classList.remove('dragging'); if (moved) changed({ now: true }); } }; // a click is not a drag
 imgNew.addEventListener('pointerup', endDrag);
 imgNew.addEventListener('pointercancel', endDrag);
 imgNew.addEventListener('wheel', (e) => {
@@ -192,20 +198,63 @@ imgNew.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 // ---------- footer / set symbol ----------
-function updateFooterUI() {
-  $('#footerFields').classList.toggle('disabled', !state.card.footerOn);
-  $('#symbolThumb').hidden = !state.card.setSymbolId;
-  if (state.card.setSymbolId) $('#symbolThumb').src = `/api/file/${state.card.setSymbolId}`;
-  $('#btnSymbolReset').hidden = !state.card.setSymbolId;
+// Ready-made designs (set-symbols/ on the server): a card keeps the design and is drawn in its own rarity's variant.
+let symbolLib = [];
+const RARITY_VARIANT = { C: 'common', U: 'uncommon', R: 'rare', M: 'mythic', S: 'mythic' };
+const loadSymbols = async () => { try { symbolLib = await (await api('/api/set-symbols')).json(); } catch { symbolLib = []; } };
+const symbolDesign = (id) => symbolLib.find((d) => d.id === id);
+const presetUrl = (id, rarity) => { const d = symbolDesign(id); return d ? d.variants[RARITY_VARIANT[rarity || 'C']] || Object.values(d.variants)[0] : null; };
+/** Thumbnail URL and label for a set symbol choice ({preset, id}) at a rarity. */
+function symbolView({ preset, id }, rarity) {
+  if (preset) return { url: presetUrl(preset, rarity), label: symbolDesign(preset)?.title || preset };
+  if (id) return { url: `/api/file/${id}`, label: 'Uploaded image' };
+  return { url: null, label: 'Default star (colored by rarity)' };
 }
+function updateFooterUI() {
+  const c = state.card;
+  $('#footerFields').classList.toggle('disabled', !c.footerOn);
+  const v = symbolView({ preset: c.setSymbolPreset, id: c.setSymbolId }, c.footer?.rarity);
+  $('#symbolThumb').hidden = !v.url;
+  if (v.url) $('#symbolThumb').src = v.url;
+  $('#symbolName').textContent = v.label;
+  $('#btnSymbolReset').hidden = !c.setSymbolPreset && !c.setSymbolId;
+}
+// the picker: resolves to a design id, '' for the default star, or undefined when cancelled
+const symDlg = $('#symDlg');
+async function pickSymbol(current, rarity = 'R') {
+  if (!symbolLib.length) await loadSymbols();
+  const sets = [...new Set(symbolLib.map((d) => d.set))];
+  const tile = (id, title, imgs, idea = '') => `<button type="button" class="sym-opt${id === (current || '') ? ' current' : ''}" data-id="${esc(id)}" title="${esc(idea)}">
+    <span class="sym-vars">${imgs}</span><span class="sym-title">${esc(title)}</span></button>`;
+  $('#symGrid').innerHTML = tile('', 'Default star', '<span class="sym-star">★</span>', 'The built-in star, colored by rarity')
+    + sets.map((set) => `<h3 class="sym-set">${esc(set[0].toUpperCase() + set.slice(1))}</h3>`
+      + symbolLib.filter((d) => d.set === set).map((d) => tile(d.id, d.title, Object.entries(d.variants).map(([v, u]) => `<img src="${u}" alt="${v}" title="${v}">`).join(''), d.idea)).join('')).join('')
+    + (symbolLib.length ? '' : '<p class="lib-empty">No ready-made set symbols found (set-symbols/ folder).</p>');
+  symDlg.showModal();
+  ($('#symGrid .sym-opt.current') || $('#symGrid .sym-opt'))?.focus();
+  return new Promise((resolve) => {
+    const done = (v) => { symDlg.close(); cleanup(); resolve(v); };
+    const click = (e) => { const b = e.target.closest('.sym-opt'); if (b) done(b.dataset.id); };
+    const cancel = () => done(undefined), esc_ = (e) => { e.preventDefault(); done(undefined); };
+    const cleanup = () => { $('#symGrid').removeEventListener('click', click); $('#symCancel').removeEventListener('click', cancel); symDlg.removeEventListener('cancel', esc_); };
+    $('#symGrid').addEventListener('click', click); $('#symCancel').addEventListener('click', cancel); symDlg.addEventListener('cancel', esc_);
+  });
+}
+$('#btnSymbolPick').addEventListener('click', async () => {
+  const id = await pickSymbol(state.card.setSymbolPreset, state.card.footer?.rarity);
+  if (id === undefined) return;
+  Object.assign(state.card, { setSymbolPreset: id || null, setSymbolId: null });
+  if (id) state.card.footerOn = true;
+  fillForm(); changed({ now: true });
+});
 $('#btnSymbol').addEventListener('click', () => $('#fileSymbol').click());
 $('#fileSymbol').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
-  try { state.card.setSymbolId = (await upload(f)).id; updateFooterUI(); changed({ now: true }); }
+  try { Object.assign(state.card, { setSymbolId: (await upload(f)).id, setSymbolPreset: null }); updateFooterUI(); changed({ now: true }); }
   catch (err) { toast(`Symbol upload failed: ${err.message}`, 'error'); }
 });
-$('#btnSymbolReset').addEventListener('click', () => { state.card.setSymbolId = null; updateFooterUI(); changed({ now: true }); });
+$('#btnSymbolReset').addEventListener('click', () => { Object.assign(state.card, { setSymbolId: null, setSymbolPreset: null }); updateFooterUI(); changed({ now: true }); });
 
 // ---------- original card (opened from an image) ----------
 function updateSourceUI() {
@@ -267,14 +316,14 @@ function cardFromExtract(r) {
 const extract = async (id) => (await api('/api/extract', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })).json();
 async function openCardImage(file) {
   if (!config.ocr) return toast('Text recognition is not available (OCR helper not built).', 'error');
-  if (state.dirty && !confirm('Open a new card image? Unsaved changes to the current card will be lost.')) return;
+  if (!(await confirmLeave('opening the card image'))) return;
   try {
     status('<span class="spin"></span>Uploading card…');
     const up = await upload(file);
     status('<span class="spin"></span>Reading card text…');
     const r = await extract(up.id);
     const { card, artNote } = cardFromExtract(r);
-    state = { id: null, dirty: false, warnings: r.warnings, renderNotes: [], artNote, card };
+    state = { id: null, dirty: false, warnings: r.warnings, renderNotes: [], artNote, card }; markClean();
     view = 'split';
     fillForm(); showNotes(); saveDraft();
     toast(`Read “${state.card.name || 'card'}” in ${(r.ms / 1000).toFixed(1)} s${r.art ? ' and paired its art' : ''}${r.warnings.length ? ` — ${r.warnings.length} warning(s)` : ''}`);
@@ -297,22 +346,49 @@ window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', (e) => e.preventDefault());
 
 // ---------- new / save / download ----------
-$('#btnNew').addEventListener('click', () => {
-  if (state.dirty && !confirm('Start a new card? Unsaved changes will be lost.')) return;
-  state = { id: null, card: STARTER(), warnings: [], renderNotes: [], dirty: false };
+$('#btnNew').addEventListener('click', async () => {
+  if (!(await confirmLeave('starting a new card'))) return;
+  state = { id: null, card: STARTER(), warnings: [], renderNotes: [], dirty: false }; markClean();
   view = 'new'; fillForm(); showNotes(); saveDraft(); render();
 });
-$('#btnSave').addEventListener('click', async () => {
+/** Save the card in the editor to the library. → true when saved. */
+async function saveEditorCard() {
   const btn = $('#btnSave'); btn.disabled = true;
   try {
-    const { cropInfo, artInfo, ...card } = state.card;
+    const { cropInfo, artInfo, ...card } = state.card, sent = snap(state.card);
     const r = await (await api('/api/cards', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: state.id, card: { ...card, artInfo, cropInfo } }) })).json();
-    state.id = r.id; state.dirty = false; updateTitle(); saveDraft();
+    state.id = r.id; state.clean = sent; state.dirty = isDirty(); updateTitle(); saveDraft(); // edits made while saving stay unsaved
     toast('Saved to library');
-  } catch (e) { toast(`Save failed: ${e.message}`, 'error'); }
+    return true;
+  } catch (e) { toast(`Save failed: ${e.message}`, 'error'); return false; }
   finally { btn.disabled = false; }
-});
+}
+$('#btnSave').addEventListener('click', saveEditorCard);
+
+// Before the editor gets another card: offer to save the current one when it has unsaved changes, or was never saved
+// (a card read from an image, a new card that was edited). The untouched starter card is let go without asking.
+const unsaved = () => isDirty() || (!state.id && snap(state.card) !== snap(STARTER()));
+const leaveDlg = $('#leaveDlg');
+async function confirmLeave(doing) {
+  if (!unsaved()) return true;
+  const name = state.card.name || 'Untitled';
+  $('#leaveTitle').textContent = `Save “${name}” first?`;
+  $('#leaveBody').textContent = state.id ? `It has changes that aren't saved. They are lost when you go on with ${doing} without saving.`
+    : `This card isn't in the library yet. It is lost when you go on with ${doing} without saving.`;
+  leaveDlg.showModal();
+  $('#leaveSave').focus();
+  const choice = await new Promise((resolve) => {
+    const done = (v) => { leaveDlg.close(); cleanup(); resolve(v); };
+    const save = () => done('save'), discard = () => done('discard'), cancel = () => done('cancel'), esc = (e) => { e.preventDefault(); done('cancel'); };
+    const cleanup = () => { $('#leaveSave').removeEventListener('click', save); $('#leaveDiscard').removeEventListener('click', discard);
+      $('#leaveCancel').removeEventListener('click', cancel); leaveDlg.removeEventListener('cancel', esc); };
+    $('#leaveSave').addEventListener('click', save); $('#leaveDiscard').addEventListener('click', discard);
+    $('#leaveCancel').addEventListener('click', cancel); leaveDlg.addEventListener('cancel', esc);
+  });
+  if (choice === 'save') return saveEditorCard();
+  return choice === 'discard';
+}
 $('#btnDownload').addEventListener('click', () => {
   if (!lastPng) return toast('Nothing rendered yet', 'error');
   const a = document.createElement('a');
@@ -359,32 +435,98 @@ const libSelected = new Set();
 function updateLibSel() {
   $('#libGrid').classList.toggle('selecting', libSelecting);
   $('#libSel').hidden = !libSelecting;
-  $('#btnLibSelect').hidden = libSelecting;
-  const n = libSelected.size;
+  $('#btnLibSelect').hidden = libSelecting || libView === 'table'; // the table has its own checkboxes
+  const n = libSelected.size, shown = shownCards();
   $('#libSelCount').textContent = `${n} selected`;
   $('#btnLibSelZip').disabled = $('#btnLibSelDel').disabled = $('#btnLibSelEdit').disabled = !n;
-  $('#btnLibSelAll').textContent = n && n === libCards.length ? 'Select none' : 'Select all';
+  const allShown = shown.length > 0 && shown.every((c) => libSelected.has(c.id));
+  $('#btnLibSelAll').textContent = allShown ? 'Select none' : 'Select all';
   for (const el of $('#libGrid').querySelectorAll('.lib-item')) {
     el.classList.toggle('selected', libSelected.has(el.dataset.id));
     el.setAttribute('aria-pressed', libSelecting ? String(libSelected.has(el.dataset.id)) : 'false');
   }
+  for (const tr of $('#libRows').querySelectorAll('tr[data-id]')) {
+    const on = libSelected.has(tr.dataset.id);
+    tr.classList.toggle('selected', on); tr.querySelector('.row-check').checked = on;
+  }
+  const all = $('#libTableAll'), some = shown.some((c) => libSelected.has(c.id));
+  all.checked = allShown; all.indeterminate = some && !allShown;
 }
-async function openLibrary() {
-  if (!lib.open) { libSelecting = false; libSelected.clear(); lib.showModal(); }
-  $('#libGrid').innerHTML = '<div class="lib-empty">Loading…</div>';
-  try {
-    libCards = await (await api('/api/cards')).json();
-    for (const id of [...libSelected]) if (!libCards.some((c) => c.id === id)) libSelected.delete(id);
-    $('#libGrid').innerHTML = libCards.length ? libCards.map((c) => `
+
+// Grid (card images) or Table (card data, editable in place); both show the same filtered list.
+// Preferences live in the workspace (/api/settings): the desktop app gets a new port, so a new localStorage, at every start.
+const saveSetting = (key, value) => api('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [key]: value }) })
+  .catch((e) => toast(`Couldn't save the setting: ${e.message}`, 'error'));
+let libView = 'grid';
+let libSort = { key: 'updated', dir: -1 };
+const RARITIES = [['C', 'Common'], ['U', 'Uncommon'], ['R', 'Rare'], ['M', 'Mythic'], ['S', 'Special']];
+const FRAMES = [['regular', 'Regular'], ['borderless', 'Borderless']];
+const TABLE_KEYS = ['name', 'mana', 'type', 'oracle', 'flavor', 'pt', 'template', 'footer.rarity', 'footer.number', 'footer.set',
+  'footer.language', 'footer.artist', 'footer.year', 'footer.note', 'footer.copyright'];
+const artState = (c) => (c.needsArt ? 'missing' : c.artId ? 'yes' : 'none');
+/** A table cell's value as shown: selects show the default the renderer uses for an empty value. */
+const cellValue = (c, key) => (key === 'template' ? c.template || 'regular' : key === 'footer.rarity' ? c.footer?.rarity || 'C'
+  : key === 'art' ? artState(c) : String(getPath(c, key) ?? ''));
+function shownCards() {
+  const q = $('#libSearch').value.trim().toLowerCase();
+  const list = q ? libCards.filter((c) => [c.name, c.mana, c.type, c.oracle, c.flavor, c.pt, ...Object.values(c.footer || {})].join('\n').toLowerCase().includes(q)) : [...libCards];
+  if (libView !== 'table') return list;
+  const { key, dir } = libSort;
+  return list.sort((a, b) => {
+    const x = cellValue(a, key), y = cellValue(b, key);
+    if (!x !== !y) return x ? -1 : 1; // empty values last either way
+    return dir * x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' });
+  });
+}
+function renderLib() {
+  const table = libView === 'table', cards = shownCards();
+  lib.classList.toggle('wide', table);
+  setSeg('#libView', libView);
+  $('#libGrid').hidden = table; $('#libTableWrap').hidden = !table;
+  for (const b of ['#btnLibCols', '#btnLibExport', '#btnLibImport']) $(b).hidden = !table;
+  const empty = libCards.length ? 'No cards match the filter.' : 'No saved cards yet. Use <b>Save</b> to keep the card you are working on.';
+  if (table) {
+    for (const th of $('#libTable').querySelectorAll('th[data-sort]')) th.setAttribute('aria-sort', th.dataset.sort === libSort.key ? (libSort.dir > 0 ? 'ascending' : 'descending') : 'none');
+    $('#libRows').innerHTML = cards.length ? cards.map(tableRow).join('') : `<tr><td colspan="20" class="lib-empty">${empty}</td></tr>`;
+  } else {
+    $('#libGrid').innerHTML = cards.length ? cards.map((c) => `
       <div class="lib-item" role="button" tabindex="0" data-id="${c.id}">
         <img src="${c.thumb}?v=${encodeURIComponent(c.updated)}" alt="" loading="lazy">
         <span class="check" aria-hidden="true">✓</span>
         <span class="name">${esc(c.name || 'Untitled')}</span>
         <span class="when">${new Date(c.updated).toLocaleString()}</span>
         <button class="del" data-del="${c.id}" aria-label="Delete ${esc(c.name || 'card')}" title="Delete">✕</button>
-      </div>`).join('') : '<div class="lib-empty">No saved cards yet. Use <b>Save</b> to keep the card you are working on.</div>';
-  } catch (e) { $('#libGrid').innerHTML = `<div class="lib-empty">${esc(e.message)}</div>`; }
+      </div>`).join('') : `<div class="lib-empty">${empty}</div>`;
+  }
   updateLibSel();
+}
+const options = (list, v) => list.map(([k, label]) => `<option value="${k}"${k === v ? ' selected' : ''}>${label}</option>`).join('');
+function tableCell(c, key) {
+  const v = cellValue(c, key), k = `data-k="${key}"`;
+  if (key === 'template') return `<select ${k}>${options(FRAMES, v)}</select>`;
+  if (key === 'footer.rarity') return `<select ${k}>${options(RARITIES, v)}</select>`;
+  if (key === 'oracle' || key === 'flavor') return `<textarea ${k} rows="1" spellcheck="false">${esc(v)}</textarea>`;
+  const ph = { name: 'Untitled', 'footer.language': 'EN', 'footer.year': String(new Date().getFullYear()) }[key] || '';
+  return `<input ${k} size="1" value="${esc(v)}" placeholder="${ph}" spellcheck="false">`;
+}
+const ART_BADGE = { yes: '<span class="badge ok" title="Has art">Art</span>', missing: '<span class="badge" title="Opened from a card image; its original art is not in the library yet">Missing</span>', none: '<span class="muted">—</span>' };
+const tableRow = (c) => `
+  <tr data-id="${c.id}" class="${c.footerOn ? '' : 'footer-off'}">
+    <td class="c-check"><input type="checkbox" class="row-check" aria-label="Select ${esc(c.name || 'Untitled')}"></td>
+    <td class="c-open"><button class="row-open" data-open aria-label="Open ${esc(c.name || 'Untitled')} in the editor" title="Open in the editor"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="8" r="2.1" fill="currentColor"/></svg></button></td>
+    ${TABLE_KEYS.map((key) => `<td class="c-${key.replace('footer.', '')}"${key.startsWith('footer.') && !c.footerOn ? ' title="Collector info is off for this card: editing a collector field turns it on"' : ''}>${tableCell(c, key)}</td>`).join('')}
+    <td class="c-art">${ART_BADGE[artState(c)]}</td>
+    <td class="c-when">${new Date(c.updated).toLocaleString()}</td>
+    <td class="c-act"><span class="row-state"></span><button class="row-del" data-del="${c.id}" aria-label="Delete ${esc(c.name || 'card')}" title="Delete">✕</button></td>
+  </tr>`;
+async function openLibrary() {
+  if (!lib.open) { libSelecting = false; libSelected.clear(); $('#libSearch').value = ''; lib.showModal(); }
+  if (!libCards.length) $(libView === 'table' ? '#libRows' : '#libGrid').innerHTML = libView === 'table' ? '<tr><td colspan="20" class="lib-empty">Loading…</td></tr>' : '<div class="lib-empty">Loading…</div>';
+  try {
+    libCards = await (await api('/api/cards')).json();
+    for (const id of [...libSelected]) if (!libCards.some((c) => c.id === id)) libSelected.delete(id);
+  } catch (e) { libCards = []; $(libView === 'table' ? '#libRows' : '#libGrid').innerHTML = `<div class="lib-empty">${esc(e.message)}</div>`; return; }
+  renderLib();
 }
 async function deleteCards(ids) {
   const names = ids.map((id) => libCards.find((c) => c.id === id)?.name || 'Untitled');
@@ -394,15 +536,15 @@ async function deleteCards(ids) {
   });
   if (!ok) return;
   await Promise.all(ids.map((id) => api(`/api/cards/${id}`, { method: 'DELETE' })));
-  if (ids.includes(state.id)) { state.id = null; state.dirty = true; updateTitle(); }
+  if (ids.includes(state.id)) { state.id = null; state.dirty = true; state.clean = null; updateTitle(); }
   for (const id of ids) libSelected.delete(id);
   toast(`Deleted ${ids.length === 1 ? `“${names[0]}”` : `${ids.length} cards`}`);
   return openLibrary();
 }
 async function loadCard(id, { warnings = [], artNote = '' } = {}) {
-  if (state.dirty && !confirm('Open this card? Unsaved changes to the current card will be lost.')) return;
+  if (!(await confirmLeave('opening this card'))) return;
   const { card } = await (await api(`/api/cards/${id}`)).json();
-  state = { id, card: { ...BLANK(), ...card, footer: { ...BLANK().footer, ...card.footer } }, warnings, artNote, renderNotes: [], dirty: false };
+  state = { id, card: { ...BLANK(), ...card, footer: { ...BLANK().footer, ...card.footer } }, warnings, artNote, renderNotes: [], dirty: false }; markClean();
   view = card.sourceId ? 'split' : 'new';
   lib.close(); batchDlg.close(); fillForm(); showNotes(); saveDraft(); render();
 }
@@ -429,10 +571,8 @@ $('#libGrid').addEventListener('click', async (e) => {
 $('#libGrid').addEventListener('keydown', (e) => { const item = e.target.closest('.lib-item'); if (item && (e.key === 'Enter' || (libSelecting && e.key === ' '))) { e.preventDefault(); item.click(); } });
 $('#btnLibSelect').addEventListener('click', () => { libSelecting = true; updateLibSel(); });
 $('#btnLibSelDone').addEventListener('click', () => { libSelecting = false; libSelected.clear(); libAnchor.id = null; updateLibSel(); });
-$('#btnLibSelAll').addEventListener('click', () => {
-  if (libSelected.size === libCards.length) libSelected.clear(); else for (const c of libCards) libSelected.add(c.id);
-  updateLibSel();
-});
+const selectShown = (on) => { for (const c of shownCards()) libSelected[on ? 'add' : 'delete'](c.id); };
+$('#btnLibSelAll').addEventListener('click', () => { const shown = shownCards(); selectShown(!shown.every((c) => libSelected.has(c.id))); updateLibSel(); });
 $('#btnLibSelDel').addEventListener('click', () => deleteCards([...libSelected]).catch((err) => toast(err.message, 'error')));
 $('#btnLibSelZip').addEventListener('click', async (e) => {
   const btn = e.currentTarget, ids = libCards.filter((c) => libSelected.has(c.id)).map((c) => c.id);
@@ -442,6 +582,187 @@ $('#btnLibSelZip').addEventListener('click', async (e) => {
   finally { btn.disabled = !libSelected.size; }
 });
 $('#btnLibrary').addEventListener('click', openLibrary);
+$('#libView').addEventListener('click', (e) => {
+  const v = e.target.closest('button[data-value]')?.dataset.value;
+  if (!v || v === libView) return;
+  libView = v; saveSetting('libView', v);
+  if (v === 'table') libSelecting = libSelecting || libSelected.size > 0;
+  renderLib();
+});
+$('#libSearch').addEventListener('input', renderLib);
+
+// Table columns: the menu lists every data column; hidden ones are remembered per browser. The checkbox, open and
+// actions columns always show.
+const colOf = (key) => (key === 'updated' ? 'when' : key.replace('footer.', ''));
+const TABLE_COLS = [...$('#libTable').querySelectorAll('th[data-sort]')].map((th) => {
+  const col = colOf(th.dataset.sort); th.classList.add(`c-${col}`);
+  return { col, label: th.textContent.trim() === '#' ? 'Number' : th.textContent.trim() };
+});
+let hiddenCols = new Set();
+const colStyle = document.head.appendChild(document.createElement('style'));
+function applyCols({ save = true } = {}) {
+  colStyle.textContent = [...hiddenCols].map((c) => `.lib-table .c-${c} { display: none; }`).join('\n');
+  if (save) saveSetting('libHiddenColumns', [...hiddenCols]);
+  for (const cb of $('#libColsList').querySelectorAll('input')) cb.checked = !hiddenCols.has(cb.value);
+  const n = hiddenCols.size;
+  $('#btnLibCols').textContent = n ? `Columns (${TABLE_COLS.length - n}/${TABLE_COLS.length})` : 'Columns';
+}
+$('#libColsList').style.gridTemplateRows = `repeat(${Math.ceil(TABLE_COLS.length / 2)}, auto)`;
+$('#libColsList').innerHTML = TABLE_COLS.map(({ col, label }) => `<label><input type="checkbox" value="${col}"> ${esc(label)}</label>`).join('');
+$('#libColsList').addEventListener('change', (e) => { hiddenCols[e.target.checked ? 'delete' : 'add'](e.target.value); applyCols(); });
+$('#btnLibColsAll').addEventListener('click', () => { hiddenCols.clear(); applyCols(); });
+$('#libColsMenu').addEventListener('toggle', (e) => { // place it under its button
+  if (e.newState !== 'open') return;
+  const r = $('#btnLibCols').getBoundingClientRect(), m = $('#libColsMenu');
+  m.style.top = `${r.bottom + 6}px`; m.style.left = `${Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8))}px`;
+});
+applyCols({ save: false });
+
+// ---------- Cards table: CSV export / import ----------
+$('#btnLibExport').addEventListener('click', () => saveAs('/api/cards/export/csv')); // named by the server
+$('#btnLibImport').addEventListener('click', () => $('#fileLibImport').click());
+const importDlg = $('#importDlg');
+let importPlan = null, importRunning = false;
+$('#fileLibImport').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    importPlan = await (await api('/api/cards/import/preview', { method: 'POST', headers: { 'Content-Type': 'text/csv' }, body: f })).json();
+    showImport(f.name, importPlan);
+  } catch (err) { toast(`Couldn't read “${f.name}”: ${err.message}`, 'error'); }
+});
+const shorten = (s, n = 60) => { s = String(s).replace(/\n/g, ' ⏎ '); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
+function showImport(fileName, p) {
+  const n = p.updates.length;
+  $('#importTitle').textContent = `Import “${fileName}”`;
+  $('#importSummary').textContent = `${plural(p.rows, 'row')}: ${n ? `${plural(n, 'card')} to update` : 'nothing to update'}`
+    + `${p.unchanged.length ? ` · ${p.unchanged.length} already the same` : ''}${p.unmatched.length ? ` · ${p.unmatched.length} not found` : ''}`
+    + `${p.ambiguous.length ? ` · ${p.ambiguous.length} ambiguous` : ''}${p.errors.length ? ` · ${plural(p.errors.length, 'error')}` : ''}.`
+    + ` Columns: ${p.columns.join(', ')}.`;
+  const section = (title, cls, items) => (items.length ? `<h3 class="${cls}">${title}</h3><ul class="${cls}">${items.join('')}</ul>` : '');
+  const line = (r) => `<span class="ln">line ${r.row}</span>`;
+  $('#importBody').innerHTML =
+    section(`Will be updated (${n})`, 'upd', p.updates.map((u) => `<li>${line(u)}<b>${esc(u.name)}</b><ul>${u.changes.map((c) =>
+      `<li><span class="f">${esc(c.label)}</span> <s>${esc(shorten(c.from)) || '<i>empty</i>'}</s> → <span class="to">${esc(shorten(c.to)) || '<i>empty</i>'}</span></li>`).join('')}</ul></li>`))
+    + section(`Not found: no saved card with this name (${p.unmatched.length})`, 'skip', p.unmatched.map((r) => `<li>${line(r)}${esc(r.name)}</li>`))
+    + section(`Ambiguous: several saved cards share the name, so they are skipped. Add the id column from an export to pair them (${p.ambiguous.length})`, 'skip',
+      p.ambiguous.map((r) => `<li>${line(r)}${esc(r.name)} <span class="muted">(${r.count} cards)</span></li>`))
+    + section(`Errors (${p.errors.length})`, 'err', p.errors.map((r) => `<li>${line(r)}${r.name ? `<b>${esc(r.name)}</b>: ` : ''}${esc(r.message)}</li>`))
+    + (p.ignored.length ? `<p class="muted">Ignored columns: ${p.ignored.map(esc).join(', ')}</p>` : '')
+    + (n ? '<p class="muted">Each updated card is re-rendered. Columns not in the file stay as they are; an empty cell empties the field (an empty frame or rarity keeps it).</p>' : '');
+  $('#importApply').textContent = n ? `Update ${plural(n, 'card')}` : 'Update cards';
+  $('#importApply').disabled = !n;
+  $('#importProgress').hidden = true;
+  importDlg.showModal();
+}
+$('#importCancel').addEventListener('click', () => { if (!importRunning) importDlg.close(); });
+importDlg.addEventListener('cancel', (e) => { if (importRunning) e.preventDefault(); });
+$('#importApply').addEventListener('click', async () => {
+  const updates = importPlan?.updates || [];
+  if (!updates.length) return;
+  importRunning = true; $('#importApply').disabled = $('#importCancel').disabled = true;
+  $('#importProgress').hidden = false;
+  let done = 0, next = 0; const failed = [];
+  const progress = () => { $('#importBar').style.width = `${((done + failed.length) / updates.length) * 100}%`; $('#importCount').textContent = `${done} of ${updates.length} updated${failed.length ? ` · ${failed.length} failed` : ''}`; };
+  progress();
+  const worker = async () => {
+    while (next < updates.length) {
+      const u = updates[next++];
+      try { await api(`/api/cards/${u.id}/patch`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(u.patch) }); done++; }
+      catch (err) { failed.push(`${u.name}: ${err.message}`); }
+      progress();
+    }
+  };
+  try { await Promise.all(Array.from({ length: Math.min(BATCH_JOBS, updates.length) }, worker)); }
+  finally { importRunning = false; $('#importCancel').disabled = false; }
+  await refreshEditor(updates.map((u) => u.id));
+  toast(`Updated ${plural(done, 'card')}${failed.length ? ` · ${failed.length} failed: ${failed[0]}` : ''}`, failed.length ? 'error' : undefined);
+  importDlg.close(); importPlan = null;
+  openLibrary();
+});
+
+// ---------- Cards table: edit in place ----------
+const rowEl = (id) => $('#libRows').querySelector(`tr[data-id="${id}"]`);
+function rowState(id, html = '', cls = '', title = '') {
+  const st = rowEl(id)?.querySelector('.row-state');
+  if (st) { st.innerHTML = html; st.className = `row-state ${cls}`; st.title = title; }
+}
+const rowChains = new Map(), rowPending = new Map(); // one edit per card at a time, in order
+async function commitCell(el) {
+  const id = el.closest('tr').dataset.id, key = el.dataset.k, c = libCards.find((x) => x.id === id);
+  if (!c) return;
+  const value = el.tagName === 'TEXTAREA' ? el.value.replace(/\s+$/, '') : el.value.trim();
+  el.value = value;
+  const before = cellValue(c, key);
+  if (value === before) return;
+  const footer = key.startsWith('footer.'), wasOn = c.footerOn, old = getPath(c, key);
+  setPath(c, key, value);
+  if (footer) { c.footerOn = true; el.closest('tr').classList.remove('footer-off'); }
+  const patch = footer ? { footer: { [key.slice(7)]: value } } : { [key]: value };
+  rowPending.set(id, (rowPending.get(id) || 0) + 1);
+  rowState(id, '<span class="spin"></span>', '', 'Saving and re-rendering…');
+  const run = (rowChains.get(id) || Promise.resolve()).then(() =>
+    api(`/api/cards/${id}/patch`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }));
+  rowChains.set(id, run.catch(() => {}));
+  let failed = null;
+  try { await run; c.updated = new Date().toISOString(); } catch (err) { failed = err; }
+  const left = rowPending.get(id) - 1;
+  if (left) rowPending.set(id, left); else rowPending.delete(id);
+  if (failed) {
+    setPath(c, key, old); if (footer) c.footerOn = wasOn;
+    const cell = rowEl(id)?.querySelector(`[data-k="${key}"]`);
+    if (cell && document.activeElement !== cell) cell.value = cellValue(c, key);
+    rowState(id, '!', 'error', failed.message);
+    return toast(`Couldn't save “${c.name || 'Untitled'}”: ${failed.message}`, 'error');
+  }
+  if (!left) {
+    rowState(id, '✓', 'ok', 'Saved');
+    const when = rowEl(id)?.querySelector('.c-when'); if (when) when.textContent = new Date(c.updated).toLocaleString();
+    setTimeout(() => { if (!rowPending.has(id) && rowEl(id)?.querySelector('.row-state.ok')) rowState(id); }, 1500);
+  }
+  refreshEditor([id]);
+}
+const libRows = $('#libRows');
+// rules and flavor are one line in the table; the cell being edited grows to show all of its text
+const fitArea = (el) => { el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight + 2, 240)}px`; };
+libRows.addEventListener('focusin', (e) => { if (e.target.tagName === 'TEXTAREA') fitArea(e.target); });
+libRows.addEventListener('input', (e) => { if (e.target.tagName === 'TEXTAREA') fitArea(e.target); });
+libRows.addEventListener('focusout', (e) => { if (e.target.tagName === 'TEXTAREA') { e.target.style.height = ''; e.target.scrollTop = 0; } });
+libRows.addEventListener('change', (e) => { if (e.target.dataset.k) commitCell(e.target); });
+libRows.addEventListener('keydown', (e) => {
+  const el = e.target;
+  if (!el.dataset.k) return;
+  if (e.key === 'Escape') { // undo this cell's typing instead of closing the dialog
+    e.preventDefault(); e.stopPropagation();
+    const c = libCards.find((x) => x.id === el.closest('tr').dataset.id);
+    if (c) el.value = cellValue(c, el.dataset.k);
+    el.blur();
+  } else if (e.key === 'Enter' && el.tagName !== 'SELECT' && !(el.tagName === 'TEXTAREA' && e.shiftKey)) { e.preventDefault(); el.blur(); }
+});
+libRows.addEventListener('click', (e) => {
+  const tr = e.target.closest('tr[data-id]');
+  if (!tr) return;
+  const id = tr.dataset.id;
+  if (e.target.closest('[data-del]')) return deleteCards([id]).catch((err) => toast(err.message, 'error'));
+  if (e.target.closest('[data-open]')) return loadCard(id).catch((err) => toast(err.message, 'error'));
+  const chk = e.target.closest('.row-check');
+  if (!chk) return;
+  const ids = [...libRows.querySelectorAll('tr[data-id]')].map((r) => r.dataset.id);
+  if (e.shiftKey && libAnchor.id && ids.includes(libAnchor.id)) {
+    const a = ids.indexOf(libAnchor.id), b = ids.indexOf(id);
+    for (const x of ids.slice(Math.min(a, b), Math.max(a, b) + 1)) libSelected[chk.checked ? 'add' : 'delete'](x);
+  } else libSelected[chk.checked ? 'add' : 'delete'](id);
+  libAnchor.id = id; libSelecting = true;
+  updateLibSel();
+});
+$('#libTableAll').addEventListener('change', (e) => { selectShown(e.target.checked); libSelecting = true; updateLibSel(); });
+$('#libTable thead').addEventListener('click', (e) => {
+  const key = e.target.closest('th[data-sort]')?.dataset.sort;
+  if (!key) return;
+  libSort = { key, dir: libSort.key === key ? -libSort.dir : key === 'updated' ? -1 : 1 };
+  renderLib();
+});
+lib.addEventListener('close', () => { if (libSelecting && !libSelected.size) libSelecting = false; });
 $('#btnLibClose').addEventListener('click', () => lib.close());
 $('#btnLibZip').addEventListener('click', async (e) => {
   const btn = e.currentTarget; btn.disabled = true;
@@ -453,16 +774,28 @@ $('#btnLibZip').addEventListener('click', async (e) => {
   finally { btn.disabled = false; }
 });
 
+/** After cards were changed outside the editor: the card in the editor picks up the change unless it has unsaved edits. */
+async function refreshEditor(ids) {
+  if (!state.id || !ids.includes(state.id)) return;
+  if (isDirty()) return toast('The card in the editor has unsaved changes, so it still shows the old values', 'error');
+  const { card } = await (await api(`/api/cards/${state.id}`)).json();
+  state.card = { ...BLANK(), ...card, footer: { ...BLANK().footer, ...card.footer } }; markClean();
+  fillForm(); saveDraft(); render();
+}
+
 // ---------- bulk edit (selected cards) ----------
 const bulkDlg = $('#bulkDlg'), bulkForm = $('#bulkForm');
-let bulkSymbolId = null, bulkTemplate = 'regular', bulkRunning = false;
+let bulkSymbol = { preset: null, id: null }, bulkTemplate = 'regular', bulkRunning = false;
 const bulkOn = (f) => bulkForm.querySelector(`[data-f="${f}"]`).checked;
 const tick = (f) => { bulkForm.querySelector(`[data-f="${f}"]`).checked = true; updateBulk(); };
 function bulkOrder() { // selected cards in numbering order
   const sel = [...libSelected].map((id) => libCards.find((c) => c.id === id)).filter(Boolean);
   const order = bulkForm.numOrder.value;
   if (order === 'name') return sel.sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { numeric: true }));
-  if (order === 'listed') return libCards.filter((c) => libSelected.has(c.id));
+  if (order === 'listed') { // as the open view lists them (table sort and filter), then any selected cards it hides
+    const shown = shownCards().filter((c) => libSelected.has(c.id)), ids = new Set(shown.map((c) => c.id));
+    return [...shown, ...libCards.filter((c) => libSelected.has(c.id) && !ids.has(c.id))];
+  }
   return sel;
 }
 const bulkNumber = (k) => String((Number(bulkForm.numStart.value) || 0) + k).padStart(Math.min(6, Math.max(1, Number(bulkForm.numDigits.value) || 1)), '0');
@@ -472,14 +805,15 @@ function updateBulk() {
   $('#bulkTitle').textContent = `Edit ${plural(n, 'card')}`;
   const cards = bulkOrder();
   $('#bulkNumPreview').textContent = cards.length ? `${cards[0].name || "Untitled"} → ${bulkNumber(0)}${cards.length > 1 ? ` … ${bulkNumber(cards.length - 1)}` : ''}` : '';
-  $('#bulkSymbolThumb').hidden = !bulkSymbolId;
-  if (bulkSymbolId) $('#bulkSymbolThumb').src = `/api/file/${bulkSymbolId}`;
-  $('#bulkSymbolNote').textContent = bulkSymbolId ? '' : 'default star (colored by rarity)';
+  const sv = symbolView(bulkSymbol, 'R');
+  $('#bulkSymbolThumb').hidden = !sv.url;
+  if (sv.url) $('#bulkSymbolThumb').src = sv.url;
+  $('#bulkSymbolNote').textContent = bulkSymbol.preset ? `${sv.label}, in each card's rarity` : bulkSymbol.id ? '' : sv.label.toLowerCase();
   setSeg('#bulkTemplate', bulkTemplate);
 }
 function openBulk() {
   if (!libSelected.size) return;
-  bulkForm.reset(); bulkSymbolId = null; bulkTemplate = 'regular';
+  bulkForm.reset(); bulkSymbol = { preset: null, id: null }; bulkTemplate = 'regular';
   bulkForm.year.placeholder = String(new Date().getFullYear());
   $('#bulkProgress').hidden = true;
   updateBulk(); bulkDlg.showModal();
@@ -496,16 +830,20 @@ $('#btnBulkSymbol').addEventListener('click', () => $('#fileBulkSymbol').click()
 $('#fileBulkSymbol').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
-  try { bulkSymbolId = (await upload(f)).id; tick('symbol'); } catch (err) { toast(`Symbol upload failed: ${err.message}`, 'error'); }
+  try { bulkSymbol = { preset: null, id: (await upload(f)).id }; tick('symbol'); } catch (err) { toast(`Symbol upload failed: ${err.message}`, 'error'); }
 });
-$('#btnBulkSymbolDefault').addEventListener('click', () => { bulkSymbolId = null; tick('symbol'); });
+$('#btnBulkSymbolDefault').addEventListener('click', () => { bulkSymbol = { preset: null, id: null }; tick('symbol'); });
+$('#btnBulkSymbolPick').addEventListener('click', async () => {
+  const id = await pickSymbol(bulkSymbol.preset);
+  if (id !== undefined) { bulkSymbol = { preset: id || null, id: null }; tick('symbol'); }
+});
 $('#bulkCancel').addEventListener('click', () => { if (!bulkRunning) bulkDlg.close(); });
 bulkDlg.addEventListener('cancel', (e) => { if (bulkRunning) e.preventDefault(); });
 $('#bulkApply').addEventListener('click', async () => {
   const cards = bulkOrder();
   const base = {}, footer = {};
   if (bulkOn('template')) base.template = bulkTemplate;
-  if (bulkOn('symbol')) base.setSymbolId = bulkSymbolId;
+  if (bulkOn('symbol')) { if (bulkSymbol.preset) base.setSymbolPreset = bulkSymbol.preset; else base.setSymbolId = bulkSymbol.id; }
   for (const f of ['set', 'rarity', 'language', 'artist', 'year', 'note', 'copyright']) if (bulkOn(f)) footer[f] = bulkForm[f].value.trim();
   const numbered = bulkOn('number');
   bulkRunning = true; updateBulk();
@@ -524,15 +862,7 @@ $('#bulkApply').addEventListener('click', async () => {
   };
   try { await Promise.all(Array.from({ length: Math.min(BATCH_JOBS, cards.length) }, worker)); }
   finally { bulkRunning = false; }
-  // the card in the editor: pick up the change unless it has unsaved edits
-  if (state.id && cards.some((c) => c.id === state.id)) {
-    if (state.dirty) toast('The card in the editor has unsaved changes, so it still shows the old values', 'error');
-    else {
-      const { card } = await (await api(`/api/cards/${state.id}`)).json();
-      state.card = { ...BLANK(), ...card, footer: { ...BLANK().footer, ...card.footer } };
-      fillForm(); saveDraft(); render();
-    }
-  }
+  await refreshEditor(cards.map((c) => c.id));
   toast(`Updated ${plural(done, 'card')}${failed ? ` · ${failed} failed` : ''}`, failed ? 'error' : undefined);
   bulkDlg.close();
   openLibrary();
@@ -908,6 +1238,12 @@ window.addEventListener('beforeunload', saveDraft);
 // ---------- start ----------
 (async () => {
   try { config = await (await api('/api/config')).json(); } catch (e) { status(esc(`Server not reachable: ${e.message}`), 'error'); }
+  await loadSymbols();
+  try {
+    const s = await (await api('/api/settings')).json();
+    if (s.libView === 'table' || s.libView === 'grid') libView = s.libView;
+    if (Array.isArray(s.libHiddenColumns)) { hiddenCols = new Set(s.libHiddenColumns); applyCols({ save: false }); }
+  } catch {} // defaults
   try { const d = JSON.parse(localStorage.getItem('card-studio-draft') || 'null'); if (d?.card) state = { warnings: [], renderNotes: [], ...d, card: { ...BLANK(), ...d.card } }; } catch {}
   view = state.card.sourceId ? 'split' : 'new';
   fillForm(); showNotes(); render();

@@ -22,7 +22,7 @@ let win = null;
 let running = null; // { studio, engine, ocr }
 
 async function start() {
-  const [{ loadConfig }, { openCardConjurer }, { electronDriver }, { ocrServer, ocrAvailable }, { startStudio }, { createLogger }] = await Promise.all([
+  const [{ loadConfig }, { openCardConjurer }, { electronDriver }, { ocrServer, ocrAvailable, ocrEngineName }, { startStudio }, { createLogger }] = await Promise.all([
     import('../src/config.js'), import('../src/engines/cardconjurer.js'), import('../src/engines/browsers/electron.js'),
     import('../src/engines/ocr.js'), import('../server/app.js'), import('../src/util/logger.js')]);
   const log = createLogger('desktop');
@@ -31,7 +31,7 @@ async function start() {
   const ocr = ocrAvailable() ? ocrServer() : null;
   const studio = await startStudio({ config, engine, ocr });
   running = { studio, engine, ocr };
-  log.info(`Card Studio running at ${studio.url}`, { renderers: engine.jobs, ocr: ocr ? 'on' : 'off', store: studio.store.backend, workspace });
+  log.info(`Card Studio running at ${studio.url}`, { renderers: engine.jobs, ocr: ocr ? ocrEngineName() : 'off', store: studio.store.backend, workspace });
   return studio.url;
 }
 

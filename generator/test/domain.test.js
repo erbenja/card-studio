@@ -28,10 +28,22 @@ test('needs art: opened from an image without its original art', () => {
 test('bulk patch changes only given fields and does not mutate', () => {
   const card = { name: 'X', template: 'regular', footerOn: false, footer: { set: 'OLD', note: 'n' } };
   const next = applyPatch(card, { template: 'borderless', setSymbolId: '', footer: { set: 'NEW', number: 7 } });
-  assert.deepEqual(next, { name: 'X', template: 'borderless', setSymbolId: null, footerOn: true, footer: { set: 'NEW', note: 'n', number: '7' } });
+  assert.deepEqual(next, { name: 'X', template: 'borderless', setSymbolId: null, setSymbolPreset: null, footerOn: true, footer: { set: 'NEW', note: 'n', number: '7' } });
   assert.equal(card.footer.set, 'OLD');
   assert.throws(() => applyPatch(card, { template: 'weird' }), /unknown template/);
   assert.deepEqual(applyPatch(card, {}), { ...card, footer: { ...card.footer } });
+});
+
+test('patch edits text fields (Cards table) without touching the footer', () => {
+  const card = { name: 'X', oracle: 'Flying', footerOn: false, footer: {} };
+  assert.deepEqual(applyPatch(card, { name: 'Y', oracle: 'Flying\nTrample', pt: 3 }),
+    { name: 'Y', oracle: 'Flying\nTrample', pt: '3', footerOn: false, footer: {} });
+});
+
+test('library summary carries the table fields', () => {
+  const s = summary('id', { name: 'X', oracle: 'o', footerOn: false, footer: { set: 'ABC' } }, 'u');
+  assert.equal(s.template, 'regular'); assert.equal(s.footerOn, false); assert.equal(s.oracle, 'o');
+  assert.deepEqual(s.footer, { rarity: '', number: '', set: 'ABC', language: '', artist: '', year: '', note: '', copyright: '' });
 });
 
 test('library art on a card resets the adjustment', () => {
@@ -48,4 +60,11 @@ test('download names are safe and unique', () => {
   assert.equal(artFileName({ id: `${'b'.repeat(32)}.jpg`, name: 'forest: dusk.png' }, art), 'forest_ dusk (2).jpg');
   assert.equal(artFileName({ id: `${'c'.repeat(32)}.png`, name: '' }, art), 'art.png');
   assert.equal(downloadName({}, used), 'card.png');
+});
+
+test('set symbol: a ready-made design and an uploaded image replace each other', () => {
+  const up = applyPatch({ setSymbolPreset: 'zesty/zest-z', footer: {} }, { setSymbolId: 'abc.png' });
+  assert.equal(up.setSymbolId, 'abc.png'); assert.equal(up.setSymbolPreset, null);
+  const pre = applyPatch({ setSymbolId: 'abc.png', footer: {} }, { setSymbolPreset: 'zesty/zest-z' });
+  assert.equal(pre.setSymbolPreset, 'zesty/zest-z'); assert.equal(pre.setSymbolId, null);
 });

@@ -119,6 +119,13 @@ changing callers.
 | art library | table `art(id, name, width, height, hash UNIQUE, added)` | `workspace/art-library.json` |
 | images | plain files for both: `uploads/`, `cards/<id>.png|webp`, `art-thumbs/` | same |
 
+The Cards table's CSV export and import plan live in `src/domain/card-table.js` (pure: columns, pairing by id then
+name, per-field diff) on top of `src/util/csv.js`. `POST /api/cards/import/preview` only plans; the UI applies the
+planned patches through `/api/cards/:id/patch`, so each card is re-rendered exactly as in bulk edit.
+
+UI preferences (library view, table columns) are in `workspace/settings.json` (`SettingsService`, `GET`/`POST /api/settings`),
+not in the browser's localStorage: the desktop app serves the UI on a new port at every start, and localStorage is per port.
+
 SQLite uses Node's built-in `node:sqlite` (Node ≥ 22.13), WAL mode, and versioned migrations in
 `src/data/sqlite/db.js` (`PRAGMA user_version`; append new steps, never edit shipped ones).
 When the server creates `studio.db` it imports an existing files store once (`createStore(..., { importFiles: true })`,

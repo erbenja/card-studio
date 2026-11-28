@@ -8,18 +8,29 @@
 # Runs on Windows PowerShell 5.1 (part of Windows): powershell -NoProfile -ExecutionPolicy Bypass -File ocr.ps1 ...
 param([Parameter(Position = 0)][string]$Arg)
 $ErrorActionPreference = 'Stop'
+# UTF-8 streams on the raw standard handles. Not [Console]::InputEncoding/OutputEncoding or [Console]::In/Out:
+# those need a console, and the desktop app starts this script without one ("The handle is invalid" -> exit 1).
 $utf8 = New-Object System.Text.UTF8Encoding $false
-[Console]::OutputEncoding = $utf8
-[Console]::InputEncoding = $utf8
+$stdout = New-Object System.IO.StreamWriter([Console]::OpenStandardOutput(), $utf8); $stdout.AutoFlush = $true
+$stderr = New-Object System.IO.StreamWriter([Console]::OpenStandardError(), $utf8); $stderr.AutoFlush = $true
+$stdin = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), $utf8)
 
-Add-Type -AssemblyName System.Runtime.WindowsRuntime
-$null = [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
-$null = [Windows.Storage.Streams.IRandomAccessStream, Windows.Storage.Streams, ContentType = WindowsRuntime]
-$null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics.Imaging, ContentType = WindowsRuntime]
-$null = [Windows.Media.Ocr.OcrEngine, Windows.Media.Ocr, ContentType = WindowsRuntime]
-$null = [Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime]
+try {
+  if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
+    throw "PowerShell runs in $($ExecutionContext.SessionState.LanguageMode) mode here (restricted by a system policy), which can't use Windows OCR"
+  }
+  Add-Type -AssemblyName System.Runtime.WindowsRuntime
+  $null = [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
+  $null = [Windows.Storage.Streams.IRandomAccessStream, Windows.Storage.Streams, ContentType = WindowsRuntime]
+  $null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics.Imaging, ContentType = WindowsRuntime]
+  $null = [Windows.Media.Ocr.OcrEngine, Windows.Media.Ocr, ContentType = WindowsRuntime]
+  $null = [Windows.Globalization.Language, Windows.Globalization, ContentType = WindowsRuntime]
+} catch {
+  $stderr.WriteLine("ocr: cannot load Windows OCR: $($_.Exception.Message)")
+  exit 1
+}
 
-# WinRT async operations → .NET tasks (PowerShell can't await them directly).
+# WinRT async operations -> .NET tasks (PowerShell can't await them directly).
 $asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
   $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
 } | Select-Object -First 1
@@ -36,7 +47,7 @@ function New-OcrEngine {
   if (-not $engine) {
     throw 'No Windows OCR language is installed. Install English OCR (as administrator): Add-WindowsCapability -Online -Name "Language.OCR~~~en-US~0.0.1.0"'
   }
-  [Console]::Error.WriteLine("ocr: English OCR is not installed, using $($engine.RecognizerLanguage.LanguageTag). For best results run (as administrator): Add-WindowsCapability -Online -Name `"Language.OCR~~~en-US~0.0.1.0`"")
+  $stderr.WriteLine("ocr: English OCR is not installed, using $($engine.RecognizerLanguage.LanguageTag). For best results run (as administrator): Add-WindowsCapability -Online -Name `"Language.OCR~~~en-US~0.0.1.0`"")
   $engine
 }
 
@@ -96,7 +107,7 @@ if ($Arg -eq '--serve') {
   # Without an engine every request gets the reason as its error (the caller shows it), instead of a silent exit.
   $engine = $null; $engineError = $null
   try { $engine = New-OcrEngine } catch { $engineError = $_.Exception.Message }
-  while ($null -ne ($line = [Console]::In.ReadLine())) {
+  while ($null -ne ($line = $stdin.ReadLine())) {
     $path = $line.Trim()
     if (-not $path) { continue }
     try {
@@ -104,11 +115,11 @@ if ($Arg -eq '--serve') {
       $out = ToJson ([ordered]@{ lines = (Recognize $engine $path) })
     }
     catch { $out = ToJson @{ error = $_.Exception.Message } }
-    [Console]::Out.WriteLine($out); [Console]::Out.Flush()
+    $stdout.WriteLine($out)
   }
 } elseif ($Arg) {
-  try { [Console]::Out.WriteLine((ToJson (Recognize (New-OcrEngine) $Arg))) }
-  catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }
+  try { $stdout.WriteLine((ToJson (Recognize (New-OcrEngine) $Arg))) }
+  catch { $stderr.WriteLine($_.Exception.Message); exit 1 }
 } else {
-  [Console]::Error.WriteLine('usage: ocr.ps1 <image> | ocr.ps1 --serve'); exit 1
+  $stderr.WriteLine('usage: ocr.ps1 <image> | ocr.ps1 --serve'); exit 1
 }
