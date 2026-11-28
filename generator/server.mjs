@@ -246,6 +246,19 @@ async function route(req, res) {
     await saveCard(pm[1], card);
     return send(res, 200, { art });
   }
+  if (req.method === 'POST' && (pm = m(/^\/api\/cards\/([^/]+)\/patch$/))) { // bulk edit: change a few fields, re-render
+    const file = cardFile(pm[1], 'json');
+    if (!fs.existsSync(file)) return fail(res, 404, 'not found');
+    const { card } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const patch = await readJson(req);
+    if (patch.template !== undefined) { if (!TEMPLATES[patch.template]) return fail(res, 400, 'unknown template'); card.template = patch.template; }
+    if (patch.setSymbolId !== undefined) card.setSymbolId = patch.setSymbolId || null;
+    const FOOTER = ['rarity', 'number', 'set', 'language', 'artist', 'year', 'note', 'copyright'];
+    for (const k of FOOTER) if (patch.footer?.[k] !== undefined) (card.footer ??= {})[k] = String(patch.footer[k]);
+    if (patch.footer && Object.keys(patch.footer).length) card.footerOn = true;
+    await saveCard(pm[1], card);
+    return send(res, 200, { ok: true });
+  }
   if (req.method === 'POST' && p === '/api/cards/zip') { // download several saved cards at once
     const { ids } = await readJson(req);
     if (!Array.isArray(ids) || !ids.length) return fail(res, 400, 'no cards given');

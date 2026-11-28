@@ -338,6 +338,20 @@ function confirmModal({ title, body, ok = 'Delete' }) {
 }
 const nameList = (names, max = 12) => `<ul>${names.slice(0, max).map((n) => `<li>${esc(n)}</li>`).join('')}${names.length > max ? `<li>… and ${names.length - max} more</li>` : ''}</ul>`;
 
+// Click selection shared by Cards and the Art library: shift-click starts selecting (or selects a range from the
+// last clicked item); plain clicks toggle while selecting.
+function clickSelect(e, grid, selected, anchorRef, sel) {
+  const items = [...grid.querySelectorAll('.lib-item')], item = e.target.closest('.lib-item'), id = item.dataset.id;
+  if (e.shiftKey && anchorRef.id && items.some((x) => x.dataset.id === anchorRef.id)) {
+    const a = items.findIndex((x) => x.dataset.id === anchorRef.id), b = items.indexOf(item);
+    for (const x of items.slice(Math.min(a, b), Math.max(a, b) + 1)) selected.add(x.dataset.id);
+  } else if (selected.has(id)) selected.delete(id);
+  else selected.add(id);
+  anchorRef.id = id;
+  if (e.shiftKey) getSelection()?.removeAllRanges();
+}
+const libAnchor = { id: null }, artAnchor = { id: null };
+
 // ---------- library ----------
 const lib = $('#library');
 let libCards = [], libSelecting = false;
@@ -348,7 +362,7 @@ function updateLibSel() {
   $('#btnLibSelect').hidden = libSelecting;
   const n = libSelected.size;
   $('#libSelCount').textContent = `${n} selected`;
-  $('#btnLibSelZip').disabled = $('#btnLibSelDel').disabled = !n;
+  $('#btnLibSelZip').disabled = $('#btnLibSelDel').disabled = $('#btnLibSelEdit').disabled = !n;
   $('#btnLibSelAll').textContent = n && n === libCards.length ? 'Select none' : 'Select all';
   for (const el of $('#libGrid').querySelectorAll('.lib-item')) {
     el.classList.toggle('selected', libSelected.has(el.dataset.id));
@@ -405,12 +419,12 @@ $('#libGrid').addEventListener('click', async (e) => {
   if (del) { e.stopPropagation(); return deleteCards([del.dataset.del]).catch((err) => toast(err.message, 'error')); }
   const item = e.target.closest('.lib-item');
   if (!item) return;
-  if (libSelecting) { const id = item.dataset.id; libSelected.has(id) ? libSelected.delete(id) : libSelected.add(id); return updateLibSel(); }
+  if (libSelecting || e.shiftKey) { if (!libSelecting) { libSelecting = true; libAnchor.id = null; } clickSelect(e, $('#libGrid'), libSelected, libAnchor); return updateLibSel(); }
   loadCard(item.dataset.id).catch((err) => toast(err.message, 'error'));
 });
 $('#libGrid').addEventListener('keydown', (e) => { const item = e.target.closest('.lib-item'); if (item && (e.key === 'Enter' || (libSelecting && e.key === ' '))) { e.preventDefault(); item.click(); } });
 $('#btnLibSelect').addEventListener('click', () => { libSelecting = true; updateLibSel(); });
-$('#btnLibSelDone').addEventListener('click', () => { libSelecting = false; libSelected.clear(); updateLibSel(); });
+$('#btnLibSelDone').addEventListener('click', () => { libSelecting = false; libSelected.clear(); libAnchor.id = null; updateLibSel(); });
 $('#btnLibSelAll').addEventListener('click', () => {
   if (libSelected.size === libCards.length) libSelected.clear(); else for (const c of libCards) libSelected.add(c.id);
   updateLibSel();
@@ -434,6 +448,92 @@ $('#btnLibZip').addEventListener('click', async (e) => {
   } catch (err) { toast(`Download failed: ${err.message}`, 'error'); }
   finally { btn.disabled = false; }
 });
+
+// ---------- bulk edit (selected cards) ----------
+const bulkDlg = $('#bulkDlg'), bulkForm = $('#bulkForm');
+let bulkSymbolId = null, bulkTemplate = 'regular', bulkRunning = false;
+const bulkOn = (f) => bulkForm.querySelector(`[data-f="${f}"]`).checked;
+const tick = (f) => { bulkForm.querySelector(`[data-f="${f}"]`).checked = true; updateBulk(); };
+function bulkOrder() { // selected cards in numbering order
+  const sel = [...libSelected].map((id) => libCards.find((c) => c.id === id)).filter(Boolean);
+  const order = bulkForm.numOrder.value;
+  if (order === 'name') return sel.sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { numeric: true }));
+  if (order === 'listed') return libCards.filter((c) => libSelected.has(c.id));
+  return sel;
+}
+const bulkNumber = (k) => String((Number(bulkForm.numStart.value) || 0) + k).padStart(Math.min(6, Math.max(1, Number(bulkForm.numDigits.value) || 1)), '0');
+function updateBulk() {
+  const n = libSelected.size, any = [...bulkForm.querySelectorAll('[data-f]')].some((c) => c.checked);
+  $('#bulkApply').disabled = bulkRunning || !any;
+  $('#bulkTitle').textContent = `Edit ${plural(n, 'card')}`;
+  const cards = bulkOrder();
+  $('#bulkNumPreview').textContent = cards.length ? `${cards[0].name || "Untitled"} → ${bulkNumber(0)}${cards.length > 1 ? ` … ${bulkNumber(cards.length - 1)}` : ''}` : '';
+  $('#bulkSymbolThumb').hidden = !bulkSymbolId;
+  if (bulkSymbolId) $('#bulkSymbolThumb').src = `/api/file/${bulkSymbolId}`;
+  $('#bulkSymbolNote').textContent = bulkSymbolId ? '' : 'default star (colored by rarity)';
+  setSeg('#bulkTemplate', bulkTemplate);
+}
+function openBulk() {
+  if (!libSelected.size) return;
+  bulkForm.reset(); bulkSymbolId = null; bulkTemplate = 'regular';
+  bulkForm.year.placeholder = String(new Date().getFullYear());
+  $('#bulkProgress').hidden = true;
+  updateBulk(); bulkDlg.showModal();
+}
+// typing in a field ticks it
+bulkForm.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.matches('[data-f]')) return updateBulk();
+  const f = { numStart: 'number', numDigits: 'number', numOrder: 'number' }[t.name] || t.name;
+  if (bulkForm.querySelector(`[data-f="${f}"]`)) tick(f); else updateBulk();
+});
+$('#bulkTemplate').addEventListener('click', (e) => { const b = e.target.closest('button[data-value]'); if (b) { bulkTemplate = b.dataset.value; tick('template'); } });
+$('#btnBulkSymbol').addEventListener('click', () => $('#fileBulkSymbol').click());
+$('#fileBulkSymbol').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try { bulkSymbolId = (await upload(f)).id; tick('symbol'); } catch (err) { toast(`Symbol upload failed: ${err.message}`, 'error'); }
+});
+$('#btnBulkSymbolDefault').addEventListener('click', () => { bulkSymbolId = null; tick('symbol'); });
+$('#bulkCancel').addEventListener('click', () => { if (!bulkRunning) bulkDlg.close(); });
+bulkDlg.addEventListener('cancel', (e) => { if (bulkRunning) e.preventDefault(); });
+$('#bulkApply').addEventListener('click', async () => {
+  const cards = bulkOrder();
+  const base = {}, footer = {};
+  if (bulkOn('template')) base.template = bulkTemplate;
+  if (bulkOn('symbol')) base.setSymbolId = bulkSymbolId;
+  for (const f of ['set', 'rarity', 'language', 'artist', 'year', 'note', 'copyright']) if (bulkOn(f)) footer[f] = bulkForm[f].value.trim();
+  const numbered = bulkOn('number');
+  bulkRunning = true; updateBulk();
+  $('#bulkProgress').hidden = false;
+  let done = 0, failed = 0, next = 0;
+  const progress = () => { $('#bulkBar').style.width = `${((done + failed) / cards.length) * 100}%`; $('#bulkCount').textContent = `${done} of ${cards.length} updated${failed ? ` · ${failed} failed` : ''}`; };
+  progress();
+  const worker = async () => {
+    while (next < cards.length) {
+      const k = next++;
+      const patch = { ...base, footer: { ...footer, ...(numbered ? { number: bulkNumber(k) } : {}) } };
+      try { await api(`/api/cards/${cards[k].id}/patch`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }); done++; }
+      catch { failed++; }
+      progress();
+    }
+  };
+  try { await Promise.all(Array.from({ length: Math.min(BATCH_JOBS, cards.length) }, worker)); }
+  finally { bulkRunning = false; }
+  // the card in the editor: pick up the change unless it has unsaved edits
+  if (state.id && cards.some((c) => c.id === state.id)) {
+    if (state.dirty) toast('The card in the editor has unsaved changes, so it still shows the old values', 'error');
+    else {
+      const { card } = await (await api(`/api/cards/${state.id}`)).json();
+      state.card = { ...BLANK(), ...card, footer: { ...BLANK().footer, ...card.footer } };
+      fillForm(); saveDraft(); render();
+    }
+  }
+  toast(`Updated ${plural(done, 'card')}${failed ? ` · ${failed} failed` : ''}`, failed ? 'error' : undefined);
+  bulkDlg.close();
+  openLibrary();
+});
+$('#btnLibSelEdit').addEventListener('click', openBulk);
 
 // ---------- art library ----------
 const artLib = $('#artLibrary');
@@ -608,13 +708,13 @@ $('#artGrid').addEventListener('click', async (e) => {
   if (del) { e.stopPropagation(); return deleteArt([del.dataset.del]).catch((err) => toast(err.message, 'error')); }
   const item = e.target.closest('.art-item');
   if (!item) return;
-  if (artSelecting) { const id = item.dataset.id; artSelected.has(id) ? artSelected.delete(id) : artSelected.add(id); return updateArtSel(); }
+  if (artSelecting || e.shiftKey) { if (!artSelecting) { artSelecting = true; artAnchor.id = null; } clickSelect(e, $('#artGrid'), artSelected, artAnchor); return updateArtSel(); }
   const art = artItems.find((i) => i.id === item.dataset.id);
   if (art) { state.artNote = ''; useArt(art); showNotes(); artLib.close(); toast(`Using ${art.name}`); }
 });
 $('#artGrid').addEventListener('keydown', (e) => { const item = e.target.closest('.art-item'); if (item && (e.key === 'Enter' || (artSelecting && e.key === ' '))) { e.preventDefault(); item.click(); } });
 $('#btnArtSelect').addEventListener('click', () => { artSelecting = true; updateArtSel(); });
-$('#btnArtSelDone').addEventListener('click', () => { artSelecting = false; artSelected.clear(); updateArtSel(); });
+$('#btnArtSelDone').addEventListener('click', () => { artSelecting = false; artSelected.clear(); artAnchor.id = null; updateArtSel(); });
 $('#btnArtSelAll').addEventListener('click', () => {
   if (artSelected.size === artItems.length) artSelected.clear(); else for (const i of artItems) artSelected.add(i.id);
   updateArtSel();

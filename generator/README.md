@@ -29,7 +29,9 @@ npm run studio          # or: node server.mjs [--port 4300] [--jobs 2]  ->  http
   % field zooms around the window's center, Offset X/Y move it in card pixels (2010×2814). Or drag the art on the
   preview, and pinch / ⌘-scroll on it to zoom. Uncovered edges are reported (filled from the original card when
   the art is matched to one). Reset returns to 100% with no offset.
-- **Select** in Cards: tick cards to download them as a ZIP or delete them. **Select** in the Art library: tick art to
+- **Select** in Cards: tick cards to download them as a ZIP, delete them, or **Edit…** them together: set code, set
+  symbol, border style, rarity, language, artist, year, note, copyright, and numbering as a series (start, digits, in the
+  order selected / by name / as listed). Only ticked fields change; each card is re-rendered. **Select** in the Art library: tick art to
   delete it; if any card uses it, a confirmation lists those cards (they keep their art, it just leaves the library).
 - **Save** (⌘S) keeps the card in the Library; **Download PNG** saves the 2010×2814 render.
 - **Batch**: select or drop several card images at once with **Upload card** and the Studio processes dozens of cards in one go. Each image is

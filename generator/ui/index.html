@@ -162,6 +162,60 @@
     </section>
   </main>
 
+  <!-- ================= bulk edit ================= -->
+  <dialog class="confirm bulk" id="bulkDlg">
+    <h2 id="bulkTitle">Edit cards</h2>
+    <p class="lib-sub">Tick the fields to change on every selected card. Unticked fields stay as they are.</p>
+    <form id="bulkForm" class="bulk-grid" autocomplete="off" onsubmit="return false">
+      <label class="bk"><input type="checkbox" data-f="set"><span>Set code</span></label>
+      <input name="set" placeholder="ABC">
+      <label class="bk"><input type="checkbox" data-f="symbol"><span>Set symbol</span></label>
+      <div class="row gap">
+        <img id="bulkSymbolThumb" class="symbol-thumb" alt="" hidden>
+        <button type="button" class="btn small ghost" id="btnBulkSymbol">Upload symbol…</button>
+        <button type="button" class="btn small ghost" id="btnBulkSymbolDefault">Use default</button>
+        <span class="muted" id="bulkSymbolNote"></span>
+        <input type="file" id="fileBulkSymbol" accept="image/*" hidden>
+      </div>
+      <label class="bk"><input type="checkbox" data-f="template"><span>Border style</span></label>
+      <div class="segmented" id="bulkTemplate" role="radiogroup" aria-label="Border style">
+        <button type="button" data-value="regular" role="radio" aria-checked="true">Regular</button>
+        <button type="button" data-value="borderless" role="radio" aria-checked="false">Borderless</button>
+      </div>
+      <label class="bk"><input type="checkbox" data-f="number"><span>Number</span></label>
+      <div class="row gap">
+        <span class="muted">from</span><input name="numStart" type="number" min="0" value="1" class="short">
+        <span class="muted">digits</span><input name="numDigits" type="number" min="1" max="6" value="4" class="short">
+        <select name="numOrder">
+          <option value="selected">in the order selected</option>
+          <option value="name">by name</option>
+          <option value="listed">as listed</option>
+        </select>
+        <span class="muted" id="bulkNumPreview"></span>
+      </div>
+      <label class="bk"><input type="checkbox" data-f="rarity"><span>Rarity</span></label>
+      <select name="rarity">
+        <option value="C">Common</option><option value="U">Uncommon</option><option value="R">Rare</option>
+        <option value="M">Mythic</option><option value="S">Special</option>
+      </select>
+      <label class="bk"><input type="checkbox" data-f="language"><span>Language</span></label>
+      <input name="language" placeholder="EN">
+      <label class="bk"><input type="checkbox" data-f="artist"><span>Artist</span></label>
+      <input name="artist" placeholder="Artist name">
+      <label class="bk"><input type="checkbox" data-f="year"><span>Year</span></label>
+      <input name="year" placeholder="">
+      <label class="bk"><input type="checkbox" data-f="note"><span>Note</span></label>
+      <input name="note" placeholder="">
+      <label class="bk"><input type="checkbox" data-f="copyright"><span>Copyright</span></label>
+      <input name="copyright" placeholder="">
+    </form>
+    <div class="batch-progress" id="bulkProgress" hidden><div class="bar"><span id="bulkBar"></span></div><span id="bulkCount"></span></div>
+    <div class="row gap end">
+      <button class="btn ghost" id="bulkCancel">Cancel</button>
+      <button class="btn primary" id="bulkApply" disabled>Apply</button>
+    </div>
+  </dialog>
+
   <!-- ================= confirm ================= -->
   <dialog class="confirm" id="confirmDlg">
     <h2 id="confirmTitle"></h2>
@@ -186,6 +240,7 @@
       <span class="count" id="libSelCount">0 selected</span>
       <button class="btn small ghost" id="btnLibSelAll">Select all</button>
       <span class="grow"></span>
+      <button class="btn small" id="btnLibSelEdit" disabled title="Change set, symbol, frame, numbering… on all selected cards">Edit…</button>
       <button class="btn small" id="btnLibSelZip" disabled>Download (ZIP)</button>
       <button class="btn small danger" id="btnLibSelDel" disabled>Delete</button>
       <button class="btn small ghost" id="btnLibSelDone">Done</button>
