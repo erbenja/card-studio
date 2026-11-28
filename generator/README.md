@@ -6,26 +6,71 @@ Drives the local `../cardconjurer` app (a git submodule: `git submodule update -
 npm install            # also builds bin/ocr (Apple Vision OCR helper)
 ```
 
+## Card Studio (web UI)
+```
+npm run studio          # or: node server.mjs [--port 4300] [--jobs 2]  ->  http://127.0.0.1:4300
+```
+- **Create** a card: frame (regular/borderless), name, mana cost, type, rules, flavor, P/T, art, collector info
+  and set symbol. The preview re-renders as you type (~0.3–0.4 s); symbol buttons insert `{W}`, `{T}`, … at the cursor.
+- **+** (green) starts a new card.
+- **Upload card** (or drop a card image on the preview): reads the text with OCR, fills the form, uses the
+  art cropped from the card and shows the original next to the re-render. Recognition warnings appear under the card.
+- **Art library** (header button, or "Choose from art library…" in the Art panel): upload the original art your
+  cards were made from — many at once, by drag & drop. Identical files are stored once. When a card image is opened,
+  the library is searched for its art (fast visual ranking of every image, then an exact scale/offset match on the
+  best few, or on files named like the card) and the match is used automatically, placed where it sits on the card.
+  With no match the card has no art (the crop cut from the card image is still available, but on full-art cards it
+  contains text boxes); add the art to the library and the open card is paired right away. The dialog sorts the
+  library by similarity to the open card, and clicking an image uses it.
+- **Art**: drop the full-resolution art on the art box (it is added to the art library too). For an opened card it is placed where the art sits on the
+  original ("Match original card"; edges it doesn't cover are filled from the original), or "Fit to art window".
+  The art box says whether the image is big enough for print quality.
+- **Scale & position**: 100% fits the art to the frame's art window (the whole card on borderless); the slider /
+  % field zooms around the window's center, Offset X/Y move it in card pixels (2010×2814). Or drag the art on the
+  preview, and pinch / ⌘-scroll on it to zoom. Uncovered edges are reported (filled from the original card when
+  the art is matched to one). Reset returns to 100% with no offset.
+- **Select** in Cards: tick cards to download them as a ZIP or delete them. **Select** in the Art library: tick art to
+  delete it; if any card uses it, a confirmation lists those cards (they keep their art, it just leaves the library).
+- **Save** (⌘S) keeps the card in the Library; **Download PNG** saves the 2010×2814 render.
+- **Batch**: select or drop several card images at once with **Upload card** and the Studio processes dozens of cards in one go. Each image is
+  read, paired with art from the art library, re-rendered and saved to Cards, three at a time (~2.5 s per card).
+  The list shows each card's progress, whether art was paired and any recognition warnings. Click a card to open it
+  in the editor. While a batch exists a **Batch n/N** chip in the header reopens the list. **Pair missing art** looks again for cards without art (add their originals to the art library first),
+  **Retry failed** re-runs failed cards, and **Download ZIP** saves every PNG in the batch. **Cards → Download all (ZIP)**
+  exports the whole library.
+- **Bulk art**: select or drop dozens of art files in the Art library. They are added three at a time with per-file
+  progress (exact duplicates are reported as "already in library"). Then every saved card that was opened from a card
+  image and still has no art, plus the card in the editor, is matched against the library and re-rendered with its art
+  placed where it sits on the card. The list shows which art each card got. So you can process a batch of card images
+  first and add their art afterwards, in any order.
+
+Runs only on this machine (bound to 127.0.0.1). Uploads and saved cards live in `workspace/` (git-ignored);
+the current card is also kept in the browser between visits.
+
 ## 1. Generate random sample cards
 ```
-node generate.mjs [count] [outDir] [seed]      # -> outDir/*.png + cards.json
+node generate.mjs [count] [outDir] [seed] [--template regular|borderless] [--jobs N]   # -> outDir/*.png + cards.json
 ```
 
 ## 2. Extract text from card images
 ```
-node extract.mjs <imagesDir|image...> [--out results.json] [--crops dir] [--debug]
+node extract.mjs <imagesDir|image...> [--out results.json] [--crops dir] [--jobs N] [--debug] [--profile]
 ```
 For each image (PNG/JPG/WebP…, any resolution, card aspect ratio, M15-style frame) it writes to `results.json`:
 `name`, `mana` (e.g. `{2}{W}`), `type`, `oracle` (rules, one ability per line), `flavor`,
-`rules` (Card Conjurer syntax: oracle + `{flavor}` + flavor), `pt`, `artCrop` (art cut from the source), `warnings`.
+`rules` (Card Conjurer syntax: oracle + `{flavor}` + flavor), `pt`, `template` (`regular` or `borderless`, detected
+from the source's border), `artCrop` (art cut from the source), `warnings`.
 
 - Text: Apple Vision OCR. Mana symbols (title and inline, e.g. `{T}`, `Ward {2}`): template matching against
-  Card Conjurer's own symbol SVGs. Paragraphs and the flavor divider come from layout + text cues.
+  Card Conjurer's own symbol SVGs. Paragraphs come from line spacing + text cues.
+- Flavor text is recognised by italics (measured glyph slant): trailing paragraphs that start in italics,
+  plus attribution lines starting with "—". Italic reminder text `(…)` and ability words (`Landfall —`)
+  are not flavor. Card Conjurer's flavor divider bar is used as a second signal.
 - Cards with `warnings` should be reviewed. You can edit `results.json` by hand before rendering.
 
 ## 3. Re-render in high quality with full-resolution art
 ```
-node render.mjs results.json [--art <dir>] [--out <dir>] [--no-fallback]
+node render.mjs results.json [--art <dir>] [--out <dir>] [--template regular|borderless] [--no-fallback] [--jobs N] [--autofit]
 ```
 Art pairing (first match wins; names compared case-insensitively ignoring spaces/punctuation):
 1. `"art": "path/to/file.png"` on the card in results.json
@@ -37,6 +82,66 @@ Art pairing (first match wins; names compared case-insensitively ignoring spaces
 Output is 2010×2814 PNG plus `rendered.json` listing which art each card used. Art smaller than the
 1704×1246 art window is flagged as upscaled. Unpaired art files are listed at the end.
 
+### Art position
+Hi-res art is placed exactly where it sits on the source card: `lib/place-art.mjs` finds the scale and offset
+by matching the art against an art-only area of the source image (~1 s per card) and saves them as
+`artPlacement` (`x`, `y` = top-left as card fractions, `scale` = card px per art px, `score` = match quality)
+in `rendered.json`. Copy `artPlacement` onto a card in results.json to fix or hand-tune it. If the art file is
+cropped tighter than on the source, the uncovered strip of the art window is filled from the source card
+(noted in the log), so nothing shifts. With no source image, a poor match (score < 0.6) or `--autofit`, the art
+is fitted to the frame's art window as before.
+
+### Footer, set symbol, holo stamp
+Every card gets the collector footer and a set symbol (`--no-footer` turns both off):
+```
+R 0042   CUSTOM CARD                                  © 2026
+MTGCS • EN ￮ JJ
+```
+- Fields come from the card's `footer` in results.json (`rarity`, `number`, `set`, `language`, `artist`, `year`,
+  `note`, `copyright`). `extract.mjs` reads them from the source footer. Small-caps artist names are often misread;
+  a warning says so. Edit results.json to fix them.
+- Flags override them for all cards: `--set CODE --rarity C|U|R|M|S --year YYYY --language EN --artist NAME
+  --note TEXT --copyright TEXT`. `--number auto` numbers cards without a number 0001, 0002…
+  Missing fields default to the current year, `EN` and rarity `C`.
+- Set symbol: the card's `"setSymbol": "path.png"`, else `--set-symbol <image>`, else a built-in star colored by
+  rarity (black, silver, gold, orange-red, purple).
+- Rare and mythic cards get the holo stamp: a frame-colored tab under the text box with a plain gray oval.
+
+## Frame templates
+| template | look | art window |
+|---|---|---|
+| `regular` (default) | M15 frame with black border | 1704×1246 |
+| `borderless` | full-art: art fills the card behind translucent title/type/text boxes | 2010×2596 |
+
+Card Conjurer's autoFrame picks the color from the mana cost and type: W/U/B/R/G, gold (3+ colors), split
+pinlines for two-color and hybrid, artifact, colorless and land. Legendary cards get a crown (floating crown on
+borderless). `render.mjs` uses each card's `template` field unless `--template` is given.
+Portrait art suits `borderless`.
+
+Rules text is set like printed cards rather than Card Conjurer's defaults: text area, maximum size, leading and the
+paragraph and flavor-divider gaps were tuned against scans of real M15 cards rendered with the same text (same line
+breaks, line widths within ~10 px, positions within ~6 px). See `RULES_INSET` in `lib/cardconjurer.mjs`. Reminder text
+`(…)` and ability words (`Landfall — …`) are italicized automatically unless the text already has `{i}` tags.
+
+`node examples.mjs <art> [--template borderless] [--out dir] [--jobs N]` renders every color as a regular and a legendary
+card (some with flavor text, all with footers; rarities cycle C/U/R/M), plus `contact-sheet.png`.
+See `examples/borderless/` and `examples/regular/`.
+
+## Speed
+Measured on a 10-core Apple Silicon Mac:
+
+| | per card | 100 cards |
+|---|---|---|
+| generate / render (`--jobs 4`, default) | 0.3 s single job | ~11 s |
+| extract (`--jobs` = cores − 2, default) | ~1.2 s single job | ~18 s |
+
+- Rendering uses the GPU through Metal on macOS (`--use-angle=metal`); headless Chrome's default software
+  canvas takes ~2 s per card. Override Chrome flags with `CC_CHROME_ARGS` (`CC_CHROME_ARGS=" "` = Chrome defaults).
+  Card Conjurer's per-image redraws are suppressed while frames load, so each card is drawn once.
+- Extraction runs cards in worker threads, each with one long-running Vision OCR process (`bin/ocr --serve`).
+  Mana symbols are matched only where a cheap disc check (rim colour vs surroundings) passes.
+- `--jobs 1` runs everything sequentially; `extract.mjs --profile` prints per-phase timings.
+
 ## Accuracy check
 `node eval.mjs <truth cards.json> <results.json>` compares extraction with `generate.mjs` ground truth.
 Generated images are not committed; the seed makes them reproducible:
@@ -44,4 +149,9 @@ Generated images are not committed; the seed makes them reproducible:
 node generate.mjs 12 ./testdata 2024
 node extract.mjs testdata --out testdata/results.json
 node eval.mjs testdata/cards.json testdata/results.json   # 12/12 on every field
+
+node tools/italic-fixtures.mjs testdata-italic             # flavor/italic edge cases (ability words, reminder text…)
+node extract.mjs testdata-italic --out testdata-italic/results.json
+node eval.mjs testdata-italic/cards.json testdata-italic/results.json
 ```
+`node tools/imgdiff.mjs <dirA> <dirB>` pixel-compares two render runs.

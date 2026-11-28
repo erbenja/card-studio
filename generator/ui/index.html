@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Card Studio</title>
+  <link rel="stylesheet" href="/ui/style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 28%22%3E%3Crect width=%2220%22 height=%2228%22 rx=%223%22 fill=%22%23d9a441%22/%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Card Studio</div>
+    <div class="doc-title" id="docTitle">New card</div>
+    <nav class="actions">
+      <button id="btnNew" class="btn icon new" title="New card" aria-label="New card"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+      <button id="btnOpen" class="btn ghost" title="Upload card images: one opens in the editor, several are processed as a batch (read, pair art, render, save)">Upload card</button>
+      <button id="btnBatch" class="btn ghost small batch-chip" title="Show the batch in progress" hidden>Batch</button>
+      <span class="sep"></span>
+      <div class="btn-group" role="group" aria-label="Libraries">
+        <button id="btnLibrary" class="btn ghost" title="Saved cards">Cards</button>
+        <button id="btnArtLibrary" class="btn ghost" title="Original art you can pair with cards">Art library</button>
+      </div>
+      <span class="sep"></span>
+      <button id="btnSave" class="btn">Save</button>
+      <button id="btnDownload" class="btn primary">Download PNG</button>
+    </nav>
+    <input type="file" id="fileCard" accept="image/*" multiple hidden>
+  </header>
+
+  <main class="layout">
+    <!-- ================= editor ================= -->
+    <form class="editor" id="editor" autocomplete="off" onsubmit="return false">
+      <section class="panel">
+        <h2>Frame</h2>
+        <div class="segmented" role="radiogroup" aria-label="Frame template" id="templateSeg">
+          <button type="button" data-value="regular" role="radio">Regular</button>
+          <button type="button" data-value="borderless" role="radio">Borderless</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Text</h2>
+        <label class="field">
+          <span>Name</span>
+          <input name="name" placeholder="Card name">
+        </label>
+        <label class="field">
+          <span>Mana cost</span>
+          <input name="mana" class="mono" placeholder="{2}{W}{U}">
+        </label>
+        <label class="field">
+          <span>Type line</span>
+          <input name="type" placeholder="Creature — Human Wizard">
+        </label>
+        <label class="field">
+          <span>Rules text <small>one ability per line</small></span>
+          <textarea name="oracle" rows="5" placeholder="Flying&#10;{T}: Add {G}."></textarea>
+        </label>
+        <div class="palette" id="palette" aria-label="Insert symbol"></div>
+        <label class="field">
+          <span>Flavor text</span>
+          <textarea name="flavor" rows="2" class="italic" placeholder="&quot;A quote, or a line of story.&quot;"></textarea>
+        </label>
+        <label class="field narrow">
+          <span>Power / toughness</span>
+          <input name="pt" placeholder="2/3">
+        </label>
+      </section>
+
+      <section class="panel">
+        <h2>Art</h2>
+        <div class="dropzone" id="artZone" tabindex="0" role="button" aria-label="Upload art">
+          <img id="artThumb" alt="" hidden>
+          <div class="dz-empty" id="artEmpty">
+            <strong>Drop art here</strong>
+            <span>or click to choose an image</span>
+          </div>
+        </div>
+        <input type="file" id="fileArt" accept="image/*" hidden>
+        <div class="art-meta" id="artMeta"></div>
+        <div class="row gap">
+          <button type="button" class="btn small" id="btnArtLib">Choose from art library…</button>
+          <button type="button" class="btn small ghost" id="btnArtCrop" hidden>Use art from original card</button>
+          <button type="button" class="btn small ghost" id="btnArtRemove" hidden>Remove art</button>
+        </div>
+        <fieldset class="radio-row" id="artModeRow" hidden>
+          <legend>Placement</legend>
+          <label><input type="radio" name="artMode" value="match"> Match original card</label>
+          <label><input type="radio" name="artMode" value="fit"> Fit to art window</label>
+        </fieldset>
+        <div class="art-adjust" id="artAdjust" hidden>
+          <div class="row between adj-head">
+            <span>Scale &amp; position</span>
+            <button type="button" class="btn small ghost" id="btnArtReset" title="Back to 100%, no offset">Reset</button>
+          </div>
+          <div class="slider-row">
+            <input type="range" id="artScaleRange" min="25" max="400" step="1" aria-label="Art scale">
+            <label class="num"><input type="number" id="artScalePct" min="10" max="1000" step="1" aria-label="Art scale percent"><span>%</span></label>
+          </div>
+          <div class="grid2">
+            <label class="field"><span>Offset X <small>px</small></span><input type="number" id="artOffsetX" step="10"></label>
+            <label class="field"><span>Offset Y <small>px</small></span><input type="number" id="artOffsetY" step="10"></label>
+          </div>
+          <p class="hint">100% fits the art to the frame's art window. Drag the art on the preview to move it; pinch or ⌘-scroll on it to zoom. Offsets are card pixels (2010×2814).</p>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2 class="row between">Collector info
+          <label class="switch"><input type="checkbox" name="footerOn"><span></span></label>
+        </h2>
+        <div id="footerFields" class="grid2">
+          <label class="field">
+            <span>Rarity</span>
+            <select name="footer.rarity">
+              <option value="C">Common</option><option value="U">Uncommon</option><option value="R">Rare</option>
+              <option value="M">Mythic</option><option value="S">Special</option>
+            </select>
+          </label>
+          <label class="field"><span>Number</span><input name="footer.number" placeholder="0001"></label>
+          <label class="field"><span>Set code</span><input name="footer.set" placeholder="ABC"></label>
+          <label class="field"><span>Language</span><input name="footer.language" placeholder="EN"></label>
+          <label class="field"><span>Artist</span><input name="footer.artist" placeholder="Artist name"></label>
+          <label class="field"><span>Year</span><input name="footer.year" placeholder=""></label>
+          <label class="field wide"><span>Note</span><input name="footer.note" placeholder=""></label>
+          <label class="field wide"><span>Copyright</span><input name="footer.copyright" placeholder=""></label>
+          <div class="field wide">
+            <span>Set symbol</span>
+            <div class="row gap">
+              <img id="symbolThumb" class="symbol-thumb" alt="" hidden>
+              <button type="button" class="btn small ghost" id="btnSymbol">Upload symbol…</button>
+              <button type="button" class="btn small ghost" id="btnSymbolReset" hidden>Use default</button>
+            </div>
+            <input type="file" id="fileSymbol" accept="image/*" hidden>
+          </div>
+        </div>
+      </section>
+    </form>
+
+    <!-- ================= preview ================= -->
+    <section class="stage" id="stage">
+      <div class="stage-bar">
+        <div class="segmented small" id="viewSeg" hidden>
+          <button type="button" data-value="new">New</button>
+          <button type="button" data-value="split">Side by side</button>
+          <button type="button" data-value="original">Original</button>
+        </div>
+        <div class="status" id="status" aria-live="polite"></div>
+      </div>
+      <div class="cards" id="cards">
+        <figure class="card-fig" id="figOriginal" hidden>
+          <img id="imgOriginal" alt="Original card">
+          <figcaption>Original</figcaption>
+        </figure>
+        <figure class="card-fig" id="figNew">
+          <img id="imgNew" alt="Rendered card">
+          <figcaption id="capNew">Preview</figcaption>
+        </figure>
+      </div>
+      <ul class="notes" id="notes"></ul>
+      <div class="drop-hint" id="dropHint">Drop a card image to open it — or several to process a batch</div>
+    </section>
+  </main>
+
+  <!-- ================= confirm ================= -->
+  <dialog class="confirm" id="confirmDlg">
+    <h2 id="confirmTitle"></h2>
+    <div class="confirm-body" id="confirmBody"></div>
+    <div class="row gap end">
+      <button class="btn ghost" id="confirmCancel">Cancel</button>
+      <button class="btn danger" id="confirmOk">Delete</button>
+    </div>
+  </dialog>
+
+  <!-- ================= library ================= -->
+  <dialog class="library" id="library">
+    <div class="lib-head">
+      <h2>Library</h2>
+      <div class="row gap">
+        <button class="btn" id="btnLibSelect" title="Select cards to download or delete">Select</button>
+        <button class="btn" id="btnLibZip" title="Download every saved card as PNGs in one ZIP">Download all (ZIP)</button>
+        <button class="btn ghost" id="btnLibClose" aria-label="Close">Close</button>
+      </div>
+    </div>
+    <div class="selbar" id="libSel" hidden>
+      <span class="count" id="libSelCount">0 selected</span>
+      <button class="btn small ghost" id="btnLibSelAll">Select all</button>
+      <span class="grow"></span>
+      <button class="btn small" id="btnLibSelZip" disabled>Download (ZIP)</button>
+      <button class="btn small danger" id="btnLibSelDel" disabled>Delete</button>
+      <button class="btn small ghost" id="btnLibSelDone">Done</button>
+    </div>
+    <div class="lib-grid" id="libGrid"></div>
+  </dialog>
+
+  <!-- ================= art library ================= -->
+  <dialog class="library" id="artLibrary">
+    <div class="lib-head">
+      <div>
+        <h2>Art library</h2>
+        <p class="lib-sub" id="artLibSub">Original art, kept here to pair with cards.</p>
+      </div>
+      <div class="row gap">
+        <button class="btn" id="btnArtSelect" title="Select art to delete">Select</button>
+        <button class="btn" id="btnArtAdd">Add art…</button>
+        <button class="btn ghost" id="btnArtLibClose">Close</button>
+      </div>
+      <input type="file" id="fileArtLib" accept="image/png,image/jpeg,image/webp,image/avif,image/gif" multiple hidden>
+    </div>
+    <div class="jobs" id="artJobs" hidden>
+      <div class="batch-progress"><div class="bar"><span id="artBar"></span></div><span id="artCount"></span>
+        <button class="btn small ghost" id="btnArtJobsHide" title="Hide this list">Hide</button></div>
+      <div class="batch-list" id="artJobList"></div>
+    </div>
+    <div class="selbar" id="artSel" hidden>
+      <span class="count" id="artSelCount">0 selected</span>
+      <button class="btn small ghost" id="btnArtSelAll">Select all</button>
+      <span class="grow"></span>
+      <button class="btn small danger" id="btnArtSelDel" disabled>Delete</button>
+      <button class="btn small ghost" id="btnArtSelDone">Done</button>
+    </div>
+    <div class="art-drop" id="artLibDrop">
+      <div class="lib-grid" id="artGrid"></div>
+      <div class="drop-hint">Drop art images to add them (dozens at once): they are paired with saved cards that have no art</div>
+    </div>
+  </dialog>
+
+  <!-- ================= batch ================= -->
+  <dialog class="library" id="batch">
+    <div class="lib-head">
+      <div>
+        <h2>Batch</h2>
+        <p class="lib-sub" id="batchSub">Drop card images here (dozens at once). Each one is read, paired with art from the art library, re-rendered and saved to Cards.</p>
+      </div>
+      <div class="row gap">
+        <button class="btn" id="btnBatchAdd">Add card images…</button>
+        <button class="btn ghost" id="btnBatchRepair" title="Look for art again for cards that have none (after adding art to the art library)" hidden>Pair missing art</button>
+        <button class="btn ghost" id="btnBatchRetry" hidden>Retry failed</button>
+        <button class="btn ghost" id="btnBatchClear" title="Clear this list (saved cards stay in Cards)">Clear list</button>
+        <button class="btn primary" id="btnBatchZip" disabled>Download ZIP</button>
+        <button class="btn ghost" id="btnBatchClose">Close</button>
+      </div>
+      <input type="file" id="fileBatch" accept="image/*" multiple hidden>
+    </div>
+    <div class="batch-progress" id="batchProgress" hidden><div class="bar"><span id="batchBar"></span></div><span id="batchCount"></span></div>
+    <div class="art-drop" id="batchDrop">
+      <div class="batch-list" id="batchList"></div>
+      <div class="drop-hint">Drop card images to process them</div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script type="module" src="/ui/app.js"></script>
+</body>
+</html>

@@ -5,9 +5,12 @@ generator/bin/
 # generated cards (regenerate with the commands in generator/README.md)
 generator/output/
 generator/testdata/
+generator/testdata-italic/
 generator/demo/
 generator/rendered/
+generator/examples/
 results.json
 art-crops/
 
 .DS_Store
+generator/workspace/

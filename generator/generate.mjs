@@ -1,11 +1,17 @@
 // Generate MTG-style cards with Card Conjurer (headless Chrome via Playwright).
-// Usage: node generate.mjs [count=6] [outDir=./output] [seed]
-import { openCardConjurer } from './lib/cardconjurer.mjs';
+// Usage: node generate.mjs [count=6] [outDir=./output] [seed] [--template regular|borderless] [--jobs N]
+import { openCardConjurer, TEMPLATES } from './lib/cardconjurer.mjs';
+import { mapLimit, defaultRenderJobs } from './lib/pool.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const ti = process.argv.indexOf('--template');
+const TEMPLATE = ti > 0 ? process.argv.splice(ti, 2)[1] : 'regular';
+if (!TEMPLATES[TEMPLATE]) { console.error(`Unknown template "${TEMPLATE}" (available: ${Object.keys(TEMPLATES).join(', ')})`); process.exit(1); }
+const ji = process.argv.indexOf('--jobs');
+const JOBS = ji > 0 ? parseInt(process.argv.splice(ji, 2)[1], 10) : defaultRenderJobs();
 const COUNT = parseInt(process.argv[2] || '6', 10);
 const OUT = path.resolve(process.argv[3] || path.join(here, 'output'));
 let seed = parseInt(process.argv[4] || String(Date.now() % 1e9), 10);
@@ -86,15 +92,18 @@ function randomCard() {
 
 // ---------- render ----------
 fs.mkdirSync(OUT, { recursive: true });
-const cc = await openCardConjurer();
-const manifest = [];
-for (let i = 0; i < COUNT; i++) {
-  const c = randomCard();
-  const png = await cc.render(c);
+const cards = Array.from({ length: COUNT }, randomCard); // drawn up front so the seed fully determines the set
+const t0 = performance.now();
+const cc = await openCardConjurer({ jobs: Math.min(JOBS, COUNT) });
+const manifest = await mapLimit(cards, cc.jobs, async (c, i) => {
+  const t1 = performance.now();
+  const png = await cc.render(c, { template: TEMPLATE });
   const file = `${String(i + 1).padStart(2, '0')}-${c.name.replace(/[^a-z0-9]+/gi, '_').replace(/_+$/, '')}.png`;
-  fs.writeFileSync(path.join(OUT, file), png);
-  manifest.push({ file, ...c });
-  console.log(`✓ ${file}  [${c.mana}] ${c.type}`);
-}
+  await fs.promises.writeFile(path.join(OUT, file), png);
+  console.log(`✓ ${file}  [${c.mana}] ${c.type}  (${Math.round(performance.now() - t1)}ms)`);
+  return { file, template: TEMPLATE, ...c };
+});
 fs.writeFileSync(path.join(OUT, 'cards.json'), JSON.stringify(manifest, null, 2));
 await cc.close();
+const wall = (performance.now() - t0) / 1000;
+console.log(`\nRendered ${COUNT} cards in ${wall.toFixed(1)}s with ${cc.jobs} job(s) (${(wall / COUNT).toFixed(2)}s/card)`);
