@@ -1,11 +1,20 @@
 # MTG card generator / extractor (Card Conjurer, local)
 
 Drives a local Card Conjurer in headless Chrome: `../cardconjurer-compact` if present, else the full `../cardconjurer`
-(a git submodule: `git submodule update --init` after cloning), or the folder in `CC_ROOT`. Requires macOS (Vision OCR), Google Chrome, Node 22.13+ (24 recommended, see `.node-version`), Xcode CLT (`swiftc`).
+(a git submodule: `git submodule update --init` after cloning), or the folder in `CC_ROOT`.
+Requires Google Chrome and Node 22.13+ (24 recommended, see `.node-version`).
 
 ```
-npm install            # also builds bin/ocr (Apple Vision OCR helper)
+npm install            # on macOS also builds bin/ocr (Apple Vision OCR helper)
 ```
+
+| | macOS | Windows / Linux |
+|---|---|---|
+| render, generate, examples, Card Studio | ✓ (GPU via Metal) | ✓ (Windows: GPU via Direct3D 11; Linux: software, ~2 s/card) |
+| extract (text from card images) | ✓ needs Xcode CLT (`swiftc`) | ✗ Apple Vision OCR is macOS-only; Card Studio runs with OCR off |
+
+On other systems `npm install` skips the OCR helper; on macOS without `swiftc` it warns and continues
+(`npm run build:ocr` retries and fails loudly).
 
 ## Card Studio (web UI)
 ```
@@ -159,7 +168,8 @@ Measured on a 10-core Apple Silicon Mac:
 | generate / render (`--jobs 4`, default) | 0.3 s single job | ~11 s |
 | extract (`--jobs` = cores − 2, default) | ~1.2 s single job | ~18 s |
 
-- Rendering uses the GPU through Metal on macOS (`--use-angle=metal`); headless Chrome's default software
+- Rendering uses the GPU through Metal on macOS (`--use-angle=metal`) and Direct3D 11 on Windows (`--use-angle=d3d11`,
+  untested); headless Chrome's default software
   canvas takes ~2 s per card. Override Chrome flags with `CC_CHROME_ARGS` (`CC_CHROME_ARGS=" "` = Chrome defaults).
   Card Conjurer's per-image redraws are suppressed while frames load, so each card is drawn once.
 - Extraction runs cards in worker threads, each with one long-running Vision OCR process (`bin/ocr --serve`).

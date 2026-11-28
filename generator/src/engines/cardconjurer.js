@@ -1,6 +1,6 @@
 // Drives a local Card Conjurer instance in headless Chrome and renders cards to PNG.
 import { chromium } from 'playwright';
-import { spawn } from 'node:child_process';
+import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,25 +43,35 @@ export function realCardRules(rules) { // rules text as on real cards: italics, 
 }
 
 // Headless Chrome rasterizes canvases through SwiftShader (software GL) by default: ~2 s per 2010x2814 card.
-// On macOS use the real GPU via Metal instead (~0.3 s, visually identical; edge anti-aliasing differs slightly).
+// Use the real GPU instead: Metal on macOS (~0.3 s, visually identical; edge anti-aliasing differs slightly),
+// Direct3D 11 on Windows (Chrome falls back to software by itself if the GPU can't be used).
 // Override with CC_CHROME_ARGS (e.g. CC_CHROME_ARGS=" " for Chrome's defaults).
+const GPU_ARGS = { darwin: '--use-angle=metal', win32: '--use-angle=d3d11' };
 const chromeArgs = () => (process.env.CC_CHROME_ARGS !== undefined ? process.env.CC_CHROME_ARGS
-  : process.platform === 'darwin' ? '--use-angle=metal --enable-gpu-rasterization --ignore-gpu-blocklist' : '').split(' ').filter(Boolean);
-const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif' };
+  : GPU_ARGS[process.platform] ? `${GPU_ARGS[process.platform]} --enable-gpu-rasterization --ignore-gpu-blocklist` : '').split(' ').filter(Boolean);
+const MIME = {
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif',
+  '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8',
+  '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf',
+};
 
-// Static server for the Card Conjurer folder (python's http.server is threaded, so instances can share it).
+// Static file server for the Card Conjurer folder, shared by all Chrome instances (no Python needed).
 async function startServer(ccRoot) {
-  const port = 8000 + Math.floor(Math.random() * 1000);
-  const base = `http://127.0.0.1:${port}`;
-  const server = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1'], { cwd: ccRoot, stdio: 'ignore' });
-  const close = () => { try { server.kill(); } catch {} };
-  process.on('exit', close);
-  for (let i = 0; ; i++) {
-    try { if ((await fetch(`${base}/index.html`)).ok) break; } catch {}
-    if (i > 50) { close(); throw new Error('Card Conjurer server did not start'); }
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  return { base, close };
+  const root = path.resolve(ccRoot);
+  const server = http.createServer((req, res) => {
+    let file;
+    try { file = path.resolve(root, '.' + decodeURIComponent(new URL(req.url, 'http://x').pathname)); } catch { res.writeHead(400).end(); return; }
+    if (file !== root && !file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; } // stay inside the folder
+    fs.stat(file, (err, st) => {
+      if (!err && st.isDirectory()) { file = path.join(file, 'index.html'); st = fs.existsSync(file) ? fs.statSync(file) : null; }
+      if (err || !st) { res.writeHead(404).end(); return; }
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Content-Length': st.size });
+      fs.createReadStream(file).pipe(res);
+    });
+  });
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
+  return { base: `http://127.0.0.1:${server.address().port}`, close: () => { server.close(); server.closeAllConnections(); } };
 }
 
 /**

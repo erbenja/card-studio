@@ -27,7 +27,8 @@ const profile = flag('--profile');
 const jobs = Math.max(1, parseInt(opt('--jobs', String(Math.max(1, os.cpus().length - 2))), 10));
 if (!args.length) { log.error('Usage: node cli/extract.js <imagesDir|image...> [--out results.json] [--crops dir] [--jobs N] [--debug] [--profile]'); process.exit(1); }
 if (!fs.existsSync(OCR_BIN)) {
-  log.error(`OCR helper missing. Build it with:\n  npm run build:ocr`);
+  log.error(process.platform === 'darwin' ? `OCR helper missing. Build it with:\n  npm run build:ocr`
+    : 'Text extraction needs macOS (Apple Vision OCR). Rendering and generating work on this system.');
   process.exit(1);
 }
 const inputs = args.flatMap((a) => fs.statSync(a).isDirectory()
