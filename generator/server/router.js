@@ -34,7 +34,7 @@ export function createRouter(endpoints, services) {
       }
       send(res, 404, { error: 'not found' });
     } catch (e) {
-      if (!e.status || e.status >= 500) log.error(`${req.method} ${req.url} failed`, { error: e.message, stack: log.enabled('debug') ? e.stack : undefined });
+      if (!e.status || e.status >= 500) log.error(`${req.method} ${req.url} failed`, { error: e.message, stack: e.stack }); // the stack goes to the log files for analysis
       else log.debug(`${req.method} ${req.url} rejected`, { status: e.status, error: e.message });
       if (!res.headersSent) send(res, e.status || 500, { error: e.message }); else res.end();
     }

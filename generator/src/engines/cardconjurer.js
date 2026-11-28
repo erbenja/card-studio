@@ -11,7 +11,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const CC_ROOT = process.env.CC_ROOT ? path.resolve(process.env.CC_ROOT)
   : [path.resolve(here, '../../../cardconjurer-compact'), path.resolve(here, '../../../cardconjurer')]
     .find((d) => fs.existsSync(path.join(d, 'creator', 'index.html'))) || path.resolve(here, '../../../cardconjurer');
-import { TEMPLATES, CARD_SIZE } from '../domain/templates.js';
+import { TEMPLATES, CARD_SIZE, TOKEN_FRAMES } from '../domain/templates.js';
 import { createLogger } from '../util/logger.js';
 
 const log = createLogger('cardconjurer');
@@ -25,6 +25,8 @@ export { TEMPLATES, CARD_SIZE }; // re-exported for engines and CLIs
 //   size: maximum text size (Card Conjurer shrinks it to fit); lineSpacing: leading (fraction of the text size)
 //   stamp: lowest the text area may reach on rare/mythic cards (holo stamp tab below the box)
 //   paraUp / flavorUp: px removed from each paragraph gap / from each side of the flavor divider bar
+// Room between the end of the name and the first mana symbol (fraction of the card width, about a third of a symbol).
+export const TITLE_GAP = 0.012;
 export const RULES_INSET = { top: 0.009, bottom: 0.008, size: 0.0364, stamp: 0.9055, lineSpacing: -0.024, paraUp: 6, flavorUp: 7 };
 
 // Real cards set reminder text "(…)" and ability words ("Landfall — …") in italics. Same rule as Card Conjurer's
@@ -143,27 +145,48 @@ async function openInstance(base, files, driver, verbose) {
     const t0 = performance.now();
     c = { ...c, rules: realCardRules(c.rules || '') };
     const rulesInset = RULES_INSET;
-    const result = await page.evaluate(async ({ c, artUrl, tpl, footer, symbolUrl, artPlacement, rulesInset }) => {
+    // token templates: frames by token color (W U B R G M A L), picked from the pack's own list in the page
+    let token = null;
+    if (tpl.token) {
+      const color = TOKEN_FRAMES[c.tokenColor] ? c.tokenColor : 'A';
+      token = { names: TOKEN_FRAMES[color], stampLetter: color === 'L' ? 'C' : color, text: c.tokenText || '' };
+    }
+    const result = await page.evaluate(async ({ c, artUrl, tpl, footer, symbolUrl, artPlacement, rulesInset, TITLE_GAP, token }) => {
       const stamped = !!footer && /^[RM]$/.test(footer.rarity); // rare/mythic: holo stamp under the text box
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       const prof = {}; let tp = performance.now();
       const lap = (k) => { const n = performance.now(); prof[k] = Math.round(n - tp); tp = n; };
+      // full-art tokens: the pack with the smallest rules box the text fits (or the one chosen), estimated from the text
+      // width at its size: lines per paragraph plus a little for each paragraph gap, against what each box holds
+      let spec = tpl;
+      if (tpl.sizes) {
+        spec = tpl.sizes.find((x) => x.key === token.text);
+        if (!spec) {
+          const size = scaleHeight(rulesInset.size * (c.rulesScale || 1)), width = 0.828 * card.width - 20;
+          const m = document.createElement('canvas').getContext('2d');
+          m.font = `${size}px mplantin`;
+          const paras = (c.rules || '').replace(/\{(?:old)?flavor\}/g, '\n').replace(/\{[^}]*\}/g, (x) => (/^\{[0-9wubrgcxtsqp/]+\}$/i.test(x) ? 'MM' : '')).split('\n').filter((p) => p.trim());
+          const lines = paras.reduce((n, p) => n + Math.max(1, Math.ceil(m.measureText(p).width / width)), 0) + Math.max(0, paras.length - 1) * 0.35;
+          spec = paras.length ? tpl.sizes.find((x) => x.rulesHeight && lines * size * 1.02 <= x.rulesHeight * card.height - 0.02 * card.height) || tpl.sizes.at(-1) : tpl.sizes[0];
+        }
+      }
       // switch frame version (art window, text boxes/colors) when the template changes
-      if (card.version !== tpl.version) {
+      if (card.version !== spec.version) {
         await new Promise((resolve, reject) => {
           const s = document.createElement('script');
-          s.src = `/js/frames/pack${tpl.pack}.js`;
+          s.src = `/js/frames/pack${spec.pack}.js`;
           s.onload = resolve;
-          s.onerror = () => reject(new Error('could not load frame pack ' + tpl.pack));
+          s.onerror = () => reject(new Error('could not load frame pack ' + spec.pack));
           document.head.appendChild(s);
         });
-        autoFramePack = tpl.pack;
+        autoFramePack = spec.pack;
         await document.querySelector('#loadFrameVersion').onclick();
       }
+      const textless = !card.text.rules; // token frames without a rules box
       card.text.title.text = c.name || '';
       card.text.mana.text = c.mana || '';
       card.text.type.text = c.type || '';
-      card.text.rules.text = c.rules || '';
+      if (!textless) card.text.rules.text = c.rules || '';
       card.text.pt.text = c.pt || '';
       document.querySelector('#info-artist').value = c.artist || '';
       // Card Conjurer redraws the whole card whenever any frame/mask/art image finishes loading
@@ -197,18 +220,36 @@ async function openInstance(base, files, driver, verbose) {
         });
         // clear the previous card's frames so the wait below can't pass on them
         card.frames = [];
-        document.querySelector('#autoFrame').value = tpl.pack;
-        autoFrame();
+        document.querySelector('#autoFrame').value = spec.pack;
+        // Card Conjurer switches to its snow frame textures when "snow" appears anywhere in the type line (also in
+        // a subtype like "Snowman"); those frames aren't in the bundled Card Conjurer, so frames are picked from the
+        // type line without it and the card keeps its real text.
+        if (token) { // Card Conjurer has no autoFrame for tokens: the token frame of the card's color, plus its P/T box
+          // the pack's own frames by name; Card Conjurer draws card.frames[0] on top, so the P/T box goes before the frame
+          const byName = (...names) => names.map((n) => availableFrames.find((f) => f.name === n)).find(Boolean);
+          const frame = byName(`${token.names.frame} Frame`, 'Artifact Frame', 'Colorless Frame');
+          const pt = c.pt && byName(`${token.names.pt} Power/Toughness`, 'Colorless Power/Toughness', 'Artifact Power/Toughness');
+          for (const f of [pt, frame].filter(Boolean)) {
+            const copy = { name: f.name, src: f.src, masks: [], ...(f.bounds ? { bounds: { ...f.bounds } } : {}) };
+            card.frames.push(copy); addFrame([], copy);
+          }
+        } else {
+          card.text.type.text = (c.type || '').replace(/snow/gi, '');
+          autoFrame();
+          card.text.type.text = c.type || '';
+        }
         // holo stamp (rare/mythic): frame-colored tab under the text box + the oval foil stamp on top
         if (stamped && card.frames.length) {
           const LETTER = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G', Multicolored: 'M', Artifact: 'A', Land: 'L', Colorless: 'C' };
           const pinlines = card.frames.filter((f) => (f.masks || []).some((m) => m.name === 'Pinline'));
-          const letter = pinlines.length > 1 ? 'M' : (LETTER[(pinlines[0]?.name || '').split(' ')[0]] || 'C');
+          const letter = token ? token.stampLetter : pinlines.length > 1 ? 'M' : (LETTER[(pinlines[0]?.name || '').split(' ')[0]] || 'C');
           const stamps = [
             { name: 'Holo Stamp Tab', src: `/img/frames/m15/holoStamps/m15HoloStamp${letter}.png`, masks: [], bounds: { x: 0.436, y: 0.9034, width: 0.128, height: 0.0458 } },
             { name: 'Gray Holo Stamp', src: '/img/frames/m15/holoStamps/gray.png', masks: [], bounds: { x: 0.4554, y: 0.9172, width: 0.0894, height: 0.0320 } },
           ];
-          for (const f of stamps) { card.frames.push(f); addFrame([], f); } // last = drawn on top
+          // regular frames: autoFrame leaves its list so that pushed frames end up on top; the token list is in drawing
+          // order (first = top), so the stamps go first there
+          for (const f of token ? [...stamps].reverse() : stamps) { if (token) card.frames.unshift(f); else card.frames.push(f); addFrame([], f); }
         }
         const t0 = performance.now();
         for (;;) {
@@ -246,24 +287,65 @@ async function openInstance(base, files, driver, verbose) {
       const type = card.text.type;
       type.fullWidth ??= type.width;
       type.width = footer ? Math.min(type.fullWidth, card.setSymbolX - type.x - 0.012) : type.fullWidth;
+      // keep the name clear of the mana cost. Card Conjurer gives the name the whole title bar, under the right-aligned
+      // cost; printed cards never move or shrink the cost, the name gets the room left of it (minus a gap) and is
+      // shrunk to fit (oneLine). The cost's width follows Card Conjurer's own layout: each symbol is
+      // width × size × 0.78 plus spacing (size × 0.04 + manaSpacing) on both sides.
+      const title = card.text.title, mana = card.text.mana;
+      title.fullWidth ??= title.width;
+      const manaSize = scaleHeight(mana.size), manaGap = manaSize * 0.04 + scaleWidth(mana.manaSpacing || 0);
+      let manaPx = 0;
+      for (const m of (c.mana || '').match(/\{[^}]+\}/g) || []) {
+        const code = m.slice(1, -1).toLowerCase().replaceAll('/', '');
+        const sym = getManaSymbol(code) || getManaSymbol(code.split('').reverse().join(''));
+        if (sym) manaPx += sym.width * manaSize * 0.78 + 2 * manaGap;
+      }
+      const manaLeft = (mana.x || 0) + mana.width - manaPx / card.width;
+      title.width = manaPx ? Math.max(0.15, Math.min(title.fullWidth, manaLeft - TITLE_GAP - title.x)) : title.fullWidth;
+      // how much Card Conjurer will shrink the name to fit: its width at full size against the room it has
+      const measure = document.createElement('canvas').getContext('2d');
+      measure.font = `${scaleHeight(title.size)}px belerenb`;
+      const nameFit = c.name ? Math.min(1, (title.width * card.width) / measure.measureText(c.name).width) : 1;
       // the rules text area is inset from Card Conjurer's box to match real cards (RULES_INSET); on rare/mythic it
       // also ends above the holo stamp tab (top at y 0.9034). Card Conjurer shrinks the text to fit.
-      const rules = card.text.rules;
+      const rules = card.text.rules || { text: '' }; // textless token frames have no rules box
       rules.fullY ??= rules.y;
       rules.fullHeight ??= rules.height;
       rules.y = rules.fullY + rulesInset.top;
       const bottom = rules.fullY + rules.fullHeight - rulesInset.bottom;
       rules.height = (stamped ? Math.min(bottom, rulesInset.stamp) : bottom) - rules.y;
-      if (rulesInset.size) rules.size = rulesInset.size;
+      if (rulesInset.size) rules.size = rulesInset.size * (c.rulesScale || 1); // the card's text size (Card Conjurer still shrinks to fit)
       rules.lineSpacing = rulesInset.lineSpacing;
+      // keep the rules text out of the P/T box, which covers the rules box's bottom-right corner. As on printed cards,
+      // text that ends before the box keeps the whole box; when a line would run into it (test-drawn on a scratch
+      // canvas), the box ends above the P/T box and Card Conjurer shrinks the text to fit.
+      let ptAvoided = false;
+      if (c.pt && tpl.ptBox && rules.text && !textless) {
+        const scratch = document.createElement('canvas');
+        scratch.width = card.width; scratch.height = card.height;
+        const sctx = scratch.getContext('2d');
+        await writeText(rules, sctx);
+        const x0 = Math.round((tpl.ptBox.x + 0.008) * card.width), y0 = Math.round((tpl.ptBox.y + 0.006) * card.height);
+        const x1 = Math.round((rules.x + rules.width) * card.width), y1 = Math.round((rules.y + rules.height) * card.height);
+        if (x1 > x0 && y1 > y0) {
+          const px = sctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+          for (let i = 3; i < px.length; i += 4) if (px[i] > 40) { ptAvoided = true; break; }
+        }
+        if (ptAvoided) rules.height = Math.max(0.05, tpl.ptBox.y + 0.004 - rules.y);
+        lap('ptCheck');
+      }
       drawFrames(); lap('drawFrames');
       await drawText(); lap('drawText'); // ends with drawCard() (or drawFrames() when text sits between frame layers)
       drawCard(); lap('drawCard');
       const dataUrl = cardCanvas.toDataURL('image/png'); lap('encode'); // includes the deferred canvas raster
-      return { dataUrl, prof };
-    }, { c, artUrl, tpl, footer, symbolUrl, artPlacement, rulesInset });
+      return { dataUrl, prof, nameFit, ptAvoided, tokenText: tpl.sizes ? spec.key : undefined, textDropped: textless && !!(c.rules || '').trim() };
+    }, { c, artUrl, tpl, footer, symbolUrl, artPlacement, rulesInset, TITLE_GAP, token });
     const png = Buffer.from(result.dataUrl.split(',')[1], 'base64');
     png.prof = { ...result.prof, total: Math.round(performance.now() - t0) }; // per-phase ms, for profiling
+    png.nameFit = result.nameFit;
+    png.ptAvoided = result.ptAvoided; // the rules text was fitted above the P/T box
+    png.tokenText = result.tokenText; // full-art token: the rules box used (none / short / regular / tall)
+    png.textDropped = result.textDropped; // a frame without a rules box, but the card has rules text // 1 = the name fits at full size; 0.7 = shrunk to 70% to fit beside the mana cost
     return png;
   }
 

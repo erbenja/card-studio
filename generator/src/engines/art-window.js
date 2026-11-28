@@ -29,6 +29,17 @@ export function adjustPlacement(template, p, { zoom = 1, dx = 0, dy = 0 } = {}) 
   return { x: x / W, y: y / H, scale: p.scale * zoom };
 }
 
+/**
+ * The user adjustment ({zoom, dx, dy}, as adjustPlacement takes it) that puts art of aw×ah at placement `p` when
+ * applied to the plain fit: the inverse of adjustPlacement(fitPlacement(…)). Used to keep art where it is when a
+ * card stops being matched to its original image.
+ */
+export function adjustmentFor(template, p, aw, ah) {
+  const win = artWindow(template), fit = fitPlacement(template, aw, ah);
+  const cx = win.x + win.w / 2, cy = win.y + win.h / 2, zoom = p.scale / fit.scale;
+  return { zoom, dx: p.x * W - cx + (cx - fit.x * W) * zoom, dy: p.y * H - cy + (cy - fit.y * H) * zoom };
+}
+
 /** Edges of the art window the placed art leaves uncovered, e.g. ["12px left", "40px bottom"]. */
 export function artGaps(template, p, aw, ah) {
   const win = artWindow(template);

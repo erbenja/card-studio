@@ -9,6 +9,7 @@ export class SqliteArtRepo {
       byHash: db.prepare('SELECT * FROM art WHERE hash = ?'),
       add: db.prepare('INSERT INTO art (id, name, width, height, hash, added) VALUES (?, ?, ?, ?, ?, ?)'),
       remove: db.prepare('DELETE FROM art WHERE id = ?'),
+      rename: db.prepare('UPDATE art SET name = ? WHERE id = ?'),
     };
   }
   async list() { return this.q.list.all().map(row); }
@@ -16,4 +17,5 @@ export class SqliteArtRepo {
   async findByHash(hash) { return row(this.q.byHash.get(hash)); }
   async add(item) { this.q.add.run(item.id, item.name, item.width, item.height, item.hash, item.added); return item; }
   async remove(id) { this.q.remove.run(id); }
+  async rename(id, name) { this.q.rename.run(name, id); return this.get(id); }
 }

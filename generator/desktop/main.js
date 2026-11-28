@@ -25,8 +25,11 @@ async function start() {
   const [{ loadConfig }, { openCardConjurer }, { electronDriver }, { ocrServer, ocrAvailable, ocrEngineName }, { startStudio }, { createLogger }] = await Promise.all([
     import('../src/config.js'), import('../src/engines/cardconjurer.js'), import('../src/engines/browsers/electron.js'),
     import('../src/engines/ocr.js'), import('../server/app.js'), import('../src/util/logger.js')]);
+  const { startLogFiles } = await import('../src/util/log-files.js');
   const log = createLogger('desktop');
   const config = loadConfig([], { ...process.env, WORKSPACE: workspace, PORT: '0' });
+  startLogFiles(config.dirs.logs);
+  log.info('Card Studio desktop starting', { version: app.getVersion(), electron: process.versions.electron, platform: `${process.platform} ${process.arch}`, packaged: app.isPackaged });
   const engine = await openCardConjurer({ driver: electronDriver, jobs: config.jobs });
   const ocr = ocrAvailable() ? ocrServer() : null;
   const studio = await startStudio({ config, engine, ocr });
@@ -66,6 +69,10 @@ function buildMenu() {
     { role: 'editMenu' },
     { label: 'View', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
     { role: 'windowMenu' },
+    { role: 'help', submenu: [
+      { label: 'Download Logs…', click: () => win?.webContents.downloadURL(`${running?.studio.url}/api/logs/download`), enabled: true },
+      { label: 'Show Logs Folder', click: () => shell.openPath(path.join(workspace, 'logs')) },
+    ] },
   ]));
 }
 

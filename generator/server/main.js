@@ -9,10 +9,12 @@ import { createPlaywrightDriver } from '../src/engines/browsers/playwright.js';
 import { ocrServer, ocrAvailable, ocrEngineName } from '../src/engines/ocr.js';
 import { startStudio } from './app.js';
 import { createLogger } from '../src/util/logger.js';
+import { startLogFiles } from '../src/util/log-files.js';
 
 const log = createLogger('studio');
 
 const config = loadConfig();
+startLogFiles(config.dirs.logs);
 log.info('starting Card Conjurer', { renderers: config.jobs });
 // the shutdown below closes Chrome itself, so Playwright must not exit the process on Ctrl+C first
 const engine = await openCardConjurer({ jobs: config.jobs, driver: createPlaywrightDriver({ handleSignals: false }) });

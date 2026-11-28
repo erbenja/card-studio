@@ -1,5 +1,5 @@
 // Build a compact copy of Card Conjurer with only what the generator uses: the creator page and its scripts, fonts,
-// mana symbols, and the frame images of the M15 regular and borderless packs (every color, legendary crowns,
+// mana symbols, and the frame images of the M15 regular, borderless and token packs (every color, legendary crowns,
 // P/T boxes, holo stamps). The full checkout is ~8 GB (5.6 GB of it git history); the compact copy is ~70 MB and is
 // enough for rendering, the Studio's symbol picker and OCR symbol matching.
 // Usage: node tools/compact-cardconjurer.js [--from ../cardconjurer] [--to ../cardconjurer-compact]
@@ -39,10 +39,11 @@ if (!list && !fs.existsSync(path.join(from, 'creator', 'index.html'))) { log.err
 if (path.relative(from, to) === '' || !path.relative(from, to).startsWith('..')) { log.error('--to must be outside --from'); process.exit(1); }
 
 // Every image a used frame pack references directly (packs may point into other folders, e.g. genericShowcase).
-const packFiles = Object.values(TEMPLATES).flatMap(({ pack }) => {
+const packFiles = Object.values(TEMPLATES).flatMap((t) => (t.sizes ? t.sizes.map((x) => x.pack) : [t.pack])).flatMap((pack) => {
   const file = path.join(from, 'js/frames', `pack${pack}.js`);
   if (list && !fs.existsSync(file)) return [];
-  return [...fs.readFileSync(file, 'utf8').matchAll(/['"`]\/(img\/[^'"`$]+\.(?:png|svg|jpg))['"`]/g)].map((m) => m[1]);
+  return [...fs.readFileSync(file, 'utf8').matchAll(/['"`]\/(img\/[^'"`$]+\.(?:png|svg|jpg))['"`]/g)].map((m) => m[1])
+    .filter((f) => !(f.startsWith('img/frames/token/') && (f.includes('/nyx/') || /\/snow\.png$/.test(f)))); // token frames are picked by color only (no Nyx / snow)
 });
 
 if (list) { // non-cone sparse-checkout patterns: folders end with "/", thumbnails are matched by a wildcard

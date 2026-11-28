@@ -12,6 +12,8 @@ import { AssetService } from './asset-service.js';
 import { StudioInfoService } from './studio-info-service.js';
 import { SettingsService } from './settings-service.js';
 import { SetSymbolService } from './set-symbol-service.js';
+import { LogService } from './log-service.js';
+import { BackupService } from './backup-service.js';
 
 /**
  * @param {{config, store, engine, ocr, ccRoot}} deps  engine: Card Conjurer renderer; ocr: OCR server or null
@@ -21,10 +23,11 @@ export function createServices({ config, store, engine, ocr, ccRoot }) {
   const uploads = new UploadService({ uploads: blobs.uploads });
   const placement = new ArtPlacementService({ tmpDir: config.dirs.tmp });
   const symbols = new SetSymbolService({ dir: config.setSymbolsDir });
+  const settings = new SettingsService({ file: config.files.settings });
   const render = new RenderService({ engine, placement, uploads, symbols });
   const cards = new CardService({ cards: store.cards, cardImages: blobs.cardImages, renderer: render });
   let matcher = null;
-  const library = new ArtLibraryService({ art: store.art, uploads: blobs.uploads, artThumbs: blobs.artThumbs, onRemove: (id) => matcher?.forget(id) });
+  const library = new ArtLibraryService({ art: store.art, uploads: blobs.uploads, artThumbs: blobs.artThumbs, cards: store.cards, onRemove: (id) => matcher?.forget(id) });
   matcher = new ArtMatchingService({ library, uploads });
   const pairing = new PairingService({ matcher, library, placement, uploads, cards });
   return {
@@ -33,6 +36,11 @@ export function createServices({ config, store, engine, ocr, ccRoot }) {
     exports: new ExportService({ cards: store.cards, cardImages: blobs.cardImages, art: store.art, uploads: blobs.uploads }),
     assets: new AssetService({ uiDir: config.uiDir, ccRoot }),
     info: new StudioInfoService({ ocrAvailable: !!ocr }),
-    settings: new SettingsService({ file: config.files.settings }),
+    settings,
+    backup: new BackupService({ settings, cards: store.cards, art: store.art, dirs: config.dirs }),
+    logs: new LogService({ dir: config.dirs.logs, info: async () => ({
+      studio: { store: store.backend, ocr: !!ocr, renderers: engine?.jobs, workspace: config.workspace },
+      content: { cards: (await store.cards.list()).length, art: (await store.art.list()).length },
+    }) }),
   };
 }

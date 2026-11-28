@@ -23,8 +23,9 @@ npm run studio          # or: node server/main.js [--port 4300] [--jobs 2] [--st
 ```
 - **Create** a card: frame (regular/borderless), name, mana cost, type, rules, flavor, P/T, art, collector info
   and set symbol. The preview re-renders as you type (~0.3–0.4 s); symbol buttons insert `{W}`, `{T}`, … at the cursor.
-- **+** (green) starts a new card.
-- **Upload cards** (or drop a card image on the preview): reads the text with OCR, fills the form, uses the
+- **+** (green) starts a new card with random values (name, cost, type, rules text, P/T). **Clear fields** above the
+  preview resets every field to its default (empty text, Regular frame, no art, default collector info).
+- **Recreate from image…** (or drop a card image on the preview): reads the text with OCR, fills the form, uses the
   art cropped from the card and shows the original next to the re-render. Recognition warnings appear under the card.
 - **Art library** (header button, or "Choose from art library…" in the Art panel): upload the original art your
   cards were made from — many at once, by drag & drop. Identical files are stored once. When a card image is opened,
@@ -52,6 +53,51 @@ npm run studio          # or: node server/main.js [--port 4300] [--jobs 2] [--st
   with no card are listed as not found. Paired cards get the file's values for the columns in the file (other fields
   stay; an empty cell empties a field, except frame and rarity), then are re-rendered. The view (Grid or Table) and the columns are saved in
   `workspace/settings.json`, so they stay the same after restarting the Studio or the desktop app.
+- **Start**: the app opens on the card library. Its first tile, **New card**, starts a blank card; a card left
+  unsaved in the editor shows as a second tile to continue it. (In the table view these are buttons above the rows.)
+  Close the library to go to the editor as it was.
+- **Art library** from the top bar is for browsing: clicking art opens it full size with its size, date and the cards
+  that use it, and **Rename**, **Download**, **Use on current card** and **Delete** (← / → step through the art shown).
+  Renaming also updates the name on cards that use the art (nothing is re-rendered). **Choose from art library…** in the
+  editor is for picking: clicking art puts it on the card; the eye on each art shows it first.
+- **Art search** (Art library, also when choosing art for a card): type words to filter the art; each word must
+  appear in the art's name or in the name of a card that uses it ("zlatan" finds Zlatan's art whatever its file is
+  called). Esc clears it; Select all selects the art shown. Each art item also shows which card uses it.
+- **Text size** (under Flavor text): the size of the rules and flavor text, 60–140% of normal; text that doesn't fit
+  the box is still shrunk to fit. Bulk edit can set it for many cards.
+- **Pause** (the button next to the render time): stops re-rendering the preview while you edit; the card shows a
+  "Rendering paused" overlay. **Resume** (or the button again) renders the latest version. Download PNG while paused
+  renders the current card first. The preview always starts live.
+- **⋯ menu** (top right):
+  - **Export everything**: one ZIP with the settings, every card and art library record (JSON), the uploaded images and
+    the rendered cards (`manifest.json` inside describes the layout).
+  - **Export settings / Import settings…**: preferences, table columns and your custom card types and subtypes as a
+    JSON file (`workspace/settings.json`), to move them to another computer.
+  - **Download logs**: the log files and a `diagnostics.json` (app, OS and Node/Electron versions, store, OCR, card
+    and art counts) as a ZIP. The desktop app also has Help → Download Logs… / Show Logs Folder.
+- **Logs**: the Studio writes everything it logs to `workspace/logs/studio-YYYY-MM-DD.log` (kept 14 days;
+  `LOG_FILE_LEVEL=debug` for more detail), including server errors with their stack, crashes, and errors from the web
+  page (page errors, failed requests).
+- **Unlink from original** (above the preview, on cards opened from a card image): the card stops using the original
+  image (no side-by-side view, no art matched to it) and is saved as a card of its own. The art stays exactly where it
+  was: its placement becomes a zoom/offset on the plain fit, and edges the original filled in are kept as part of a new
+  art image. Save afterwards; the card keeps its id, so no duplicate is made.
+- **Type line**: pick supertypes (Legendary, Basic, Snow, World) and card types as chips, and add subtypes as tags
+  with suggestions for the chosen types (plus every subtype already used on your saved cards, such as Zesty). Anything
+  typed is accepted: **+ Custom…** adds your own card type, and a subtype that isn't in the list is remembered; both are
+  kept in `workspace/settings.json` and offered again (× on a custom chip removes it from the list). **Edit as text**
+  switches to the plain type line field. The card keeps the type line as text, so OCR results, the table and CSV work as before.
+- **Tokens**: the **Token** frame (next to Regular / Borderless) is the modern bordered token: tall art, the name in
+  a centered banner, "Token" in the type line, a short rules box. Tokens have no mana cost, so **Token color** picks the
+  frame color (Auto takes it from the type line: artifact → grey, land → land frame). When a card's rules text creates
+  tokens ("create a 1/1 green Zesty Human creature token with lifelink", "a Treasure token"), a **Make token** button
+  appears under the rules text for each one: it starts a token card with the name, type, P/T, color and abilities
+  filled in, and the set, language, year and set symbol of the card it came from.
+- **P/T box**: on creatures the rules text never runs under the power/toughness box. Text that ends before the box
+  keeps the whole text box; when a line would reach into it, the text is fitted above the box (slightly smaller).
+- **Name and mana cost**: the name is fitted into the space left of the mana cost (as on printed cards, the cost never
+  moves or shrinks); a long name is shrunk to fit. Below 75% of its normal size the editor shows a note, and batch
+  uploads list it with the card's warnings, so you can pick a shorter name.
 - **Set symbol** (Collector info): **Choose symbol…** picks a ready-made design from `set-symbols/` (19 Zesty designs
   and 6 Studio designs drawn from the app itself); a card keeps the design and is drawn in the variant of its own rarity (common, uncommon, rare, mythic;
   special uses mythic), so changing the rarity changes the symbol's color. **Upload symbol…** uses your own image as it
@@ -65,7 +111,7 @@ npm run studio          # or: node server/main.js [--port 4300] [--jobs 2] [--st
   **Download** it (one piece as its original file, several as a ZIP, under the names they were added with) or delete it;
   if any card uses art being deleted, a confirmation lists those cards (they keep their art, it just leaves the library).
 - **Save** (⌘S) keeps the card in the Library; **Download PNG** saves the 2010×2814 render.
-- **Batch**: select or drop several card images at once with **Upload cards** and the Studio processes dozens of cards in one go. Each image is
+- **Batch**: select or drop several card images at once with **Recreate from image…** and the Studio processes dozens of cards in one go. Each image is
   read, paired with art from the art library, re-rendered and saved to Cards, three at a time (~2.5 s per card).
   The list shows each card's progress, whether art was paired and any recognition warnings; click a card's
   **n warnings** badge to list them (with **Open card**). Click a card to open it in the editor. While a batch exists a **Batch n/N** chip in the header reopens the list. **Pair missing art** looks again for cards without art (add their originals to the art library first),

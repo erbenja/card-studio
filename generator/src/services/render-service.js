@@ -1,6 +1,9 @@
 // Studio card → PNG with Card Conjurer: text from the card record, art placed by ArtPlacementService.
 import { toRenderText } from '../domain/card.js';
 import { templateOr } from '../domain/templates.js';
+import fs from 'node:fs';
+import sharp from 'sharp';
+import { adjustPlacement, adjustmentFor } from '../engines/art-window.js';
 
 export class RenderService {
   /** @param {{engine: {render(c, opts)}, placement: import('./art-placement-service.js').ArtPlacementService, uploads: import('./upload-service.js').UploadService}} deps */
@@ -24,10 +27,50 @@ export class RenderService {
     const t0 = performance.now();
     try {
       const png = await this.engine.render(c, { artPath: art.artPath, template, setSymbolPath, artPlacement: art.artPlacement });
-      return { png, notes: art.notes, ms: Math.round(performance.now() - t0) };
+      const notes = [...art.notes];
+      if (png.nameFit < NAME_FIT_WARN) notes.push(nameNote(png.nameFit));
+      if (png.textDropped) notes.push('This token frame has no text box, so the rules text isn\'t shown. Choose a frame with a text box to show it.');
+      return { png, notes, nameFit: png.nameFit ?? 1, layout: { nameFit: png.nameFit ?? 1, ptAvoided: !!png.ptAvoided, tokenText: png.tokenText, prof: png.prof }, ms: Math.round(performance.now() - t0) };
     } finally { art.cleanup(); }
   }
 }
+
+/** Below this the name is noticeably smaller than on other cards: tell the user (editor notes, batch warnings). */
+export const NAME_FIT_WARN = 0.75;
+export const nameNote = (fit) => `The name is shrunk to ${Math.round(fit * 100)}% to fit beside the mana cost; a shorter name will look more like a printed card.`;
+
+/**
+ * The card without its original card image (opened from an image): no source, crop or "match original" placement.
+ * Art matched to the original keeps its exact place, as a zoom/offset on the plain fit. → {card, notes}
+ */
+RenderService.prototype.unlinkSource = async function unlinkSource(card) {
+  const next = { ...card, sourceId: null, sourceTemplate: null, cropId: null, artMode: 'fit' };
+  const notes = [];
+  const template = templateOr(card.template);
+  if (card.sourceId && card.artId && card.artMode === 'match' && card.artId !== card.cropId && template === (card.sourceTemplate || 'regular')) {
+    const artFile = this.uploads.path(card.artId);
+    const { placement } = await this.placement.findOnSource(this.uploads.path(card.sourceId), artFile, template, placementKey(card.sourceId, card.artId, template));
+    if (placement) {
+      const zoom = Math.min(10, Math.max(0.1, Number(card.artScale) || 1));
+      let p = adjustPlacement(template, placement, { zoom, dx: Number(card.artOffsetX) || 0, dy: Number(card.artOffsetY) || 0 });
+      let file = artFile;
+      // edges the art doesn't reach were filled from the original at render time: keep them, as a new art image
+      const filled = await this.placement.fillFromSource({ source: this.uploads.path(card.sourceId), artFile, template, placement: p });
+      try {
+        if (filled.gaps.length) {
+          const up = await this.uploads.upload(await fs.promises.readFile(filled.artFile), 'art.png');
+          Object.assign(next, { artId: up.id, artName: card.artName ? `${card.artName} (with edges from the original)` : 'Art with edges from the original' });
+          file = this.uploads.path(up.id); p = filled.placement;
+          notes.push(`Edges the art didn't reach (${filled.gaps.join(', ')}) were filled from the original card; that fill is now part of the art.`);
+        }
+      } finally { filled.cleanup(); }
+      const m = await sharp(file).metadata();
+      const a = adjustmentFor(template, p, m.width, m.height);
+      Object.assign(next, { artInfo: { width: m.width, height: m.height }, artScale: Math.round(a.zoom * 10000) / 10000, artOffsetX: Math.round(a.dx), artOffsetY: Math.round(a.dy) });
+    } else notes.push('The art wasn\'t found on the original card, so it is now fitted to the art window.');
+  }
+  return { card: next, notes };
+};
 
 /** Cache key for "this art on this source card image in this frame". */
 export const placementKey = (sourceId, artId, template) => `${sourceId}|${artId}|${template}`;

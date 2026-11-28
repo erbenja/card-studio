@@ -37,6 +37,9 @@ for (const backend of ['files', 'sqlite']) {
       assert.deepEqual(await store.art.findByHash('h2'), b);
       assert.equal(await store.art.findByHash('nope'), null);
       assert.deepEqual((await store.art.list()).map((i) => i.id), [b.id, a.id]);
+      assert.equal((await store.art.rename(b.id, 'Renamed art')).name, 'Renamed art');
+      assert.equal((await store.art.get(b.id)).name, 'Renamed art');
+      assert.equal(await store.art.rename('nope', 'x'), null);
       await store.art.remove(a.id);
       assert.equal(await store.art.get(a.id), null);
       assert.deepEqual((await store.art.list()).map((i) => i.id), [b.id]);

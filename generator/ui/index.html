@@ -13,7 +13,7 @@
     <div class="doc-title" id="docTitle">New card</div>
     <nav class="actions">
       <button id="btnNew" class="btn icon new" title="New card" aria-label="New card"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
-      <button id="btnOpen" class="btn ghost" title="Upload cards images: one opens in the editor, several are processed as a batch (read, pair art, render, save)">Upload cards</button>
+      <button id="btnOpen" class="btn ghost" title="Pick images of existing cards. Their text is read (OCR) and each becomes an editable card here, paired with its art from the art library. One image opens in the editor; several are processed and saved as a batch.">Recreate from image…</button>
       <button id="btnBatch" class="btn ghost small batch-chip" title="Show the batch in progress" hidden>Batch</button>
       <span class="sep"></span>
       <div class="btn-group" role="group" aria-label="Libraries">
@@ -23,6 +23,15 @@
       <span class="sep"></span>
       <button id="btnSave" class="btn">Save</button>
       <button id="btnDownload" class="btn primary">Download PNG</button>
+      <button id="btnMore" class="btn ghost icon more" popovertarget="moreMenu" title="More" aria-label="More"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="8" r="1.6" fill="currentColor"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/><circle cx="13" cy="8" r="1.6" fill="currentColor"/></svg></button>
+      <div class="menu" id="moreMenu" popover>
+        <button type="button" class="menu-item" id="menuExportAll"><b>Export everything</b><span>One ZIP: settings, all cards, the art library, uploaded images and rendered cards</span></button>
+        <button type="button" class="menu-item" id="menuExportSettings"><b>Export settings</b><span>Preferences, table columns, your card types and subtypes, as a JSON file</span></button>
+        <button type="button" class="menu-item" id="menuImportSettings"><b>Import settings…</b><span>Load a settings file exported from Card Studio</span></button>
+        <input type="file" id="fileImportSettings" accept=".json,application/json" hidden>
+        <div class="menu-sep"></div>
+        <button type="button" class="menu-item" id="menuLogs"><b>Download logs</b><span>Log files and a system summary as a ZIP, for finding problems</span></button>
+      </div>
     </nav>
     <input type="file" id="fileCard" accept="image/*" multiple hidden>
   </header>
@@ -35,6 +44,35 @@
         <div class="segmented" role="radiogroup" aria-label="Frame template" id="templateSeg">
           <button type="button" data-value="regular" role="radio">Regular</button>
           <button type="button" data-value="borderless" role="radio">Borderless</button>
+          <button type="button" data-value="token" role="radio">Token</button>
+        </div>
+        <div class="token-opts" id="tokenColorField" hidden>
+        <label class="field token-color">
+          <span>Token frame</span>
+          <select id="tokenFrame">
+            <option value="token">Bordered</option>
+            <option value="token-full">Full art</option>
+            <option value="token-borderless">Borderless, no text box</option>
+          </select>
+        </label>
+        <label class="field token-color" id="tokenTextField">
+          <span>Text box <small>full art tokens come with four box heights</small></span>
+          <select name="tokenText" id="tokenText">
+            <option value="">Auto (smallest box the text fits)</option>
+            <option value="none">None (vanilla token)</option>
+            <option value="short">Short</option>
+            <option value="regular">Regular</option>
+            <option value="tall">Tall</option>
+          </select>
+        </label>
+        <label class="field token-color">
+          <span>Token color <small>tokens have no mana cost, so their frame color is set here</small></span>
+          <select name="tokenColor" id="tokenColor">
+            <option value="">Auto (from the type line)</option>
+            <option value="W">White</option><option value="U">Blue</option><option value="B">Black</option><option value="R">Red</option>
+            <option value="G">Green</option><option value="M">Multicolored</option><option value="A">Colorless / artifact</option><option value="L">Land</option>
+          </select>
+        </label>
         </div>
       </section>
 
@@ -48,19 +86,39 @@
           <span>Mana cost</span>
           <input name="mana" class="mono" placeholder="{2}{W}{U}">
         </label>
-        <label class="field">
-          <span>Type line</span>
-          <input name="type" placeholder="Creature — Human Wizard">
-        </label>
+        <div class="field typeline" id="typeField">
+          <span class="row between">Type line <button type="button" class="linklike" id="btnTypeText" aria-pressed="false">Edit as text</button></span>
+          <div class="type-builder" id="typeBuilder">
+            <div class="chips-row" id="typeSupers" aria-label="Supertypes"></div>
+            <div class="chips-row" id="typeTypes" aria-label="Card types"></div>
+            <div class="tag-input" id="typeSubs">
+              <span id="typeSubTags"></span>
+              <input id="typeSubInput" list="typeSubList" placeholder="Add subtype…" aria-label="Add subtype" autocomplete="off">
+              <datalist id="typeSubList"></datalist>
+              <button type="button" class="tag-arrow" id="btnTypeSubList" tabindex="-1" aria-label="Show subtype suggestions"></button>
+            </div>
+            <div class="type-preview" id="typePreview"></div>
+          </div>
+          <input name="type" id="typeText" placeholder="Creature — Human Wizard" hidden>
+        </div>
         <label class="field">
           <span>Rules text <small>one ability per line</small></span>
           <textarea name="oracle" rows="5" placeholder="Flying&#10;{T}: Add {G}."></textarea>
         </label>
         <div class="palette" id="palette" aria-label="Insert symbol"></div>
+        <div class="token-make" id="tokenMake" hidden></div>
         <label class="field">
           <span>Flavor text</span>
           <textarea name="flavor" rows="2" class="italic" placeholder="&quot;A quote, or a line of story.&quot;"></textarea>
         </label>
+        <div class="field">
+          <span class="row between">Text size <button type="button" class="linklike" id="btnRulesSizeReset" hidden>Reset to 100%</button></span>
+          <div class="slider-row">
+            <input type="range" id="rulesSizeRange" min="60" max="140" step="1" aria-label="Rules text size">
+            <label class="num"><input type="number" id="rulesSizePct" min="60" max="140" step="1" aria-label="Rules text size percent"><span>%</span></label>
+          </div>
+          <p class="hint">Rules and flavor text. Text that doesn't fit the box is still shrunk to fit.</p>
+        </div>
         <label class="field narrow">
           <span>Power / toughness</span>
           <input name="pt" placeholder="2/3">
@@ -144,12 +202,15 @@
     <!-- ================= preview ================= -->
     <section class="stage" id="stage">
       <div class="stage-bar">
+        <button type="button" class="btn small ghost" id="btnClear" title="Reset every field to its default: empty text, Regular frame, no art, default collector info">Clear fields</button>
+        <button type="button" class="btn small ghost" id="btnUnlink" hidden title="Stop using the original card image: keep only the new card">Unlink from original</button>
         <div class="segmented small" id="viewSeg" hidden>
           <button type="button" data-value="new">New</button>
           <button type="button" data-value="split">Side by side</button>
           <button type="button" data-value="original">Original</button>
         </div>
         <div class="status" id="status" aria-live="polite"></div>
+        <button type="button" class="pause-btn" id="btnPause" aria-pressed="false" title="Pause the live preview (changes are kept and shown when you resume)" aria-label="Pause live preview"></button>
       </div>
       <div class="cards" id="cards">
         <figure class="card-fig" id="figOriginal" hidden>
@@ -157,12 +218,19 @@
           <figcaption>Original</figcaption>
         </figure>
         <figure class="card-fig" id="figNew">
-          <img id="imgNew" alt="Rendered card">
+          <div class="card-wrap">
+            <img id="imgNew" alt="Rendered card">
+            <div class="paused-overlay" id="pausedOverlay" hidden>
+              <strong>Rendering paused</strong>
+              <span id="pausedNote">Your changes are kept and shown when you resume.</span>
+              <button type="button" class="btn primary small" id="btnResume">Resume</button>
+            </div>
+          </div>
           <figcaption id="capNew">Preview</figcaption>
         </figure>
       </div>
       <ul class="notes" id="notes"></ul>
-      <div class="drop-hint" id="dropHint">Drop a card image to open it — or several to process a batch</div>
+      <div class="drop-hint" id="dropHint">Drop a card image to recreate it — or several to recreate them as a batch</div>
     </section>
   </main>
 
@@ -186,6 +254,7 @@
       <div class="segmented" id="bulkTemplate" role="radiogroup" aria-label="Border style">
         <button type="button" data-value="regular" role="radio" aria-checked="true">Regular</button>
         <button type="button" data-value="borderless" role="radio" aria-checked="false">Borderless</button>
+        <button type="button" data-value="token" role="radio" aria-checked="false">Token</button>
       </div>
       <label class="bk"><input type="checkbox" data-f="number"><span>Number</span></label>
       <div class="row gap">
@@ -198,6 +267,8 @@
         </select>
         <span class="muted" id="bulkNumPreview"></span>
       </div>
+      <label class="bk"><input type="checkbox" data-f="rulesScale"><span>Text size</span></label>
+      <div class="row gap"><input name="rulesScale" type="number" min="60" max="140" step="1" value="100" class="short"><span class="muted">% of the normal rules text size</span></div>
       <label class="bk"><input type="checkbox" data-f="rarity"><span>Rarity</span></label>
       <select name="rarity">
         <option value="C">Common</option><option value="U">Uncommon</option><option value="R">Rare</option>
@@ -253,6 +324,28 @@
     <div class="sym-grid" id="symGrid"></div>
   </dialog>
 
+  <dialog class="art-viewer" id="artViewer" aria-labelledby="avName">
+    <div class="av-head">
+      <div class="av-title">
+        <h2 id="avName"></h2>
+        <input id="avNameInput" maxlength="200" aria-label="Art name" hidden>
+      </div>
+      <div class="row gap">
+        <button class="btn" id="avRename" title="Rename this art (cards using it show the new name)">Rename</button>
+        <button class="btn" id="avDownload" title="Download the original file">Download</button>
+        <button class="btn" id="avUse">Use on current card</button>
+        <button class="btn danger" id="avDelete">Delete</button>
+        <button class="btn ghost" id="avClose">Close</button>
+      </div>
+    </div>
+    <div class="av-stage">
+      <button class="av-nav" id="avPrev" aria-label="Previous art" title="Previous (←)">‹</button>
+      <img id="avImg" alt="">
+      <button class="av-nav" id="avNext" aria-label="Next art" title="Next (→)">›</button>
+    </div>
+    <p class="av-info" id="avInfo"></p>
+  </dialog>
+
   <dialog class="confirm" id="leaveDlg" aria-labelledby="leaveTitle">
     <h2 id="leaveTitle"></h2>
     <div class="confirm-body" id="leaveBody"></div>
@@ -280,7 +373,7 @@
         <button type="button" data-value="grid" role="radio" title="Card images">Grid</button>
         <button type="button" data-value="table" role="radio" title="Card data in a table, editable in place">Table</button>
       </div>
-      <input type="search" class="lib-search" id="libSearch" placeholder="Filter cards…" aria-label="Filter cards">
+      <input type="search" class="lib-search" id="libSearch" placeholder="Filter cards…" aria-label="Filter cards" autofocus>
       <button class="btn" id="btnLibCols" popovertarget="libColsMenu" title="Choose which columns the table shows" hidden>Columns</button>
       <div class="cols-menu" id="libColsMenu" popover>
         <div class="cols-list" id="libColsList"></div>
@@ -328,9 +421,11 @@
   <dialog class="library" id="artLibrary">
     <div class="lib-head">
       <div>
-        <h2>Art library</h2>
+        <h2 id="artLibTitle">Art library</h2>
         <p class="lib-sub" id="artLibSub">Original art, kept here to pair with cards.</p>
       </div>
+      <input type="search" class="lib-search" id="artSearch" placeholder="Search art or card names…" aria-label="Search art by its name or the cards that use it">
+      <span class="grow"></span>
       <div class="row gap">
         <button class="btn" id="btnArtSelect" title="Select art to download or delete">Select</button>
         <button class="btn" id="btnArtAdd">Add art…</button>
@@ -361,8 +456,8 @@
   <dialog class="library" id="batch">
     <div class="lib-head">
       <div>
-        <h2>Batch</h2>
-        <p class="lib-sub" id="batchSub">Drop card images here (dozens at once). Each one is read, paired with art from the art library, re-rendered and saved to Cards.</p>
+        <h2>Recreate from images</h2>
+        <p class="lib-sub" id="batchSub">Drop images of existing cards here (dozens at once). Each one is read (OCR), paired with art from the art library, recreated as an editable card and saved to Cards.</p>
       </div>
       <div class="row gap">
         <button class="btn" id="btnBatchAdd">Add card images…</button>
@@ -377,7 +472,7 @@
     <div class="batch-progress" id="batchProgress" hidden><div class="bar"><span id="batchBar"></span></div><span id="batchCount"></span></div>
     <div class="art-drop" id="batchDrop">
       <div class="batch-list" id="batchList"></div>
-      <div class="drop-hint">Drop card images to process them</div>
+      <div class="drop-hint">Drop card images to recreate them</div>
     </div>
   </dialog>
 

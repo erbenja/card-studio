@@ -38,7 +38,7 @@ for (const [k, store] of ['files', 'sqlite'].entries()) {
     };
 
     const config = (await json('/api/config')).body;
-    assert.deepEqual(Object.keys(config.templates), ['regular', 'borderless']);
+    assert.deepEqual(Object.keys(config.templates), ['regular', 'borderless', 'token', 'token-full', 'token-borderless']);
     assert.equal((await fetch(url('/'))).status, 200);
     assert.equal((await json('/api/nothing')).status, 404);
     // DNS rebinding: a request carrying a foreign Host header is refused
@@ -67,10 +67,47 @@ for (const [k, store] of ['files', 'sqlite'].entries()) {
       artId: up.body.id, artMode: 'fit', artScale: 1, artOffsetX: 0, artOffsetY: 0, footerOn: true, footer: {} };
     const preview = await json('/api/render', { method: 'POST', body: { card } });
     assert.equal(preview.headers.get('content-type'), 'image/png');
+    // the name is fitted beside the mana cost: a short one stays full size, a long one shrinks and is reported
+    // rules text stays out of the P/T box: a long last line makes the text fit above it; short text keeps the box
+    const layoutOf = (r) => JSON.parse(r.headers.get('X-Render-Layout'));
+    const longRules = 'Flying\nWhenever another Zesty creature you control enters, put a +1/+1 counter on it and scry 1.\nAt the beginning of your end step, create a 1/1 green Zesty Human creature token with lifelink and haste. Then you gain one life for each Zesty creature you control this turn.';
+    assert.equal(layoutOf(preview).ptAvoided, false);
+    assert.equal(layoutOf(await json('/api/render', { method: 'POST', body: { card: { ...card, oracle: longRules, pt: '4/4' } } })).ptAvoided, true);
+    assert.equal(layoutOf(await json('/api/render', { method: 'POST', body: { card: { ...card, oracle: longRules, pt: '' } } })).ptAvoided, false);
+    // tokens: the token frame renders (with and without P/T, rare with a holo stamp); rules text yields token cards
+    for (const tok of [{ pt: '1/1', tokenColor: 'G' }, { pt: '', tokenColor: 'A' }, { pt: '3/3', tokenColor: 'M', footer: { rarity: 'R' } }]) {
+      const r = await json('/api/render', { method: 'POST', body: { card: { ...card, mana: '', template: 'token', type: 'Token Creature — Zesty Human', ...tok } } });
+      assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/png');
+    }
+    assert.deepEqual((await json('/api/tokens/parse', { method: 'POST', body: { text: 'create a 1/1 green Zesty Human creature token with lifelink' } })).body.map((t) => [t.name, t.type, t.pt, t.tokenColor, t.oracle]),
+      [['Zesty Human', 'Token Creature — Zesty Human', '1/1', 'G', 'Lifelink']]);
+    // "Snow" in the type line made Card Conjurer ask for snow frames that aren't bundled (render failed)
+    assert.equal((await json('/api/render', { method: 'POST', body: { card: { ...card, type: 'Snow Creature — Zesty Snowman' } } })).status, 200);
+    const notesOf = (r) => JSON.parse(decodeURIComponent(r.headers.get('X-Render-Notes')));
+    assert.ok(!notesOf(preview).some((n) => n.startsWith('The name')));
+    const longName = await json('/api/render', { method: 'POST', body: { card: { ...card, name: 'Zlatan, Fairhair the Unbelievably Zesty', mana: '{3}{W}{U}{B}{R}{G}' } } });
+    assert.match(notesOf(longName).join(' '), /The name is shrunk to \d+% to fit beside the mana cost/);
     const saved = (await json('/api/cards', { method: 'POST', body: { card } })).body;
     assert.match(saved.id, /^[a-f0-9]{16}$/);
     assert.equal((await json('/api/cards')).body.length, 1);
     assert.equal((await json(`/api/cards/${saved.id}`)).body.card.name, 'Test Drake');
+
+    // logs: UI errors are written to the log files; the download has them plus diagnostics
+    assert.deepEqual((await json('/api/logs/client', { method: 'POST', body: { level: 'error', message: 'smoke-test page error' } })).body, { ok: true });
+    const logs = await json('/api/logs/download');
+    assert.equal(logs.headers.get('content-type'), 'application/zip');
+    const logText = logs.body.toString('latin1');
+    assert.match(logText, /diagnostics\.json/); assert.match(logText, /logs\/studio-\d{4}-\d{2}-\d{2}\.log/);
+    assert.match(logText, /smoke-test page error/); assert.match(logText, /"cards": 1/);
+    // export: settings round-trip, and a backup with the records, the uploaded art and the render
+    const exported = (await json('/api/backup/settings')).body; // JSON, parsed by the helper
+    assert.equal(exported.format, 'card-studio-settings'); assert.deepEqual(exported.settings.libHiddenColumns, ['flavor', 'note']);
+    assert.deepEqual((await json('/api/backup/settings', { method: 'POST', body: { ...exported, settings: { customSubtypes: ['Zesty'] } } })).body,
+      { libHiddenColumns: ['flavor', 'note'], customSubtypes: ['Zesty'] });
+    assert.equal((await json('/api/backup/settings', { method: 'POST', body: { libView: 'grid' } })).status, 400);
+    const backup = (await json('/api/backup/download')).body, backupText = backup.toString('latin1');
+    for (const name of ['manifest.json', 'settings.json', 'cards.json', 'art-library.json', `uploads/${up.body.id}`, `cards/${saved.id}.png`]) assert.ok(backupText.includes(name), name);
+    assert.ok(backup.length > art.length, 'backup holds the uploaded art');
     const png = (await json(`/api/cards/${saved.id}/png`)).body;
     assert.equal((await sharp(png).metadata()).width, 2010);
     assert.equal((await json(`/api/cards/${saved.id}/thumb`)).headers.get('content-type'), 'image/webp');
@@ -92,6 +129,15 @@ for (const [k, store] of ['files', 'sqlite'].entries()) {
     assert.equal(az.headers.get('content-type'), 'application/zip');
     assert.ok(az.body.includes(Buffer.from('Test Drake.png')));
     assert.equal((await json('/api/art/zip', { method: 'POST', body: { ids: ['f'.repeat(32) + '.png'] } })).status, 404);
+    // rename art: the library and the cards using it get the new name, without a re-render (same updated)
+    const artCard = (await json('/api/cards', { method: 'POST', body: { card: { ...card, artId: lib.id, artName: lib.name } } })).body;
+    const beforeRename = (await json(`/api/cards/${artCard.id}`)).body;
+    assert.equal((await json(`/api/art/${lib.id}/rename`, { method: 'POST', body: { name: '  Drake  over the sea ' } })).body.name, 'Drake over the sea');
+    const afterRename = (await json(`/api/cards/${artCard.id}`)).body;
+    assert.equal(afterRename.card.artName, 'Drake over the sea'); assert.equal(afterRename.updated, beforeRename.updated);
+    assert.equal((await json(`/api/art/${lib.id}/rename`, { method: 'POST', body: { name: '   ' } })).status, 400);
+    assert.equal((await json(`/api/art/${'f'.repeat(32)}.png/rename`, { method: 'POST', body: { name: 'x' } })).status, 404);
+    await json(`/api/cards/${artCard.id}`, { method: 'DELETE' });
     assert.equal((await json(`/api/art/${'f'.repeat(32)}.png/download`)).status, 404);
 
     // the rendered card as an uploaded card image: rank, pair, extract

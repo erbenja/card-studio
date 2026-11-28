@@ -12,4 +12,5 @@ export class FileArtRepo {
   async findByHash(hash) { return this.items.find((i) => i.hash === hash) || null; }
   async add(item) { this.items.push(item); this.#save(); return item; }
   async remove(id) { this.items = this.items.filter((i) => i.id !== id); this.#save(); }
+  async rename(id, name) { const i = this.items.find((x) => x.id === id); if (!i) return null; i.name = name; this.#save(); return i; }
 }

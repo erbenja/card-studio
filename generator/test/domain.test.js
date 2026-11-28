@@ -68,3 +68,21 @@ test('set symbol: a ready-made design and an uploaded image replace each other',
   const pre = applyPatch({ setSymbolId: 'abc.png', footer: {} }, { setSymbolPreset: 'zesty/zest-z' });
   assert.equal(pre.setSymbolPreset, 'zesty/zest-z'); assert.equal(pre.setSymbolId, null);
 });
+
+test('adjustmentFor is the inverse of adjusting the plain fit (art stays put when unlinked)', async () => {
+  const { adjustPlacement, adjustmentFor, fitPlacement } = await import('../src/engines/art-window.js');
+  for (const template of ['regular', 'borderless']) {
+    const p = { x: 0.05, y: 0.08, scale: 1.37 };
+    const a = adjustmentFor(template, p, 1600, 1200);
+    const back = adjustPlacement(template, fitPlacement(template, 1600, 1200), a);
+    for (const k of ['x', 'y', 'scale']) assert.ok(Math.abs(back[k] - p[k]) < 1e-9, `${template} ${k}`);
+  }
+});
+
+test('rules text size: a factor of the normal size, kept between 60% and 140%; bulk edit sets it', async () => {
+  const { rulesScale } = await import('../src/domain/card.js');
+  assert.equal(toRenderText({}).rulesScale, 1);
+  assert.equal(toRenderText({ rulesScale: 1.2 }).rulesScale, 1.2);
+  assert.equal(rulesScale({ rulesScale: 5 }), 1.4); assert.equal(rulesScale({ rulesScale: 0.1 }), 0.6); assert.equal(rulesScale({ rulesScale: 'x' }), 1);
+  assert.equal(applyPatch({ footer: {} }, { rulesScale: 0.85 }).rulesScale, 0.85);
+});

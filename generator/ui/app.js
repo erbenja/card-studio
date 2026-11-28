@@ -1,17 +1,21 @@
 // Card Studio front end: edit a card, live re-render through the local server, open/extract card images,
 // pair hi-res art, save to the library, download the PNG.
+import { randomCard } from './random-card.js';
+
 const $ = (s) => document.querySelector(s);
 const form = $('#editor');
 
 const BLANK = () => ({
   name: '', mana: '', type: '', oracle: '', flavor: '', pt: '', template: 'regular',
-  artId: null, artInfo: null, artName: '', cropId: null, artMode: 'fit', artScale: 1, artOffsetX: 0, artOffsetY: 0, sourceId: null, sourceTemplate: null,
+  rulesScale: 1, tokenColor: '', tokenText: '', artId: null, artInfo: null, artName: '', cropId: null, artMode: 'fit', artScale: 1, artOffsetX: 0, artOffsetY: 0, sourceId: null, sourceTemplate: null,
   footerOn: true, footer: { rarity: 'C', number: '', set: '', language: 'EN', artist: '', year: String(new Date().getFullYear()), note: '', copyright: '' },
   setSymbolId: null, setSymbolPreset: null,
 });
-const STARTER = () => ({ ...BLANK(), name: 'New Card', mana: '{1}{W}', type: 'Creature — Human Soldier', oracle: 'Vigilance', pt: '2/2' });
+const STARTER = () => ({ ...BLANK(), ...randomCard() }); // a new card starts with random values
+/** Editor state for a fresh card. `starter` remembers it untouched, so leaving it doesn't ask to save. */
+const starterState = () => { const card = STARTER(); return { id: null, card, starter: JSON.stringify(card), warnings: [], renderNotes: [], dirty: false, clean: null }; };
 
-let state = { id: null, card: STARTER(), warnings: [], dirty: false, clean: null };
+let state = starterState();
 let config = { templates: {}, ocr: true };
 let lastPng = null;          // Blob of the latest render
 let renderTimer = null, rendering = false, renderAgain = false;
@@ -26,14 +30,25 @@ const status = (html, kind = '') => { const s = $('#status'); s.innerHTML = html
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const slug = (s) => (s || 'card').trim().replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '') || 'card';
 async function api(path, opts = {}) {
-  const res = await fetch(path, opts);
+  let res;
+  try { res = await fetch(path, opts); }
+  catch (e) { reportError('warn', `request failed: ${opts.method || 'GET'} ${path}: ${e.message}`); throw e; }
   if (!res.ok) {
     let msg = `${res.status} ${res.statusText}`;
     try { msg = (await res.json()).error || msg; } catch {}
+    if (res.status >= 500) reportError('warn', `${opts.method || 'GET'} ${path} → ${res.status}: ${msg}`); // the server logs details too
     throw new Error(msg);
   }
   return res;
 }
+// Errors in the page go to the Studio's log files (Download logs), where they can be analyzed with the server side.
+let reported = 0;
+function reportError(level, message, stack) {
+  if (++reported > 50) return; // a broken loop must not flood the log
+  fetch('/api/logs/client', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ level, message, stack, url: location.href }) }).catch(() => {});
+}
+window.addEventListener('error', (e) => reportError('error', e.message || 'page error', e.error?.stack || `${e.filename}:${e.lineno}:${e.colno}`));
+window.addEventListener('unhandledrejection', (e) => reportError('error', `unhandled rejection: ${e.reason?.message || e.reason}`, e.reason?.stack));
 async function upload(file) {
   const res = await api(`/api/upload?name=${encodeURIComponent(file.name || 'image.png')}`, { method: 'POST', body: file });
   return res.json();
@@ -50,15 +65,35 @@ function fillForm() {
     else if (el.type === 'checkbox') el.checked = !!getPath(c, el.name);
     else el.value = getPath(c, el.name) ?? '';
   }
-  setSeg('#templateSeg', c.template);
-  updateArtUI(); updateFooterUI(); updateSourceUI(); updateTitle();
+  setSeg('#templateSeg', isToken(c.template) ? 'token' : c.template); // the token frames share one button
+  updateArtUI(); updateFooterUI(); updateSourceUI(); updateTitle(); updateTypeUI(); syncRulesSizeUI();
+  const tok = isToken(state.card.template);
+  $('#tokenColorField').hidden = !tok;
+  if (tok) { $('#tokenFrame').value = state.card.template; $('#tokenTextField').hidden = state.card.template !== 'token-full'; }
+  scanTokens();
 }
+// text size of the rules text box, % of normal (the card stores a factor: 1 = 100%)
+function syncRulesSizeUI() {
+  const pct = Math.round((Number(state.card.rulesScale) || 1) * 100);
+  $('#rulesSizeRange').value = pct;
+  if (document.activeElement !== $('#rulesSizePct')) $('#rulesSizePct').value = pct;
+  $('#btnRulesSizeReset').hidden = pct === 100;
+}
+function setRulesSize(pct, opts) {
+  state.card.rulesScale = Math.min(140, Math.max(60, Math.round(pct))) / 100;
+  syncRulesSizeUI(); changed(opts);
+}
+$('#rulesSizeRange').addEventListener('input', (e) => setRulesSize(Number(e.target.value), { soon: true }));
+$('#rulesSizePct').addEventListener('change', (e) => { const v = Number(e.target.value); if (v > 0) setRulesSize(v); else syncRulesSizeUI(); });
+$('#btnRulesSizeReset').addEventListener('click', () => setRulesSize(100, { now: true }));
 form.addEventListener('input', (e) => {
   const el = e.target;
   if (!el.name) return;
   setPath(state.card, el.name, el.type === 'checkbox' ? el.checked : el.value);
   if (el.name === 'footerOn' || el.name === 'footer.rarity') updateFooterUI(); // the symbol thumbnail follows the rarity
   if (el.name === 'name') updateTitle();
+  if (el.name === 'type') updateTypeUI();
+  if (el.name === 'oracle') scanTokens();
   changed();
 });
 // "Unsaved changes" means the card differs from how it was last opened or saved (state.clean, its JSON), so a click
@@ -80,9 +115,57 @@ function setSeg(sel, value) {
   for (const b of document.querySelectorAll(`${sel} button`)) b.setAttribute('aria-checked', String(b.dataset.value === value));
 }
 $('#templateSeg').addEventListener('click', (e) => {
-  const v = e.target.closest('button')?.dataset.value;
+  let v = e.target.closest('button')?.dataset.value;
+  if (v === 'token') v = isToken(state.card.template) ? state.card.template : tokenTemplate; // the token frame used last
   if (!v || v === state.card.template) return;
-  state.card.template = v; setSeg('#templateSeg', v); updateArtUI(); changed({ now: true });
+  setTemplate(v);
+});
+// token frames: Bordered / Full art / Borderless are three templates behind the one Token button
+const isToken = (t) => typeof t === 'string' && t.startsWith('token');
+let tokenTemplate = 'token'; // the token frame used last (settings), for the Token button and Make token
+function setTemplate(v) {
+  const was = state.card.template;
+  state.card.template = v;
+  if (isToken(v) && v !== tokenTemplate) { tokenTemplate = v; saveSetting('tokenTemplate', v); }
+  // printed tokens say so in the type line: add "Token" when switching to the token frame, drop it when leaving it
+  const type = state.card.type || '';
+  if (isToken(v) && !/^token\b/i.test(type)) state.card.type = `Token ${type}`.trim();
+  if (isToken(was) && !isToken(v)) state.card.type = type.replace(/^token\s+/i, '');
+  fillForm(); changed({ now: true });
+}
+$('#tokenFrame').addEventListener('change', (e) => setTemplate(e.target.value));
+// ---------- tokens ----------
+// The tokens the rules text creates ("create a 1/1 green Zesty Human creature token") get a button that starts that
+// token as a card of its own: token frame, name, type, P/T, color and abilities filled in, set details copied.
+let tokenTimer = null, tokenFound = [];
+function scanTokens() {
+  clearTimeout(tokenTimer);
+  if (isToken(state.card.template)) { tokenFound = []; return renderTokenMake(); } // a token doesn't make tokens here
+  tokenTimer = setTimeout(async () => {
+    const text = state.card.oracle || '';
+    if (!/\btokens?\b/i.test(text)) { tokenFound = []; return renderTokenMake(); }
+    try { tokenFound = await (await api('/api/tokens/parse', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })).json(); }
+    catch { tokenFound = []; }
+    renderTokenMake();
+  }, 300);
+}
+const COLOR_NAME = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green', M: 'multicolored', A: 'colorless', L: 'land' };
+function renderTokenMake() {
+  $('#tokenMake').hidden = !tokenFound.length;
+  $('#tokenMake').innerHTML = tokenFound.map((t, i) => `<button type="button" class="btn small" data-token="${i}" title="Start a token card: ${esc(t.type)}${t.oracle ? ` · ${esc(t.oracle.replace(/\n/g, ' · '))}` : ''}">+ Make token: ${esc([t.pt, COLOR_NAME[t.tokenColor], t.name].filter(Boolean).join(' '))}</button>`).join('');
+}
+$('#tokenMake').addEventListener('click', async (e) => {
+  const t = tokenFound[Number(e.target.closest('[data-token]')?.dataset.token)];
+  if (!t) return;
+  const from = state.card, source = from.name || 'the card';
+  if (!(await confirmLeave('making the token'))) return;
+  const keep = Object.fromEntries(['set', 'language', 'year', 'copyright'].map((k) => [k, from.footer?.[k] || '']));
+  state = { id: null, warnings: [], renderNotes: [], dirty: false, card: { ...BLANK(), name: t.name, type: t.type, oracle: t.oracle, pt: t.pt,
+    template: tokenTemplate, tokenText: '', tokenColor: t.tokenColor, footerOn: from.footerOn !== false, footer: { ...BLANK().footer, ...keep, rarity: 'C' },
+    setSymbolPreset: from.setSymbolPreset || null, setSymbolId: from.setSymbolId || null } };
+  markClean(); view = 'new';
+  fillForm(); showNotes(); saveDraft(); render();
+  toast(`Token started from “${source}”. Add art and save it to keep it.`);
 });
 
 // ---------- symbol palette ----------
@@ -197,6 +280,135 @@ imgNew.addEventListener('wheel', (e) => {
   setAdjust({ artScale: clampScale((Number(state.card.artScale) || 1) * Math.exp(-e.deltaY * 0.01)) }, { soon: true });
 }, { passive: false });
 
+// ---------- type line builder ----------
+// The type line stays plain text on the card ("Legendary Creature — Zesty Human Scout"); the builder shows it as
+// supertype and card type chips plus subtype tags, and writes the text back. Custom card types and subtypes are kept
+// in the workspace settings so they are offered again.
+const SUPERTYPES = ['Token', 'Legendary', 'Basic', 'Snow', 'World']; // printed tokens read "Token Legendary Creature — …"
+const CARD_TYPES = ['Kindred', 'Artifact', 'Enchantment', 'Land', 'Creature', 'Battle', 'Planeswalker', 'Instant', 'Sorcery'];
+const SUBTYPES = {
+  Creature: ['Zesty', 'Human', 'Elf', 'Dwarf', 'Goblin', 'Vampire', 'Zombie', 'Spirit', 'Angel', 'Demon', 'Dragon', 'Beast', 'Cat', 'Dog', 'Bird',
+    'Elemental', 'Giant', 'Merfolk', 'Faerie', 'Knight', 'Soldier', 'Warrior', 'Wizard', 'Cleric', 'Rogue', 'Shaman', 'Druid', 'Scout', 'Monk',
+    'Pirate', 'Assassin', 'Advisor', 'Artificer', 'Bard', 'Berserker', 'Ninja', 'Samurai', 'Noble', 'Peasant', 'Citizen', 'Construct', 'Golem',
+    'Horror', 'Insect', 'Plant', 'Fungus', 'Treefolk', 'Wolf', 'Bear', 'Snake', 'Spider', 'Rat', 'Ooze', 'Hydra', 'Sphinx', 'Phoenix', 'Unicorn'],
+  Artifact: ['Equipment', 'Vehicle', 'Food', 'Treasure', 'Clue', 'Blood', 'Gold', 'Map'],
+  Enchantment: ['Aura', 'Saga', 'Class', 'Case', 'Room', 'Curse', 'Shrine', 'Background', 'Role'],
+  Land: ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Desert', 'Gate', 'Cave', 'Town', 'Locus', 'Lair'],
+  Instant: ['Adventure', 'Arcane', 'Lesson', 'Trap', 'Omen'], Sorcery: ['Adventure', 'Arcane', 'Lesson', 'Omen'],
+  Planeswalker: [], Battle: ['Siege'], Kindred: [],
+};
+let customTypes = [], customSubs = [], usedSubs = [], typeAsText = false;
+const typeEq = (a, b) => a.toLowerCase() === b.toLowerCase();
+const canon = (word, list) => list.find((x) => typeEq(x, word));
+/** "Legendary Creature — Zesty Human" → { supers, types, subs } (unknown words before the dash count as custom types). */
+function parseTypeLine(text) {
+  const [left, ...rest] = String(text || '').split(/\s+[—–-]\s+|\s*—\s*/);
+  const right = rest.join(' ');
+  const supers = [], types = [];
+  for (const w of left.split(/\s+/).filter(Boolean)) {
+    const s = canon(w, SUPERTYPES), t = canon(w, CARD_TYPES) || canon(w, customTypes);
+    if (s) supers.push(s); else types.push(t || w);
+  }
+  return { supers, types, subs: right.split(/\s+/).filter(Boolean) };
+}
+function composeTypeLine({ supers, types, subs }) {
+  const order = (arr, list) => [...arr].sort((a, b) => { const i = list.findIndex((x) => typeEq(x, a)), j = list.findIndex((x) => typeEq(x, b)); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
+  const left = [...order(supers, SUPERTYPES), ...order(types, CARD_TYPES)].join(' ');
+  return subs.length ? `${left} — ${subs.join(' ')}`.trim() : left;
+}
+function setTypeLine(parts) {
+  const el = $('#typeText');
+  el.value = composeTypeLine(parts);
+  el.dispatchEvent(new Event('input', { bubbles: true })); // the form's input handler stores it and re-renders
+}
+function updateTypeUI() {
+  const p = parseTypeLine($('#typeText').value);
+  $('#typeBuilder').hidden = typeAsText; $('#typeText').hidden = !typeAsText;
+  $('#btnTypeText').textContent = typeAsText ? 'Use chips' : 'Edit as text';
+  $('#btnTypeText').setAttribute('aria-pressed', String(typeAsText));
+  const chip = (group, v, on, custom = false) => `<button type="button" class="tchip${on ? ' on' : ''}${custom ? ' custom' : ''}" data-group="${group}" data-v="${esc(v)}" aria-pressed="${on}">${esc(v)}${custom ? `<span class="x" data-forget="${esc(v)}" title="Remove from the list">×</span>` : ''}</button>`;
+  $('#typeSupers').innerHTML = SUPERTYPES.map((s) => chip('super', s, p.supers.some((x) => typeEq(x, s)))).join('');
+  const extra = p.types.filter((t) => !canon(t, CARD_TYPES) && !canon(t, customTypes)); // custom words on this card only
+  $('#typeTypes').innerHTML = CARD_TYPES.map((t) => chip('type', t, p.types.some((x) => typeEq(x, t)))).join('')
+    + [...customTypes, ...extra].map((t) => chip('type', t, p.types.some((x) => typeEq(x, t)), customTypes.includes(t))).join('')
+    + '<button type="button" class="tchip add" id="btnTypeCustom" title="Add your own card type">+ Custom…</button>'
+    + '<input class="tchip-input" id="typeCustomInput" placeholder="Card type" hidden aria-label="Custom card type">';
+  $('#typeSubTags').innerHTML = p.subs.map((s, i) => `<span class="ttag">${esc(s)}<button type="button" data-sub="${i}" aria-label="Remove ${esc(s)}">×</button></span>`).join('');
+  // suggestions: subtypes of the chosen card types first, then ones used on saved cards and your own
+  const active = p.types.map((t) => canon(t, CARD_TYPES)).filter(Boolean);
+  const pool = [...new Set([...(active.length ? active : ['Creature']).flatMap((t) => SUBTYPES[t] || []), ...customSubs, ...usedSubs])];
+  $('#typeSubList').innerHTML = pool.filter((s) => !p.subs.some((x) => typeEq(x, s))).map((s) => `<option value="${esc(s)}">`).join('');
+  $('#typePreview').textContent = $('#typeText').value || 'No type yet';
+  $('#typePreview').classList.toggle('empty', !$('#typeText').value);
+}
+$('#btnTypeText').addEventListener('click', () => { typeAsText = !typeAsText; updateTypeUI(); (typeAsText ? $('#typeText') : $('#typeSubInput')).focus(); });
+$('#typeField').addEventListener('click', (e) => {
+  const p = parseTypeLine($('#typeText').value);
+  const forget = e.target.closest('[data-forget]');
+  if (forget) { // drop a custom card type from the saved list (cards keep their text)
+    e.stopPropagation(); customTypes = customTypes.filter((t) => t !== forget.dataset.forget); saveSetting('customCardTypes', customTypes); return updateTypeUI();
+  }
+  const sub = e.target.closest('[data-sub]');
+  if (sub) { p.subs.splice(Number(sub.dataset.sub), 1); return setTypeLine(p); }
+  if (e.target.closest('#btnTypeCustom')) { const inp = $('#typeCustomInput'); e.target.closest('#btnTypeCustom').hidden = true; inp.hidden = false; return inp.focus(); }
+  const c = e.target.closest('.tchip[data-group]');
+  if (!c) return;
+  const list = c.dataset.group === 'super' ? p.supers : p.types, v = c.dataset.v, i = list.findIndex((x) => typeEq(x, v));
+  if (i >= 0) list.splice(i, 1); else list.push(v);
+  setTypeLine(p);
+});
+function addCustomType(v) {
+  v = v.trim().replace(/\s+/g, ' ');
+  if (!v) return updateTypeUI();
+  v = v[0].toUpperCase() + v.slice(1);
+  if (!canon(v, CARD_TYPES) && !canon(v, SUPERTYPES) && !canon(v, customTypes)) { customTypes = [...customTypes, v]; saveSetting('customCardTypes', customTypes); }
+  const p = parseTypeLine($('#typeText').value);
+  if (canon(v, SUPERTYPES)) { if (!p.supers.some((x) => typeEq(x, v))) p.supers.push(canon(v, SUPERTYPES)); }
+  else if (!p.types.some((x) => typeEq(x, v))) p.types.push(canon(v, CARD_TYPES) || v);
+  setTypeLine(p);
+}
+$('#typeField').addEventListener('keydown', (e) => {
+  if (e.target.id === 'typeCustomInput') {
+    if (e.key === 'Enter') { e.preventDefault(); addCustomType(e.target.value); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); updateTypeUI(); }
+  } else if (e.target.id === 'typeSubInput') {
+    if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addSubtype(e.target.value); }
+    else if (e.key === 'Backspace' && !e.target.value) { const p = parseTypeLine($('#typeText').value); if (p.subs.length) { p.subs.pop(); setTypeLine(p); } }
+  }
+});
+$('#typeField').addEventListener('focusout', (e) => { if (e.target.id === 'typeCustomInput') setTimeout(() => addCustomType(e.target.value), 0); });
+function addSubtype(raw) {
+  const words = raw.split(/[\s,]+/).filter(Boolean);
+  $('#typeSubInput').value = '';
+  if (!words.length) return;
+  const p = parseTypeLine($('#typeText').value);
+  const known = new Set(Object.values(SUBTYPES).flat().map((s) => s.toLowerCase()));
+  for (let w of words) {
+    w = w[0].toUpperCase() + w.slice(1);
+    if (p.subs.some((x) => typeEq(x, w))) continue;
+    p.subs.push(w);
+    if (!known.has(w.toLowerCase()) && !customSubs.some((x) => typeEq(x, w))) customSubs = [...customSubs, w]; // remembered for next time
+  }
+  saveSetting('customSubtypes', customSubs);
+  setTypeLine(p);
+  $('#typeSubInput').focus();
+}
+// picking a suggestion from the list adds it straight away
+$('#typeSubInput').addEventListener('input', (e) => {
+  const v = e.target.value;
+  if (v && [...$('#typeSubList').options].some((o) => o.value === v) && !(e.inputType || '').startsWith('insertText')) addSubtype(v);
+});
+$('#typeSubInput').addEventListener('blur', (e) => { if (e.target.value.trim()) addSubtype(e.target.value); });
+// the field's own arrow (the browser's datalist arrow sits inset and looks different from the select arrows)
+$('#btnTypeSubList').addEventListener('click', () => { const i = $('#typeSubInput'); i.focus(); try { i.showPicker(); } catch {} });
+/** Subtypes on saved cards, so a set's own creature types (Zesty…) are suggested. */
+async function loadUsedSubtypes() {
+  try {
+    const cards = await (await api('/api/cards')).json();
+    usedSubs = [...new Set(cards.flatMap((c) => parseTypeLine(c.type).subs))].sort();
+  } catch { usedSubs = []; }
+}
+
 // ---------- footer / set symbol ----------
 // Ready-made designs (set-symbols/ on the server): a card keeps the design and is drawn in its own rarity's variant.
 let symbolLib = [];
@@ -259,7 +471,7 @@ $('#btnSymbolReset').addEventListener('click', () => { Object.assign(state.card,
 // ---------- original card (opened from an image) ----------
 function updateSourceUI() {
   const has = !!state.card.sourceId;
-  $('#viewSeg').hidden = !has;
+  $('#viewSeg').hidden = !has; $('#btnUnlink').hidden = !has;
   if (!has) view = 'new';
   if (has) $('#imgOriginal').src = `/api/file/${state.card.sourceId}`;
   setSeg('#viewSeg', view);
@@ -269,6 +481,26 @@ function updateSourceUI() {
   $('#capNew').textContent = has ? 'Re-rendered' : 'Preview';
 }
 $('#viewSeg').addEventListener('click', (e) => { const v = e.target.closest('button')?.dataset.value; if (v) { view = v; updateSourceUI(); } });
+// Unlink: the card stops using its original card image (side-by-side view, matched art placement, art crop) and is
+// saved as a card of its own. The art stays exactly where it is.
+$('#btnUnlink').addEventListener('click', async () => {
+  const fromCrop = state.card.artId && state.card.artId === state.card.cropId;
+  const ok = await confirmModal({
+    title: 'Unlink from the original card?',
+    body: `The original card image is no longer shown or used. The new card keeps its text and its art exactly where it is; any edges filled from the original become part of the art.${fromCrop ? ' The art cut from the original card stays as the art.' : ''} Save afterwards to keep it this way.`,
+    ok: 'Unlink',
+  });
+  if (!ok) return;
+  try {
+    const { cropInfo, artInfo, ...card } = state.card;
+    const r = await (await api('/api/cards/unlink', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ card }) })).json();
+    state.card = { ...BLANK(), ...r.card, artInfo: r.card.artInfo || artInfo, footer: { ...BLANK().footer, ...r.card.footer } };
+    state.warnings = []; state.artNote = '';
+    view = 'new';
+    fillForm(); showNotes(); changed({ now: true });
+    toast(r.notes?.[0] || 'Unlinked from the original card. Save to keep it.');
+  } catch (err) { toast(`Couldn't unlink: ${err.message}`, 'error'); }
+});
 
 // ---------- render ----------
 function showNotes() {
@@ -276,7 +508,28 @@ function showNotes() {
     ...state.warnings.map((w) => ({ text: `Text recognition: ${w}`, kind: '' })), ...(state.renderNotes || []).map((t) => ({ text: t, kind: 'info' }))];
   $('#notes').innerHTML = items.map((n) => `<li class="${n.kind}">${esc(n.text)}</li>`).join('');
 }
-async function render() {
+// Pause: edits are kept but the preview isn't re-rendered until resumed (Save and Download PNG still use the latest card).
+let previewPaused = false, renderPending = false;
+function updatePauseUI() {
+  const b = $('#btnPause');
+  b.classList.toggle('paused', previewPaused);
+  b.setAttribute('aria-pressed', String(previewPaused));
+  b.setAttribute('aria-label', previewPaused ? 'Resume live preview' : 'Pause live preview');
+  b.title = previewPaused ? 'Resume the live preview' : 'Pause the live preview (changes are kept and shown when you resume)';
+  $('#imgNew').classList.toggle('stale', previewPaused && renderPending);
+  $('#pausedOverlay').hidden = !previewPaused;
+  $('#pausedNote').textContent = renderPending ? 'The card has changed since this preview. Changes are shown when you resume.' : 'Edits won\'t re-render the card until you resume.';
+  if (previewPaused) status(renderPending ? 'Preview paused · changes not shown yet' : 'Preview paused');
+}
+$('#btnResume').addEventListener('click', () => $('#btnPause').click());
+$('#btnPause').addEventListener('click', () => {
+  previewPaused = !previewPaused;
+  if (!previewPaused && renderPending) { renderPending = false; updatePauseUI(); render(); } else updatePauseUI();
+  if (!previewPaused && !rendering) status('');
+});
+async function render({ force = false } = {}) {
+  if (previewPaused && !force) { renderPending = true; return updatePauseUI(); }
+  renderPending = false;
   // one request in flight; changes made meanwhile trigger exactly one follow-up render with the latest state
   if (rendering) { renderAgain = true; return; }
   rendering = true;
@@ -292,7 +545,7 @@ async function render() {
     if (old.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 1000);
     state.renderNotes = JSON.parse(decodeURIComponent(res.headers.get('X-Render-Notes') || '%5B%5D'));
     showNotes();
-    status(`Rendered in ${res.headers.get('X-Render-Ms')} ms`);
+    status(`Rendered in ${res.headers.get('X-Render-Ms')} ms${previewPaused ? ' · preview paused' : ''}`);
   } catch (e) {
     status(esc(`Render failed: ${e.message}`), 'error');
   } finally {
@@ -346,10 +599,24 @@ window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', (e) => e.preventDefault());
 
 // ---------- new / save / download ----------
-$('#btnNew').addEventListener('click', async () => {
-  if (!(await confirmLeave('starting a new card'))) return;
-  state = { id: null, card: STARTER(), warnings: [], renderNotes: [], dirty: false }; markClean();
+/** Start a new card in the editor (after offering to save the current one). → true when started. */
+async function newCard() {
+  if (!(await confirmLeave('starting a new card'))) return false;
+  state = starterState(); markClean();
   view = 'new'; fillForm(); showNotes(); saveDraft(); render();
+  return true;
+}
+$('#btnNew').addEventListener('click', newCard);
+// Clear: every field back to its default (empty text, Regular frame, no art or set symbol, collector defaults). The card
+// stays the same card (a saved one is overwritten only on Save) and is no longer linked to an original image.
+$('#btnClear').addEventListener('click', async () => {
+  if (snap(state.card) === snap(BLANK())) return toast('The fields are already at their defaults');
+  const ok = await confirmModal({ title: 'Clear all fields?', ok: 'Clear',
+    body: `Text, frame, art, set symbol and collector info go back to their defaults.${state.card.sourceId ? ' The card is also unlinked from its original card image.' : ''}${state.id ? ' The saved card changes only when you save.' : ''}` });
+  if (!ok) return;
+  state.card = BLANK(); state.warnings = []; state.artNote = ''; state.renderNotes = [];
+  view = 'new';
+  fillForm(); showNotes(); changed({ now: true });
 });
 /** Save the card in the editor to the library. → true when saved. */
 async function saveEditorCard() {
@@ -368,7 +635,7 @@ $('#btnSave').addEventListener('click', saveEditorCard);
 
 // Before the editor gets another card: offer to save the current one when it has unsaved changes, or was never saved
 // (a card read from an image, a new card that was edited). The untouched starter card is let go without asking.
-const unsaved = () => isDirty() || (!state.id && snap(state.card) !== snap(STARTER()));
+const unsaved = () => isDirty() || (!state.id && snap(state.card) !== state.starter && snap(state.card) !== snap(BLANK()));
 const leaveDlg = $('#leaveDlg');
 async function confirmLeave(doing) {
   if (!unsaved()) return true;
@@ -389,7 +656,37 @@ async function confirmLeave(doing) {
   if (choice === 'save') return saveEditorCard();
   return choice === 'discard';
 }
-$('#btnDownload').addEventListener('click', () => {
+// ---------- more menu ----------
+$('#moreMenu').addEventListener('toggle', (e) => { // under its button, right-aligned
+  if (e.newState !== 'open') return;
+  const r = $('#btnMore').getBoundingClientRect(), m = $('#moreMenu');
+  m.style.top = `${r.bottom + 6}px`; m.style.left = `${Math.max(8, r.right - m.offsetWidth)}px`;
+});
+/** Settings from the workspace (startup, or an imported settings file) into the UI. */
+function applySettings(s) {
+  if (s.libView === 'table' || s.libView === 'grid') libView = s.libView;
+  if (Array.isArray(s.libHiddenColumns)) { hiddenCols = new Set(s.libHiddenColumns); applyCols({ save: false }); }
+  if (Array.isArray(s.customCardTypes)) customTypes = s.customCardTypes.filter((t) => typeof t === 'string');
+  if (Array.isArray(s.customSubtypes)) customSubs = s.customSubtypes.filter((t) => typeof t === 'string');
+  if (isToken(s.tokenTemplate)) tokenTemplate = s.tokenTemplate;
+}
+$('#menuExportAll').addEventListener('click', () => { $('#moreMenu').hidePopover(); saveAs('/api/backup/download'); toast('Preparing the backup ZIP…'); });
+$('#menuExportSettings').addEventListener('click', () => { $('#moreMenu').hidePopover(); saveAs('/api/backup/settings'); });
+$('#menuImportSettings').addEventListener('click', () => { $('#moreMenu').hidePopover(); $('#fileImportSettings').click(); });
+$('#fileImportSettings').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    let doc; try { doc = JSON.parse(await f.text()); } catch { throw new Error('the file is not JSON'); }
+    applySettings(await (await api('/api/backup/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(doc) })).json());
+    updateTypeUI(); if (lib.open) renderLib();
+    toast(`Imported settings from “${f.name}”`);
+  } catch (err) { toast(`Couldn't import settings: ${err.message}`, 'error'); }
+});
+$('#menuLogs').addEventListener('click', () => { $('#moreMenu').hidePopover(); saveAs('/api/logs/download'); toast('Downloading logs'); });
+
+$('#btnDownload').addEventListener('click', async () => {
+  if (renderPending || (previewPaused && !lastPng)) await render({ force: true }); // paused: render the latest card first
   if (!lastPng) return toast('Nothing rendered yet', 'error');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(lastPng); a.download = `${slug(state.card.name)}.png`;
@@ -460,7 +757,7 @@ const saveSetting = (key, value) => api('/api/settings', { method: 'POST', heade
 let libView = 'grid';
 let libSort = { key: 'updated', dir: -1 };
 const RARITIES = [['C', 'Common'], ['U', 'Uncommon'], ['R', 'Rare'], ['M', 'Mythic'], ['S', 'Special']];
-const FRAMES = [['regular', 'Regular'], ['borderless', 'Borderless']];
+const FRAMES = [['regular', 'Regular'], ['borderless', 'Borderless'], ['token', 'Token'], ['token-full', 'Token, full art'], ['token-borderless', 'Token, borderless']];
 const TABLE_KEYS = ['name', 'mana', 'type', 'oracle', 'flavor', 'pt', 'template', 'footer.rarity', 'footer.number', 'footer.set',
   'footer.language', 'footer.artist', 'footer.year', 'footer.note', 'footer.copyright'];
 const artState = (c) => (c.needsArt ? 'missing' : c.artId ? 'yes' : 'none');
@@ -484,19 +781,24 @@ function renderLib() {
   setSeg('#libView', libView);
   $('#libGrid').hidden = table; $('#libTableWrap').hidden = !table;
   for (const b of ['#btnLibCols', '#btnLibExport', '#btnLibImport']) $(b).hidden = !table;
-  const empty = libCards.length ? 'No cards match the filter.' : 'No saved cards yet. Use <b>Save</b> to keep the card you are working on.';
+  const empty = libCards.length ? 'No cards match the filter.' : 'No saved cards yet. Start one with <b>New card</b>; <b>Save</b> keeps it here.';
+  // the library is where the app opens: a blank card to start a new one, and the card left in the editor if unsaved
+  const draft = unsaved() && !state.id ? state.card.name || 'Untitled' : null;
   if (table) {
     for (const th of $('#libTable').querySelectorAll('th[data-sort]')) th.setAttribute('aria-sort', th.dataset.sort === libSort.key ? (libSort.dir > 0 ? 'ascending' : 'descending') : 'none');
-    $('#libRows').innerHTML = cards.length ? cards.map(tableRow).join('') : `<tr><td colspan="20" class="lib-empty">${empty}</td></tr>`;
+    $('#libRows').innerHTML = `<tr class="new-row"><td colspan="20"><button type="button" class="btn small" data-new>+ New card</button>${draft ? `<button type="button" class="btn small ghost" data-continue>Continue “${esc(draft)}” (not saved)</button>` : ''}</td></tr>`
+      + (cards.length ? cards.map(tableRow).join('') : `<tr><td colspan="20" class="lib-empty">${empty}</td></tr>`);
   } else {
-    $('#libGrid').innerHTML = cards.length ? cards.map((c) => `
+    $('#libGrid').innerHTML = `<div class="lib-new" role="button" tabindex="0" data-new><span class="blank"><span class="plus">+</span></span><span class="name">New card</span><span class="when">Start from a blank card</span></div>`
+      + (draft ? `<div class="lib-new draft" role="button" tabindex="0" data-continue><span class="blank"><span class="plus">✎</span></span><span class="name">${esc(draft)}</span><span class="when">Not saved · continue editing</span></div>` : '')
+      + (cards.length ? cards.map((c) => `
       <div class="lib-item" role="button" tabindex="0" data-id="${c.id}">
         <img src="${c.thumb}?v=${encodeURIComponent(c.updated)}" alt="" loading="lazy">
         <span class="check" aria-hidden="true">✓</span>
         <span class="name">${esc(c.name || 'Untitled')}</span>
         <span class="when">${new Date(c.updated).toLocaleString()}</span>
         <button class="del" data-del="${c.id}" aria-label="Delete ${esc(c.name || 'card')}" title="Delete">✕</button>
-      </div>`).join('') : `<div class="lib-empty">${empty}</div>`;
+      </div>`).join('') : `<div class="lib-empty">${empty}</div>`);
   }
   updateLibSel();
 }
@@ -560,6 +862,12 @@ async function downloadZip(ids, filename, endpoint = '/api/cards/zip') {
   setTimeout(() => URL.revokeObjectURL(href), 5000);
 }
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
+// New card / continue tiles (grid and table)
+lib.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-continue]')) return lib.close();
+  if (e.target.closest('[data-new]') && await newCard()) lib.close();
+});
+lib.addEventListener('keydown', (e) => { const t = e.target.closest('.lib-new'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); } });
 $('#libGrid').addEventListener('click', async (e) => {
   const del = e.target.closest('[data-del]');
   if (del) { e.stopPropagation(); return deleteCards([del.dataset.del]).catch((err) => toast(err.message, 'error')); }
@@ -845,6 +1153,7 @@ $('#bulkApply').addEventListener('click', async () => {
   if (bulkOn('template')) base.template = bulkTemplate;
   if (bulkOn('symbol')) { if (bulkSymbol.preset) base.setSymbolPreset = bulkSymbol.preset; else base.setSymbolId = bulkSymbol.id; }
   for (const f of ['set', 'rarity', 'language', 'artist', 'year', 'note', 'copyright']) if (bulkOn(f)) footer[f] = bulkForm[f].value.trim();
+  if (bulkOn('rulesScale')) base.rulesScale = Math.min(140, Math.max(60, Number(bulkForm.rulesScale.value) || 100)) / 100;
   const numbered = bulkOn('number');
   bulkRunning = true; updateBulk();
   $('#bulkProgress').hidden = false;
@@ -882,42 +1191,66 @@ function updateArtSel() {
   $('#artSelCount').textContent = `${n} selected`;
   $('#btnArtSelDel').disabled = $('#btnArtSelZip').disabled = !n;
   $('#btnArtSelZip').textContent = n > 1 ? 'Download (ZIP)' : 'Download';
-  $('#btnArtSelAll').textContent = n && n === artItems.length ? 'Select none' : 'Select all';
+  { const shown = artShown(); $('#btnArtSelAll').textContent = shown.length && shown.every((i) => artSelected.has(i.id)) ? 'Select none' : 'Select all'; }
   for (const el of $('#artGrid').querySelectorAll('.art-item')) {
     el.classList.toggle('selected', artSelected.has(el.dataset.id));
     el.setAttribute('aria-pressed', artSelecting ? String(artSelected.has(el.dataset.id)) : 'false');
   }
 }
 async function openArtLibrary() {
-  if (!artLib.open) { artSelecting = false; artSelected.clear(); artLib.showModal(); }
+  if (!artLib.open) { artSelecting = false; artSelected.clear(); $('#artSearch').value = ''; artLib.showModal(); }
   $('#artGrid').innerHTML = '<div class="lib-empty">Loading…</div>';
   try {
     let items = await (await api('/api/art')).json();
     const c = state.card;
     let ranked = null;
-    if (c.sourceId && items.length) { // order by similarity to the opened card image
+    if (artPicking && c.sourceId && items.length) { // picking for a card opened from an image: most similar first
       ranked = await (await api('/api/art/match', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sourceId: c.sourceId, template: c.sourceTemplate || c.template, name: c.name }) })).json();
       const score = new Map(ranked.map((r) => [r.id, r.score]));
       items = items.map((i) => ({ ...i, score: score.get(i.id) ?? -1 })).sort((a, b) => b.score - a.score);
     }
     artItems = items;
-    $('#artLibSub').textContent = c.sourceId ? `Sorted by similarity to “${c.name || 'the opened card'}”. Click art to use it on the card.`
-      : 'Original art, kept here to pair with cards. Click art to use it on the current card.';
-    $('#artGrid').innerHTML = items.length ? items.map((i, k) => `
-      <div class="lib-item art-item${i.id === c.artId ? ' current' : ''}" role="button" tabindex="0" data-id="${i.id}">
-        <img src="${i.thumb}" alt="" loading="lazy">
-        <span class="check" aria-hidden="true">✓</span>
-        ${ranked ? `<span class="score${k === 0 && i.score >= 0.5 ? ' best' : ''}">${k === 0 && i.score >= 0.5 ? 'Best match · ' : ''}${Math.max(0, Math.round(i.score * 100))}% similar</span>` : ''}
-        <span class="name">${esc(i.name)}</span>
-        <span class="when">${i.width}×${i.height}${i.id === c.artId ? ' · on this card' : ''}</span>
-        <button class="del" data-del="${i.id}" aria-label="Remove ${esc(i.name)} from the art library" title="Remove from art library">✕</button>
-      </div>`).join('')
-      : '<div class="lib-empty">No art yet. Use <b>Add art…</b> or drop images here — the original, full-resolution art your cards were made from.</div>';
+    artRanked = !!ranked;
+    $('#artLibTitle').textContent = artPicking ? 'Choose art' : 'Art library';
+    $('#artLibSub').textContent = !artPicking ? 'Original art, kept here to pair with cards. Click art to see it, rename, download or delete it.'
+      : c.sourceId ? `Sorted by similarity to “${c.name || 'the opened card'}”. Click art to use it on the card (the eye shows it first).`
+      : 'Click art to use it on the current card (the eye shows it first).';
+    // which saved cards use each art, so the search finds art by card name too
+    try { const cards = await (await api('/api/cards')).json(); artUsers = new Map(); for (const k of cards) if (k.artId) artUsers.set(k.artId, [...(artUsers.get(k.artId) || []), k.name || 'Untitled']); } catch { artUsers = new Map(); }
+    renderArtGrid();
     for (const id of [...artSelected]) if (!items.some((i) => i.id === id)) artSelected.delete(id);
   } catch (e) { $('#artGrid').innerHTML = `<div class="lib-empty">${esc(e.message)}</div>`; }
   updateArtSel();
 }
+// Search: every word must appear in the art's name or in the name of a card that uses it.
+let artRanked = false, artUsers = new Map();
+const artShown = () => {
+  const words = $('#artSearch').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return artItems;
+  return artItems.filter((i) => { const hay = [i.name, ...(artUsers.get(i.id) || [])].join(' ').toLowerCase(); return words.every((w) => hay.includes(w)); });
+};
+function renderArtGrid() {
+  const c = state.card, items = artShown(), q = $('#artSearch').value.trim();
+  $('#artGrid').innerHTML = items.length ? items.map((i, k) => {
+    const best = artRanked && !q && k === 0 && i.score >= 0.5, users = artUsers.get(i.id) || [];
+    return `
+      <div class="lib-item art-item${i.id === c.artId ? ' current' : ''}" role="button" tabindex="0" data-id="${i.id}">
+        <img src="${i.thumb}" alt="" loading="lazy">
+        <span class="check" aria-hidden="true">✓</span>
+        ${artRanked ? `<span class="score${best ? ' best' : ''}">${best ? 'Best match · ' : ''}${Math.max(0, Math.round(i.score * 100))}% similar</span>` : ''}
+        <span class="name">${esc(i.name)}</span>
+        <span class="when" title="${esc(users.join(', '))}">${i.width}×${i.height}${i.id === c.artId ? ' · on this card' : users.length ? ` · ${esc(users[0])}${users.length > 1 ? ` +${users.length - 1}` : ''}` : ''}</span>
+        ${artPicking ? `<button class="view" data-view="${i.id}" aria-label="Show ${esc(i.name)}" title="Show the art">${EYE_ICON}</button>` : ''}
+        <button class="del" data-del="${i.id}" aria-label="Remove ${esc(i.name)} from the art library" title="Remove from art library">✕</button>
+      </div>`; }).join('')
+    : artItems.length ? `<div class="lib-empty">No art matches “${esc(q)}”. The search looks at art names and the names of cards that use the art.</div>`
+    : '<div class="lib-empty">No art yet. Use <b>Add art…</b> or drop images here — the original, full-resolution art your cards were made from.</div>';
+  updateArtSel();
+}
+$('#artSearch').addEventListener('input', renderArtGrid);
+$('#artSearch').addEventListener('keydown', (e) => { if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.target.value = ''; renderArtGrid(); } });
+
 // Delete art. Without a prompt when no card uses it; otherwise a modal lists the cards that do.
 async function deleteArt(ids) {
   const cards = await (await api('/api/cards')).json();
@@ -1045,13 +1378,76 @@ $('#artGrid').addEventListener('click', async (e) => {
   if (!item) return;
   if (artSelecting || e.shiftKey) { if (!artSelecting) { artSelecting = true; artAnchor.id = null; } clickSelect(e, $('#artGrid'), artSelected, artAnchor); return updateArtSel(); }
   const art = artItems.find((i) => i.id === item.dataset.id);
-  if (art) { state.artNote = ''; useArt(art); showNotes(); artLib.close(); toast(`Using ${art.name}`); }
+  if (!art) return;
+  if (!artPicking || e.target.closest('[data-view]')) return openArtViewer(art.id); // browsing: show it
+  useArtFromLibrary(art);
 });
+function useArtFromLibrary(art) { state.artNote = ''; useArt(art); showNotes(); artViewer.close(); artLib.close(); toast(`Using ${art.name}`); }
+
+// ---------- art viewer: the full picture, with rename / download / use / delete ----------
+const artViewer = $('#artViewer');
+const EYE_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="8" r="2.1" fill="currentColor"/></svg>';
+let viewing = null; // id of the art shown
+function openArtViewer(id) {
+  const art = artItems.find((i) => i.id === id);
+  if (!art) return;
+  viewing = id;
+  const users = artUsers.get(id) || [], shown = artShown(), k = shown.findIndex((i) => i.id === id);
+  $('#avName').textContent = art.name; $('#avName').hidden = false; $('#avNameInput').hidden = true;
+  $('#avImg').src = art.url || `/api/file/${art.id}`; $('#avImg').alt = art.name;
+  $('#avInfo').textContent = [`${art.width}×${art.height} px`, art.added && `added ${new Date(art.added).toLocaleDateString()}`,
+    users.length ? `used by ${[...new Set(users)].map((n) => { const k = users.filter((x) => x === n).length; return k > 1 ? `${n} (${k} cards)` : n; }).join(', ')}` : 'not used by any saved card', id === state.card.artId ? 'on the card in the editor' : ''].filter(Boolean).join(' · ');
+  $('#avUse').classList.toggle('primary', artPicking);
+  $('#avUse').textContent = id === state.card.artId ? 'On the current card' : 'Use on current card';
+  $('#avUse').disabled = id === state.card.artId;
+  $('#avPrev').disabled = k <= 0; $('#avNext').disabled = k < 0 || k >= shown.length - 1;
+  if (!artViewer.open) artViewer.showModal();
+}
+const stepViewer = (d) => { const shown = artShown(), k = shown.findIndex((i) => i.id === viewing); if (shown[k + d]) openArtViewer(shown[k + d].id); };
+$('#avPrev').addEventListener('click', () => stepViewer(-1));
+$('#avNext').addEventListener('click', () => stepViewer(1));
+$('#avClose').addEventListener('click', () => artViewer.close());
+artViewer.addEventListener('keydown', (e) => {
+  if (e.target === $('#avNameInput')) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); stepViewer(-1); } else if (e.key === 'ArrowRight') { e.preventDefault(); stepViewer(1); }
+});
+$('#avDownload').addEventListener('click', () => saveAs(`/api/art/${encodeURIComponent(viewing)}/download`));
+$('#avUse').addEventListener('click', () => { const art = artItems.find((i) => i.id === viewing); if (art) useArtFromLibrary(art); });
+$('#avDelete').addEventListener('click', async () => {
+  const id = viewing;
+  try { await deleteArt([id]); } catch (err) { return toast(err.message, 'error'); }
+  if (!artItems.some((i) => i.id === id)) artViewer.close();
+});
+// rename in place: the title turns into a field; Enter saves, Esc cancels
+$('#avRename').addEventListener('click', () => {
+  const inp = $('#avNameInput');
+  inp.value = $('#avName').textContent; $('#avName').hidden = true; inp.hidden = false; inp.focus(); inp.select();
+});
+async function finishRename(save) {
+  const inp = $('#avNameInput'), id = viewing;
+  if (inp.hidden) return;
+  inp.hidden = true; $('#avName').hidden = false;
+  const name = inp.value.trim(), art = artItems.find((i) => i.id === id);
+  if (!save || !art || !name || name === art.name) return;
+  try {
+    const item = await (await api(`/api/art/${encodeURIComponent(id)}/rename`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) })).json();
+    art.name = item.name;
+    if (state.card.artId === id) { const clean = !isDirty(); state.card.artName = item.name; if (clean) markClean(); updateArtUI(); saveDraft(); } // the server updated saved cards
+    renderArtGrid(); openArtViewer(id);
+    toast(`Renamed to “${item.name}”`);
+  } catch (err) { toast(`Couldn't rename: ${err.message}`, 'error'); }
+}
+$('#avNameInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); finishRename(true); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finishRename(false); }
+});
+$('#avNameInput').addEventListener('blur', () => finishRename(true));
 $('#artGrid').addEventListener('keydown', (e) => { const item = e.target.closest('.art-item'); if (item && (e.key === 'Enter' || (artSelecting && e.key === ' '))) { e.preventDefault(); item.click(); } });
 $('#btnArtSelect').addEventListener('click', () => { artSelecting = true; updateArtSel(); });
 $('#btnArtSelDone').addEventListener('click', () => { artSelecting = false; artSelected.clear(); artAnchor.id = null; updateArtSel(); });
-$('#btnArtSelAll').addEventListener('click', () => {
-  if (artSelected.size === artItems.length) artSelected.clear(); else for (const i of artItems) artSelected.add(i.id);
+$('#btnArtSelAll').addEventListener('click', () => { // the art the search shows
+  const shown = artShown(), all = shown.length && shown.every((i) => artSelected.has(i.id));
+  for (const i of shown) all ? artSelected.delete(i.id) : artSelected.add(i.id);
   updateArtSel();
 });
 $('#btnArtSelDel').addEventListener('click', () => deleteArt([...artSelected]).catch((err) => toast(err.message, 'error')));
@@ -1066,8 +1462,10 @@ $('#btnArtSelZip').addEventListener('click', async (e) => {
   } catch (err) { toast(`Download failed: ${err.message}`, 'error'); }
   finally { btn.disabled = !artSelected.size; }
 });
-$('#btnArtLibrary').addEventListener('click', openArtLibrary);
-$('#btnArtLib').addEventListener('click', openArtLibrary);
+// Opened from the top bar the art library is for browsing (click shows the art); from the editor it picks art for the card.
+let artPicking = false;
+$('#btnArtLibrary').addEventListener('click', () => { if (!artLib.open) artPicking = false; openArtLibrary(); });
+$('#btnArtLib').addEventListener('click', () => { if (!artLib.open) artPicking = true; openArtLibrary(); });
 $('#btnArtLibClose').addEventListener('click', () => artLib.close());
 $('#btnArtAdd').addEventListener('click', () => $('#fileArtLib').click());
 $('#fileArtLib').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; addArtFiles(f); });
@@ -1123,7 +1521,10 @@ async function processItem(b) {
   const { card, artNote } = cardFromExtract(r);
   Object.assign(b, { card, artNote, art: r.art, warnings: r.warnings });
   step('render');
-  b.id = (await saveCard(b.id, card)).id;
+  const saved = await saveCard(b.id, card);
+  b.id = saved.id;
+  // a name squeezed beside the mana cost is worth a look, like text recognition warnings
+  b.warnings = [...(b.warnings || []), ...(saved.notes || []).filter((n) => n.startsWith('The name is shrunk'))];
   b.updated = Date.now();
 }
 function pump() {
@@ -1238,13 +1639,10 @@ window.addEventListener('beforeunload', saveDraft);
 // ---------- start ----------
 (async () => {
   try { config = await (await api('/api/config')).json(); } catch (e) { status(esc(`Server not reachable: ${e.message}`), 'error'); }
-  await loadSymbols();
-  try {
-    const s = await (await api('/api/settings')).json();
-    if (s.libView === 'table' || s.libView === 'grid') libView = s.libView;
-    if (Array.isArray(s.libHiddenColumns)) { hiddenCols = new Set(s.libHiddenColumns); applyCols({ save: false }); }
-  } catch {} // defaults
+  await Promise.all([loadSymbols(), loadUsedSubtypes()]);
+  try { applySettings(await (await api('/api/settings')).json()); } catch {} // defaults
   try { const d = JSON.parse(localStorage.getItem('card-studio-draft') || 'null'); if (d?.card) state = { warnings: [], renderNotes: [], ...d, card: { ...BLANK(), ...d.card } }; } catch {}
   view = state.card.sourceId ? 'split' : 'new';
   fillForm(); showNotes(); render();
+  openLibrary(); // the app opens on the card library; its first tile starts a new card
 })();

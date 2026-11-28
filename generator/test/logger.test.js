@@ -37,3 +37,21 @@ test('json format', () => {
   const o = JSON.parse(lines[0][1]);
   assert.deepEqual({ ...o, time: undefined }, { time: undefined, level: 'warn', scope: 'http', msg: 'slow', ms: 900 });
 });
+
+test('log files: lines go to a daily file with time, level and scope; old files are pruned', async () => {
+  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
+  const { addLogFile, createLogger, setLogSink } = await import('../src/util/logger.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'logs-'));
+  fs.writeFileSync(path.join(dir, 'studio-2000-01-01.log'), 'old\n');
+  const prev = setLogSink(() => {}); // keep the console quiet
+  const files = addLogFile(dir, { level: 'info' });
+  try {
+    createLogger('test').info('hello file', { n: 1 });
+    createLogger('test').debug('not at info');
+  } finally { files.close(); setLogSink(prev); }
+  const names = fs.readdirSync(dir);
+  assert.deepEqual(names.filter((f) => f.startsWith('studio-2000')), [], 'old file pruned');
+  const text = fs.readFileSync(path.join(dir, names[0]), 'utf8');
+  assert.match(text, /^\d{4}-\d{2}-\d{2}T\S+ INFO {2}test {2}hello file n=1\n$/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});

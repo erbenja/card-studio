@@ -1,6 +1,6 @@
 // Store factory: the only module that knows which backend holds the records.
 //   cards: CardRepository  list() get(id) put(id, card[, updated]) delete(id)
-//   art:   ArtRepository   list() get(id) findByHash(hash) add(item) remove(id)
+//   art:   ArtRepository   list() get(id) findByHash(hash) add(item) remove(id) rename(id, name)
 //   blobs: images as files for every backend (uploads, card renders, art thumbnails)
 import fs from 'node:fs';
 import { BlobStore, KEYS } from './blobs.js';

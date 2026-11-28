@@ -7,6 +7,7 @@
 // and skipped. Only columns present in the file are overwritten; an empty cell empties that field (except frame and
 // rarity, which an empty cell leaves as they are).
 import { badRequest } from './errors.js';
+import { TEMPLATES } from './templates.js';
 import { toCsv, parseCsv } from '../util/csv.js';
 
 export const TABLE_COLUMNS = [
@@ -46,7 +47,7 @@ function parseValue(key, raw) {
   if (key === 'template') {
     if (!v) return undefined;
     const t = v.toLowerCase();
-    if (t !== 'regular' && t !== 'borderless') throw new Error(`frame must be "regular" or "borderless", not "${v}"`);
+    if (!TEMPLATES[t]) throw new Error(`frame must be ${Object.keys(TEMPLATES).map((k) => `"${k}"`).join(', ')}, not "${v}"`);
     return t;
   }
   if (key === 'footer.rarity') {

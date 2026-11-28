@@ -3,7 +3,7 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 import sharp from 'sharp';
-import { notFound, unsupported } from '../domain/errors.js';
+import { badRequest, notFound, unsupported } from '../domain/errors.js';
 import { imageExt } from './upload-service.js';
 
 const THUMB = 320; // thumbnail long side (library grid + matching fingerprints)
@@ -11,8 +11,8 @@ export const thumbKey = (id) => `${id}.webp`;
 export const artView = (i) => ({ ...i, url: `/api/file/${i.id}`, thumb: `/api/art/${i.id}/thumb` });
 
 export class ArtLibraryService {
-  /** @param {{art, uploads, artThumbs, onRemove?: (id) => void}} deps */
-  constructor({ art, uploads, artThumbs, onRemove = () => {} }) { Object.assign(this, { art, uploads, artThumbs, onRemove }); }
+  /** @param {{art, uploads, artThumbs, cards?, onRemove?: (id) => void}} deps  cards: card records (renames reach them) */
+  constructor({ art, uploads, artThumbs, cards = null, onRemove = () => {} }) { Object.assign(this, { art, uploads, artThumbs, cards, onRemove }); }
 
   async list() { return (await this.art.list()).map(artView); }
   async items() { return this.art.list(); }
@@ -42,6 +42,16 @@ export class ArtLibraryService {
     await this.art.remove(id);
     this.onRemove(id);
     return { ok: true };
+  }
+
+  /** Rename art. Cards using it get the new name too (it is only shown in the editor; nothing is re-rendered). */
+  async rename(id, name) {
+    await this.#require(id);
+    name = String(name ?? '').replace(/[\\/\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (!name) throw badRequest('the art needs a name');
+    const item = await this.art.rename(id, name);
+    if (this.cards) for (const rec of await this.cards.list()) if (rec.card.artId === id && rec.card.artName !== name) await this.cards.put(rec.id, { ...rec.card, artName: name }, rec.updated);
+    return artView(item);
   }
 
   async thumb(id) {
