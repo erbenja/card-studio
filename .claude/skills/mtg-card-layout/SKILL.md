@@ -50,7 +50,10 @@ loading** — that's why the fitting code sits just before `drawFrames()/drawTex
 - **"Snow" anywhere in the type line** makes CC switch to snow frame textures, which are not in the bundled compact
   Card Conjurer → the render hung ~15 s and failed. Frames are therefore picked with "snow" removed from the type line,
   then the real text is restored. Keep that if you touch frame selection; the same applies to any CC style keyed on
-  type-line words (e.g. "enchantment creature" → Nyx) whose images aren't bundled — check `cardconjurer-compact`.
+  type-line words whose images aren't bundled — check `cardconjurer-compact`.
+- **Nyx** ("Enchantment Creature" / "Enchantment Artifact" → starry Theros frame): `img/frames/m15/nyx` is bundled
+  (compact DIRS). CC asks for `m15FrameLNyx.png` on hybrid enchantment creatures, which doesn't exist even in full CC;
+  the renderer swaps any Nyx frame that fails to load for the same frame from `m15/regular`.
 
 ## Rules text box
 
@@ -58,6 +61,11 @@ loading** — that's why the fitting code sits just before `drawFrames()/drawTex
   `realCardRules`: reminder text `(…)` and ability words (`Landfall — `) in italics (exempt list for words like
   Cycling, saga chapters), paragraph gaps tightened by `paraUp` px, the flavor bar moved up by `flavorUp` px, flavor
   in italics. Text that already has `{i}` tags is left alone.
+- **Czech letters**: CC's MPlantin (`fonts/mplantin.ttf`, `mplantin-i.ttf`, rules and flavor) maps ý ž č ř ě ť ď ň ů
+  and capitals to *empty* glyphs, so the browser drew blanks (no fallback). `generator/tools/patch-czech-fonts.py`
+  (Python + fontTools) adds them from the font's own accents; `tools/compact-cardconjurer.js` runs it. Beleren (name,
+  type) and Gotham (footer) lack these letters entirely, so the browser borrows them from a system font. Test: the
+  rules-ink check in `api-smoke.test.js`.
 - Box = CC's rules box inset by `RULES_INSET` (top 0.009, bottom 0.008); base size 0.0364, `lineSpacing` −0.024.
 - **Text size**: `card.rulesScale` (0.6–1.4, default 1) multiplies the size. It's a maximum: CC still shrinks text
   that doesn't fit, so nothing is ever cut off.
@@ -89,7 +97,9 @@ loading** — that's why the fitting code sits just before `drawFrames()/drawTex
   the footer on.
 - Line 1 (y 0.9377): `rarity number   note`; line 2 (y 0.9548): `set • language  ✒artist`; right side: `© year`
   (or copyright). CC's own trademark / website lines are removed.
-- Rare/mythic get the holo stamp (tab colored from the frame's pinline + foil oval).
+- Rare/mythic get the holo stamp (tab colored from the frame's pinline + foil oval). Two-color cards (gold or hybrid,
+  whose pinline is split) get a split tab: left color, right color masked with CC's `maskRightHalf.png`, like the pinline;
+  three or more colors use the gold tab.
 
 ## Set symbol
 

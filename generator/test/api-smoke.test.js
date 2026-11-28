@@ -83,6 +83,11 @@ for (const [k, store] of ['files', 'sqlite'].entries()) {
       [['Zesty Human', 'Token Creature — Zesty Human', '1/1', 'G', 'Lifelink']]);
     // "Snow" in the type line made Card Conjurer ask for snow frames that aren't bundled (render failed)
     assert.equal((await json('/api/render', { method: 'POST', body: { card: { ...card, type: 'Snow Creature — Zesty Snowman' } } })).status, 200);
+    // enchantment creatures use Card Conjurer's Nyx frames (bundled in the compact copy); a hybrid one asks for a Nyx
+    // frame Card Conjurer doesn't have (m15FrameLNyx.png) and gets the plain one
+    for (const mana of ['{2}{W}', '{G/W}{G/W}']) {
+      assert.equal((await json('/api/render', { method: 'POST', body: { card: { ...card, template: 'regular', mana, type: 'Enchantment Creature — Nymph' } } })).status, 200, `enchantment creature ${mana}`);
+    }
     // frame color as on printed cards: gold for {G}{W/P} (Phyrexian mana is not hybrid), neutral silver bars for hybrid.
     // Sampled on the type bar, left of the text; gold is clearly more red than blue, silver is not.
     const typeBar = async (mana) => {
@@ -93,6 +98,24 @@ for (const [k, store] of ['files', 'sqlite'].entries()) {
     };
     assert.ok(await typeBar('{2}{G}{W/P}') > 40, 'green-white with Phyrexian mana gets the gold frame');
     assert.ok(await typeBar('{2}{G/W}{G/W}') < 25, 'hybrid gets the neutral bars');
+    // holo stamp tab on a two-color rare: split like the pinline it belongs to (blue left, red right), not gold
+    const rare = (await json('/api/render', { method: 'POST', body: { card: { ...card, template: 'regular', mana: '{1}{U}{R}', type: 'Creature — Elf', footerOn: true, footer: { ...card.footer, rarity: 'R' } } } })).body;
+    const rim = async (left) => {
+      const { data } = await sharp(rare).extract({ left, top: 2585, width: 4, height: 4 }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      let r = 0, b = 0; for (let i = 0; i < data.length; i += 3) { r += data[i]; b += data[i + 2]; }
+      return (r - b) / (data.length / 3);
+    };
+    assert.ok(await rim(898) < -60, 'left half of the stamp tab is blue');
+    assert.ok(await rim(1108) > 60, 'right half of the stamp tab is red');
+    // Czech letters in the rules font: MPlantin drew ř ě ž č ť ď ň ů ý blank (tools/patch-czech-fonts.py adds them).
+    // Rules text made only of those letters must put ink in the text box, as much as plain letters do.
+    const rulesInk = async (oracle) => {
+      const png = (await json('/api/render', { method: 'POST', body: { card: { ...card, template: 'regular', oracle, flavor: '', pt: '' } } })).body;
+      const { data } = await sharp(png).extract({ left: 140, top: 1800, width: 1700, height: 500 }).greyscale().raw().toBuffer({ resolveWithObject: true });
+      return data.filter((v) => v < 90).length;
+    };
+    const czech = await rulesInk('řěžčťďňůý ŘĚŽČŤĎŇŮÝ'), latin = await rulesInk('rezctdnuy REZCTDNUY');
+    assert.ok(czech > latin * 0.8, `Czech letters are drawn (dark pixels: ${czech} vs ${latin} for plain letters)`);
     const notesOf = (r) => JSON.parse(decodeURIComponent(r.headers.get('X-Render-Notes')));
     assert.ok(!notesOf(preview).some((n) => n.startsWith('The name')));
     const longName = await json('/api/render', { method: 'POST', body: { card: { ...card, name: 'Zlatan, Fairhair the Unbelievably Zesty', mana: '{3}{W}{U}{B}{R}{G}' } } });

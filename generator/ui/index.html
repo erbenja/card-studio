@@ -28,6 +28,7 @@
         <button type="button" class="menu-item" id="menuExportAll"><b>Export everything</b><span>One ZIP: settings, all cards, the art library, uploaded images and rendered cards</span></button>
         <button type="button" class="menu-item" id="menuExportSettings"><b>Export settings</b><span>Preferences, table columns, your card types and subtypes, as a JSON file</span></button>
         <button type="button" class="menu-item" id="menuImportSettings"><b>Import settings…</b><span>Load a settings file exported from Card Studio</span></button>
+        <button type="button" class="menu-item" id="menuTextHelp"><b>Text codes</b><span>How to write card text: symbols, italics, colors, alignment</span></button>
         <input type="file" id="fileImportSettings" accept=".json,application/json" hidden>
         <div class="menu-sep"></div>
         <button type="button" class="menu-item" id="menuLogs"><b>Download logs</b><span>Log files and a system summary as a ZIP, for finding problems</span></button>
@@ -334,6 +335,17 @@
       <input type="file" id="fileSymbolSet" accept=".svg,.png,.webp,.jpg,.jpeg,.zip,image/svg+xml,image/png,image/webp,image/jpeg,application/zip" multiple hidden>
     </div>
     <div class="sym-grid" id="symGrid"></div>
+  </dialog>
+
+  <dialog class="library text-help" id="textHelpDlg" aria-labelledby="textHelpTitle">
+    <div class="lib-head">
+      <div>
+        <h2 id="textHelpTitle">Text codes</h2>
+        <p class="lib-sub">How to write the rules, flavor and mana cost: symbols, styles and layout codes. Click a code to insert it.</p>
+      </div>
+      <div class="row gap"><button class="btn ghost" id="textHelpClose">Close</button></div>
+    </div>
+    <div class="text-help-body" id="textHelpBody"></div>
   </dialog>
 
   <dialog class="art-viewer" id="artViewer" aria-labelledby="avName">

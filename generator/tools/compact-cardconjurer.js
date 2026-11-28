@@ -8,6 +8,7 @@
 // Re-running replaces the target folder. After adding a template (src/domain/templates.js), add its pack's
 // frame folders to DIRS below.
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { ROOT } from '../src/config.js';
 import { TEMPLATES } from '../src/domain/templates.js';
@@ -25,6 +26,7 @@ const DIRS = [
   'core', 'creator', 'css', 'js', 'fonts', 'img/manaSymbols',
   'img/frames/m15/regular', 'img/frames/m15/crowns', 'img/frames/m15/innerCrowns',
   'img/frames/m15/borderless', 'img/frames/m15/holoStamps',
+  'img/frames/m15/nyx', // enchantment creatures and enchantment artifacts (Theros-style starry frame)
 ];
 // Single files the page loads at start-up (found by tracing every request during renders).
 const FILES = [
@@ -62,6 +64,13 @@ DIRS.forEach(copy);
 [...new Set([...FILES, ...packFiles])].forEach(copy);
 // Thumbnails sit next to the frames that the creator lists.
 for (const rel of packFiles) { const thumb = rel.replace(/\.png$/, 'Thumb.png'); if (fs.existsSync(path.join(from, thumb))) copy(thumb); }
+
+// The rules-text font (MPlantin) draws Czech letters (ř ě ž č ť ď ň ů ý …) blank: add them (tools/patch-czech-fonts.py,
+// needs Python with fontTools). Without it the compact copy still works, but Czech rules text loses those letters.
+const fonts = ['mplantin.ttf', 'mplantin-i.ttf'].map((f) => path.join(to, 'fonts', f));
+const patched = spawnSync(process.platform === 'win32' ? 'python' : 'python3', [path.join(ROOT, 'tools', 'patch-czech-fonts.py'), ...fonts], { encoding: 'utf8' });
+if (patched.status === 0) log.info(patched.stdout.trim().split('\n').join('; '));
+else log.warn('could not add the Czech letters to MPlantin: run "pip install fonttools" and build again', { error: (patched.stderr || patched.error?.message || '').trim().split('\n').pop() });
 
 const size = (dir) => fs.readdirSync(dir, { withFileTypes: true, recursive: true })
   .filter((e) => e.isFile()).reduce((n, e) => n + fs.statSync(path.join(e.parentPath, e.name)).size, 0);

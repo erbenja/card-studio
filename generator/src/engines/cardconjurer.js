@@ -34,6 +34,7 @@ export const RULES_INSET = { top: 0.009, bottom: 0.008, size: 0.0364, stamp: 0.9
 const ITALIC_EXEMPT = new Set(['Boast', 'Cycling', 'Visit', 'Prize', 'I', 'II', 'III', 'IV', 'I, II', 'II, III', 'III, IV', 'I, II, III',
   'II, III, IV', 'I, II, III, IV', '• Khans', '• Dragons', '• Mirran', '• Phyrexian', 'Prototype', 'Companion', 'To solve', 'Solved']);
 export function realCardRules(rules) { // rules text as on real cards: italics, paragraph + flavor spacing
+  rules = rules.replace(/\{q\}/gi, '{untap}'); // Oracle text writes the untap symbol {Q}; Card Conjurer calls it {untap}
   const cut = rules.search(/\{(?:old)?flavor\}/);
   let oracle = cut < 0 ? rules : rules.slice(0, cut), rest = cut < 0 ? '' : rules.slice(cut);
   if (!/\{\/?i\}/.test(oracle)) oracle = oracle.replace(/\((?:.*?)\)|^(?:• )?[A-Z][^"\n(){}—.,:]{0,30}(?= — )/gm, (a) => (ITALIC_EXEMPT.has(a.trim()) ? a : `{i}${a}{/i}`));
@@ -275,9 +276,21 @@ async function openInstance(base, files, driver, verbose) {
         if (stamped && card.frames.length) {
           const LETTER = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G', Multicolored: 'M', Artifact: 'A', Land: 'L', Colorless: 'C' };
           const pinlines = card.frames.filter((f) => (f.masks || []).some((m) => m.name === 'Pinline'));
-          const letter = token ? token.stampLetter : pinlines.length > 1 ? 'M' : (LETTER[(pinlines[0]?.name || '').split(' ')[0]] || 'C');
+          const letterOf = (f) => LETTER[(f?.name || '').split(' ')[0]] || 'C';
+          // the tab is part of the pinline: one color, or on two-color cards (gold or hybrid, whose pinline is split)
+          // the left color with the right color over its right half, split like the pinline (Card Conjurer's
+          // "Right Half" mask, stretched over the tab, which is centered on the card)
+          let tabs;
+          if (token) tabs = [token.stampLetter];
+          else if (pinlines.length === 2) {
+            const right = pinlines.find((f) => f.masks.some((m) => m.name === 'Right Half')) || pinlines[1];
+            tabs = [letterOf(pinlines.find((f) => f !== right)), letterOf(right)];
+          } else tabs = [pinlines.length > 2 ? 'M' : letterOf(pinlines[0])];
+          if (tabs[1] === tabs[0]) tabs.pop();
+          const TAB = { x: 0.436, y: 0.9034, width: 0.128, height: 0.0458 };
           const stamps = [
-            { name: 'Holo Stamp Tab', src: `/img/frames/m15/holoStamps/m15HoloStamp${letter}.png`, masks: [], bounds: { x: 0.436, y: 0.9034, width: 0.128, height: 0.0458 } },
+            ...tabs.map((l, i) => ({ name: 'Holo Stamp Tab', src: `/img/frames/m15/holoStamps/m15HoloStamp${l}.png`, bounds: { ...TAB },
+              masks: i ? [{ src: '/img/frames/maskRightHalf.png', name: 'Right Half' }] : [] })),
             { name: 'Gray Holo Stamp', src: '/img/frames/m15/holoStamps/gray.png', masks: [], bounds: { x: 0.4554, y: 0.9172, width: 0.0894, height: 0.0320 } },
           ];
           // regular frames: autoFrame leaves its list so that pushed frames end up on top; the token list is in drawing
@@ -286,6 +299,15 @@ async function openInstance(base, files, driver, verbose) {
         }
         const t0 = performance.now();
         for (;;) {
+          // Nyx frames (enchantment creatures) that Card Conjurer has no image for, e.g. the neutral bars of a hybrid
+          // card (m15FrameLNyx.png): use the same frame without the stars instead of failing
+          for (const f of card.frames) {
+            const im = f.image;
+            if (im && im.complete && !im.naturalWidth && /\/m15\/nyx\/.*Nyx\.png$/.test(f.src || '')) {
+              f.src = f.src.replace('/m15/nyx/', '/m15/regular/').replace(/Nyx\.png$/, '.png');
+              im.src = f.src;
+            }
+          }
           const imgs = card.frames.flatMap((f) => [f.image, ...(f.masks || []).map((m) => m.image)]);
           if (card.frames.length && imgs.every((im) => im && im.complete && im.naturalWidth)) break;
           if (performance.now() - t0 > 15000) {
@@ -348,7 +370,9 @@ async function openInstance(base, files, driver, verbose) {
       const bottom = rules.fullY + rules.fullHeight - rulesInset.bottom;
       rules.height = (stamped ? Math.min(bottom, rulesInset.stamp) : bottom) - rules.y;
       if (rulesInset.size) rules.size = rulesInset.size * (c.rulesScale || 1); // the card's text size (Card Conjurer still shrinks to fit)
-      rules.lineSpacing = rulesInset.lineSpacing;
+      // d20 tables ({roll…} rows): Card Conjurer closes a row's shaded band at the first line end that has extra line
+      // spacing, so with the tuned leading only a row's first line would be shaded. Keep its default leading there.
+      rules.lineSpacing = /\{roll/.test(c.rules || '') ? 0 : rulesInset.lineSpacing;
       // keep the rules text out of the P/T box, which covers the rules box's bottom-right corner. As on printed cards,
       // text that ends before the box keeps the whole box; when a line would run into it (test-drawn on a scratch
       // canvas), the box ends above the P/T box and Card Conjurer shrinks the text to fit.

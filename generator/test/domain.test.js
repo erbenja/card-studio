@@ -86,3 +86,8 @@ test('rules text size: a factor of the normal size, kept between 60% and 140%; b
   assert.equal(rulesScale({ rulesScale: 5 }), 1.4); assert.equal(rulesScale({ rulesScale: 0.1 }), 0.6); assert.equal(rulesScale({ rulesScale: 'x' }), 1);
   assert.equal(applyPatch({ footer: {} }, { rulesScale: 0.85 }).rulesScale, 0.85);
 });
+
+test('rules text: {Q} from Oracle text becomes Card Conjurer\'s untap symbol', async () => {
+  const { realCardRules } = await import('../src/engines/cardconjurer.js');
+  assert.match(realCardRules('{1}, {Q}: Untap it. {q}'), /^\{1\}, \{untap\}: Untap it\. \{untap\}$/);
+});

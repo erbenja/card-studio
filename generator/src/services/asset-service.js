@@ -19,7 +19,7 @@ export class AssetService {
   /** A mana symbol SVG by name (letters/digits only). */
   async symbol(name) {
     const file = path.join(this.ccRoot, 'img/manaSymbols', `${name}.svg`);
-    if (!/^[a-z0-9]+$/.test(name) || !fs.existsSync(file)) throw notFound();
+    if (!/^[+-]?[a-z0-9]+$/.test(name) || !fs.existsSync(file)) throw notFound(); // +1 / -2: loyalty symbols
     return { data: await fs.promises.readFile(file), type: 'image/svg+xml' };
   }
 }

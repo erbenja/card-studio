@@ -1,6 +1,7 @@
 // Card Studio front end: edit a card, live re-render through the local server, open/extract card images,
 // pair hi-res art, save to the library, download the PNG.
 import { randomCard } from './random-card.js';
+import { textHelpHtml, TEXT_HELP_EXAMPLE } from './text-help.js';
 
 const $ = (s) => document.querySelector(s);
 const form = $('#editor');
@@ -173,16 +174,40 @@ const SYMBOLS = [['w', '{W}'], ['u', '{U}'], ['b', '{B}'], ['r', '{R}'], ['g', '
   ['1', '{1}'], ['2', '{2}'], ['3', '{3}'], ['t', '{T}'], ['untap', '{untap}'], ['s', '{S}'], ['wp', '{W/P}'], ['rg', '{R/G}']];
 let lastTextField = form.elements.oracle;
 for (const el of [form.elements.mana, form.elements.oracle, form.elements.flavor]) el.addEventListener('focus', () => (lastTextField = el));
-$('#palette').innerHTML = SYMBOLS.map(([f, code]) => `<button type="button" data-code="${code}" title="Insert ${code}"><img src="/symbols/${f}.svg" alt="${code}"></button>`).join('');
+$('#palette').innerHTML = SYMBOLS.map(([f, code]) => `<button type="button" data-code="${code}" title="Insert ${code}"><img src="/symbols/${f}.svg" alt="${code}"></button>`).join('')
+  + '<button type="button" class="palette-help" id="btnTextHelp" title="Every symbol and text code: italics, colors, alignment, bullets…">Text codes…</button>';
 $('#palette').addEventListener('mousedown', (e) => e.preventDefault()); // keep the caret in the text field
-$('#palette').addEventListener('click', (e) => {
-  const code = e.target.closest('button')?.dataset.code;
-  if (!code) return;
+/** Insert `code` at the caret of the text field last edited (rules, flavor or mana cost). */
+function insertCode(code) {
   const el = lastTextField, s = el.selectionStart ?? el.value.length, en = el.selectionEnd ?? s;
   el.value = el.value.slice(0, s) + code + el.value.slice(en);
   el.selectionStart = el.selectionEnd = s + code.length;
   el.focus();
   el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+$('#palette').addEventListener('click', (e) => {
+  const code = e.target.closest('button')?.dataset.code;
+  if (code) insertCode(code);
+});
+// Text codes reference (ui/text-help.js): click a code to insert it where the user was typing
+const textHelpDlg = $('#textHelpDlg');
+function openTextHelp() {
+  if (!$('#textHelpBody').innerHTML) $('#textHelpBody').innerHTML = textHelpHtml();
+  textHelpDlg.showModal();
+}
+$('#btnTextHelp').addEventListener('click', openTextHelp);
+$('#menuTextHelp').addEventListener('click', () => { $('#moreMenu').hidePopover(); openTextHelp(); });
+$('#textHelpClose').addEventListener('click', () => textHelpDlg.close());
+$('#textHelpBody').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-insert]');
+  if (b) { textHelpDlg.close(); insertCode(b.dataset.insert); return toast(`Inserted ${b.dataset.insert}`); }
+  if (e.target.closest('[data-insert-example]')) {
+    if (form.elements.oracle.value.trim() && !(await confirmModal({ title: 'Replace the rules text?', body: 'The example replaces what is in the rules text field now.', ok: 'Replace' }))) return;
+    textHelpDlg.close();
+    form.elements.oracle.value = TEXT_HELP_EXAMPLE;
+    form.elements.oracle.dispatchEvent(new Event('input', { bubbles: true }));
+    lastTextField = form.elements.oracle;
+  }
 });
 
 // ---------- art ----------
