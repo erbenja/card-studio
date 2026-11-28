@@ -91,3 +91,38 @@ test('rules text: {Q} from Oracle text becomes Card Conjurer\'s untap symbol', a
   const { realCardRules } = await import('../src/engines/cardconjurer.js');
   assert.match(realCardRules('{1}, {Q}: Untap it. {q}'), /^\{1\}, \{untap\}: Untap it\. \{untap\}$/);
 });
+
+// Czech letters in Card Conjurer's card fonts (tools/patch-czech-fonts.py): without them the browser draws blanks
+// (MPlantin) or borrows the letters from a system font (Beleren, Gotham). Reads each font's character map.
+test('the card fonts contain every Czech letter', async () => {
+  const fs = await import('node:fs'), path = await import('node:path');
+  const { CC_ROOT } = await import('../src/engines/cardconjurer.js');
+  const codepoints = (buf) => {
+    const tables = buf.readUInt16BE(4), out = new Set();
+    let cmap = -1;
+    for (let i = 0; i < tables; i++) if (buf.toString('latin1', 12 + i * 16, 16 + i * 16) === 'cmap') cmap = buf.readUInt32BE(20 + i * 16);
+    for (let i = 0, n = buf.readUInt16BE(cmap + 2); i < n; i++) {
+      const at = cmap + buf.readUInt32BE(cmap + 8 + i * 8), format = buf.readUInt16BE(at);
+      if (format === 4) {
+        const segs = buf.readUInt16BE(at + 6) / 2, ends = at + 14, starts = ends + segs * 2 + 2, deltas = starts + segs * 2, ranges = deltas + segs * 2;
+        for (let s = 0; s < segs; s++) {
+          const end = buf.readUInt16BE(ends + s * 2), start = buf.readUInt16BE(starts + s * 2), delta = buf.readInt16BE(deltas + s * 2), range = buf.readUInt16BE(ranges + s * 2);
+          for (let c = start; c <= end && c !== 0xffff; c++) {
+            const g = range ? buf.readUInt16BE(ranges + s * 2 + range + (c - start) * 2) : (c + delta) & 0xffff;
+            if (g) out.add(c);
+          }
+        }
+      } else if (format === 12) {
+        for (let g = 0, groups = buf.readUInt32BE(at + 12); g < groups; g++) {
+          for (let c = buf.readUInt32BE(at + 16 + g * 12); c <= buf.readUInt32BE(at + 20 + g * 12); c++) out.add(c);
+        }
+      }
+    }
+    return out;
+  };
+  for (const f of ['mplantin.ttf', 'mplantin-i.ttf', 'beleren-b.ttf', 'beleren-bsc.ttf', 'gotham-medium.ttf']) {
+    const have = codepoints(fs.readFileSync(path.join(CC_ROOT, 'fonts', f)));
+    const missing = [...'čďěňřťůýžČĎĚŇŘŤŮÝŽ'].filter((ch) => !have.has(ch.codePointAt(0)));
+    assert.deepEqual(missing, [], `${f} lacks ${missing.join('')}`);
+  }
+});

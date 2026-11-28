@@ -63,9 +63,10 @@ loading** — that's why the fitting code sits just before `drawFrames()/drawTex
   in italics. Text that already has `{i}` tags is left alone.
 - **Czech letters**: CC's MPlantin (`fonts/mplantin.ttf`, `mplantin-i.ttf`, rules and flavor) maps ý ž č ř ě ť ď ň ů
   and capitals to *empty* glyphs, so the browser drew blanks (no fallback). `generator/tools/patch-czech-fonts.py`
-  (Python + fontTools) adds them from the font's own accents; `tools/compact-cardconjurer.js` runs it. Beleren (name,
-  type) and Gotham (footer) lack these letters entirely, so the browser borrows them from a system font. Test: the
-  rules-ink check in `api-smoke.test.js`.
+  (Python + fontTools) adds them from the font's own accents; `tools/compact-cardconjurer.js` runs it. It also patches
+  Beleren (`beleren-b`, `beleren-bsc`: name, type line, artist, P/T) and Gotham (`gotham-medium`: collector line), which
+  lacked č ř ě ť ď ň ů entirely (the browser borrowed them from a system font). Tests: rules-ink check in
+  `api-smoke.test.js` (blank glyphs) and the character-map check in `domain.test.js` (missing letters).
 - Box = CC's rules box inset by `RULES_INSET` (top 0.009, bottom 0.008); base size 0.0364, `lineSpacing` −0.024.
 - **Text size**: `card.rulesScale` (0.6–1.4, default 1) multiplies the size. It's a maximum: CC still shrinks text
   that doesn't fit, so nothing is ever cut off.

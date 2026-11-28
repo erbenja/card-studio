@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Add the Czech letters MPlantin draws blank to Card Conjurer's rules-text fonts.
+"""Add the Czech letters Card Conjurer's card fonts lack.
 
 Card Conjurer's mplantin.ttf / mplantin-i.ttf (rules and flavor text) map ý ž č ř ě ť ď ň ů and their capitals to
-empty glyphs: the browser draws nothing for them instead of falling back to another font. This script builds each
-missing letter from glyphs the font draws well: the base letter plus the accent taken from a letter that has it
-(the caron of š/Š, the acute of á/Á, the ring of å/Å, the apostrophe-style caron of ť/ď from ’). Each accent keeps the
-height and centering it has on the reference letter, so the new letters match the font's own accented letters.
+empty glyphs: the browser draws nothing for them instead of falling back to another font. Beleren (card name, type
+line, small caps for the artist and P/T) and Gotham (collector line) don't have č ř ě ť ď ň ů at all, so the browser
+borrows them from a system font that looks different. This script builds each missing letter from glyphs the font
+draws well: the base letter plus the accent taken from a letter that has it (the caron of š/Š, the acute of á/Á, the
+ring of å/Å, the apostrophe-style caron of ť/ď from ’). A font without š (Beleren small caps) gets its caron by
+turning the circumflex of â/Â upside down; in small caps ť/ď take a caron on top, like the capitals. Each accent keeps
+the height and centering it has on the reference letter, so the new letters match the font's own accented letters.
 Glyph names in these fonts are unreliable (the glyph named "caron" is a capital letter), so everything is found
 through the character map. Re-running is safe: letters that already have outlines are left alone.
 
@@ -18,6 +21,7 @@ from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.pens.transformPen import TransformPen
+from fontTools.pens.reverseContourPen import ReverseContourPen
 
 # target: (base letter, accent kind, reference accented letter, reference base letter)
 LETTERS = {
@@ -67,15 +71,27 @@ def patch(path):
     order = font.getGlyphOrder()
     added = []
 
+    upm = font['head'].unitsPerEm
+    drawn = lambda c: ord(c) in cmap and has_outline(gs, cmap[ord(c)])
+
     def accent(ref, ref_base):
         """Contours of `ref` that sit above its base letter (the accent), and their offset from the base's center."""
         rb = glyph_bounds(gs, cmap[ord(ref_base)])
-        parts = [c for c in contours(gs, cmap[ord(ref)]) if bounds_of(gs, c)[1] > rb[3] - 5]
+        parts = [c for c in contours(gs, cmap[ord(ref)]) if bounds_of(gs, c)[1] > rb[3] - 5 * upm / 1000]
         return parts, (rb[0] + rb[2]) / 2, rb[3]
 
+    # small caps (lowercase d as tall as t): ť ď get a caron on top like the capitals, not the apostrophe
+    small_caps = abs(glyph_bounds(gs, cmap[ord('d')])[3] - glyph_bounds(gs, cmap[ord('t')])[3]) < 10 * upm / 1000
+    ascender = glyph_bounds(gs, cmap[ord('d')])[3]
+
     for ch, (base, kind, ref, ref_base) in LETTERS.items():
-        if ord(ch) in cmap and has_outline(gs, cmap[ord(ch)]):
+        if drawn(ch):
             continue  # the font draws it already
+        if kind == 'apostrophe' and small_caps:
+            kind, ref, ref_base = 'caron', 'š', 's'
+        flip = False
+        if kind == 'caron' and not drawn(ref):  # no š: the circumflex of â, upside down
+            ref, ref_base, flip = ('Â', 'A', True) if ref == 'Š' else ('â', 'a', True)
         bname = cmap[ord(base)]
         bb = glyph_bounds(gs, bname)
         pen = TTGlyphPen(gs)
@@ -86,9 +102,9 @@ def patch(path):
             # ť ď: a small apostrophe right of the stem, its top at the stem's top (the apostrophe ’ scaled down)
             a = cmap[0x2019]
             ab = glyph_bounds(gs, a)
-            s = 0.8
-            dx = (bb[2] - (8 if base == 'd' else 30)) - ab[0] * s
-            dy = max(bb[3], 690) - ab[3] * s
+            s, u = 0.8, upm / 1000
+            dx = (bb[2] - (8 if base == 'd' else 30) * u) - ab[0] * s
+            dy = max(bb[3], ascender) - ab[3] * s  # top at the ascender (the top of d)
             tp = TransformPen(pen, (s, 0, 0, s, dx, dy))
             for c in contours(gs, a):
                 for op, args in c:
@@ -100,7 +116,12 @@ def patch(path):
             # same offset from the letter's center and the same gap above it as on the reference letter
             dx = (bb[0] + bb[2]) / 2 - ref_cx
             dy = bb[3] - ref_top
-            tp = TransformPen(pen, (1, 0, 0, 1, dx, dy))
+            if flip:  # mirror the circumflex top to bottom within its own height: a caron
+                ab = [bounds_of(gs, c) for c in parts]
+                lo, hi = min(b[1] for b in ab), max(b[3] for b in ab)
+                tp = ReverseContourPen(TransformPen(pen, (1, 0, 0, -1, dx, lo + hi + dy)))  # reversed: keeps the winding
+            else:
+                tp = TransformPen(pen, (1, 0, 0, 1, dx, dy))
             for c in parts:
                 for op, args in c:
                     getattr(tp, op)(*args)

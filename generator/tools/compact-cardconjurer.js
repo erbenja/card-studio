@@ -65,9 +65,10 @@ DIRS.forEach(copy);
 // Thumbnails sit next to the frames that the creator lists.
 for (const rel of packFiles) { const thumb = rel.replace(/\.png$/, 'Thumb.png'); if (fs.existsSync(path.join(from, thumb))) copy(thumb); }
 
-// The rules-text font (MPlantin) draws Czech letters (ř ě ž č ť ď ň ů ý …) blank: add them (tools/patch-czech-fonts.py,
-// needs Python with fontTools). Without it the compact copy still works, but Czech rules text loses those letters.
-const fonts = ['mplantin.ttf', 'mplantin-i.ttf'].map((f) => path.join(to, 'fonts', f));
+// Czech letters (ř ě ž č ť ď ň ů …): MPlantin (rules text) draws them blank, Beleren (name, type line, artist, P/T)
+// and Gotham (collector line) lack them. tools/patch-czech-fonts.py (Python with fontTools) adds them from each font's
+// own accents. Without it the compact copy still works, but Czech text loses or mismatches those letters.
+const fonts = ['mplantin.ttf', 'mplantin-i.ttf', 'beleren-b.ttf', 'beleren-bsc.ttf', 'gotham-medium.ttf'].map((f) => path.join(to, 'fonts', f));
 const patched = spawnSync(process.platform === 'win32' ? 'python' : 'python3', [path.join(ROOT, 'tools', 'patch-czech-fonts.py'), ...fonts], { encoding: 'utf8' });
 if (patched.status === 0) log.info(patched.stdout.trim().split('\n').join('; '));
 else log.warn('could not add the Czech letters to MPlantin: run "pip install fonttools" and build again', { error: (patched.stderr || patched.error?.message || '').trim().split('\n').pop() });
