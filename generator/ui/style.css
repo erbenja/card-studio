@@ -119,6 +119,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* ---------- stage ---------- */
 .stage { position: relative; display: flex; flex-direction: column; min-height: 0; overflow: auto; container-type: inline-size;
   background: radial-gradient(ellipse at 50% 40%, #23242b 0%, var(--bg) 70%); }
+.btn.drop-over { outline: 2px dashed var(--accent); outline-offset: 2px; background: #d9a44122; }
 .stage-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; position: sticky; top: 0; z-index: 2; }
 .status { font-size: 12.5px; color: var(--muted); margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .status .spin { width: 12px; height: 12px; border: 2px solid #555; border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; }

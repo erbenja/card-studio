@@ -94,7 +94,8 @@ function nativeServer({ onFirstResult, onStartFailure }) {
     if (!onStartFailure(err, waiting)) waiting.forEach((p) => p.reject(err));
   };
   let proc;
-  try { proc = spawn(cmd, [...pre, '--serve'], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }); } catch (e) {
+  // the PowerShell helper takes "serve": PowerShell reads "--serve" as an unknown parameter and exits (tools/ocr.ps1)
+  try { proc = spawn(cmd, [...pre, OCR_BIN.endsWith('.ps1') ? 'serve' : '--serve'], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }); } catch (e) {
     const ocr = (file) => new Promise((resolve, reject) => { pending.push({ file, resolve, reject }); queueMicrotask(() => fail(e)); });
     ocr.close = () => {};
     return ocr;

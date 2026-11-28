@@ -84,6 +84,11 @@ export async function openCardConjurer({ ccRoot = CC_ROOT, verbose = false, jobs
   try {
     instances = await Promise.all(Array.from({ length: Math.max(1, jobs) }, () => openInstance(server.base, files, driver, verbose)));
   } catch (e) { server.close(); throw e; }
+  // Which GPU the pages actually got. Software rendering (SwiftShader, WARP) makes each render several times slower;
+  // it happens without a usable GPU driver (virtual machines, Remote Desktop, blocklisted or very old drivers).
+  const gpu = instances[0].gpu;
+  if (SOFTWARE_GPU.test(gpu)) log.warn('card renderer has no GPU: rendering in software, which is several times slower', { gpu });
+  else log.info('card renderer GPU', { gpu });
   const idle = [...instances], waiting = [];
   async function render(c, opts) {
     const inst = idle.pop() || await new Promise((r) => waiting.push(r));
@@ -94,8 +99,12 @@ export async function openCardConjurer({ ccRoot = CC_ROOT, verbose = false, jobs
     await Promise.all(instances.map((i) => i.close()));
     server.close();
   }
-  return { render, close, jobs: instances.length };
+  return { render, close, jobs: instances.length, gpu };
 }
+
+const SOFTWARE_GPU = /SwiftShader|Basic Render|llvmpipe|softpipe|software|unavailable/i;
+/** Renders slower than this are logged with their per-phase times (to see where a slow machine spends them). */
+const SLOW_RENDER_MS = 700;
 
 async function openInstance(base, files, driver, verbose) {
   // Card Conjurer re-declares a couple of globals when htmx swaps the creator in; harmless.
@@ -115,6 +124,14 @@ async function openInstance(base, files, driver, verbose) {
     return { total: faces.length, failed: res.filter((r) => r.status === 'rejected').length };
   });
   if (verbose) log.info('fonts loaded', { loaded: fontInfo.total - fontInfo.failed, total: fontInfo.total });
+  // the GPU behind the page's canvases, as WebGL reports it ("ANGLE (NVIDIA …, Direct3D11 …)", or "SwiftShader" when
+  // Chromium renders in software)
+  const gpu = await page.evaluate(() => {
+    const gl = document.createElement('canvas').getContext('webgl');
+    if (!gl) return 'unavailable (no WebGL)';
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    return String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  }).catch(() => 'unknown');
 
   /**
    * Render one card. `c` = {name, mana, type, rules, pt, artist, footer}. `artPath` = local image file or null (blank art).
@@ -170,32 +187,40 @@ async function openInstance(base, files, driver, verbose) {
           spec = paras.length ? tpl.sizes.find((x) => x.rulesHeight && lines * size * 1.02 <= x.rulesHeight * card.height - 0.02 * card.height) || tpl.sizes.at(-1) : tpl.sizes[0];
         }
       }
-      // switch frame version (art window, text boxes/colors) when the template changes
-      if (card.version !== spec.version) {
-        await new Promise((resolve, reject) => {
-          const s = document.createElement('script');
-          s.src = `/js/frames/pack${spec.pack}.js`;
-          s.onload = resolve;
-          s.onerror = () => reject(new Error('could not load frame pack ' + spec.pack));
-          document.head.appendChild(s);
-        });
-        autoFramePack = spec.pack;
-        await document.querySelector('#loadFrameVersion').onclick();
-      }
-      const textless = !card.text.rules; // token frames without a rules box
-      card.text.title.text = c.name || '';
-      card.text.mana.text = c.mana || '';
-      card.text.type.text = c.type || '';
-      if (!textless) card.text.rules.text = c.rules || '';
-      card.text.pt.text = c.pt || '';
-      document.querySelector('#info-artist').value = c.artist || '';
       // Card Conjurer redraws the whole card whenever any frame/mask/art image finishes loading
       // (image.onload = drawFrames / drawCard). With ~15 images per card that is ~15 full 2010x2814
-      // redraws, most of the render time. Silence both while loading, then draw exactly once.
-      const realDrawFrames = window.drawFrames, realDrawCard = window.drawCard;
+      // redraws, most of the render time. Silence both while loading (and while switching frame packs, which loads
+      // and draws too), then draw exactly once.
+      // bottomInfoEdited too: addFrame() calls it for every frame added (and artistEdited once), unawaited, and each
+      // call ends in a full drawCard() that would run after drawing is restored: ~10 extra redraws, about 1 s per
+      // card when Chromium draws canvases on the CPU (no GPU). The footer is written once, below.
+      // the originals, kept once per page: a render that fails midway must not leave a silenced one to the next
+      window.__real ??= { drawFrames: window.drawFrames, drawCard: window.drawCard, bottomInfoEdited: window.bottomInfoEdited };
+      const { drawFrames: realDrawFrames, drawCard: realDrawCard, bottomInfoEdited: realBottomInfoEdited } = window.__real;
       window.drawFrames = () => {};
       window.drawCard = () => {};
+      window.bottomInfoEdited = async () => {};
+      let textless = false; // token frames without a rules box
       try {
+        // switch frame version (art window, text boxes/colors) when the template changes
+        if (card.version !== spec.version) {
+          await new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = `/js/frames/pack${spec.pack}.js`;
+            s.onload = resolve;
+            s.onerror = () => reject(new Error('could not load frame pack ' + spec.pack));
+            document.head.appendChild(s);
+          });
+          autoFramePack = spec.pack;
+          await document.querySelector('#loadFrameVersion').onclick();
+        }
+        textless = !card.text.rules;
+        card.text.title.text = c.name || '';
+        card.text.mana.text = c.mana || '';
+        card.text.type.text = c.type || '';
+        if (!textless) card.text.rules.text = c.rules || '';
+        card.text.pt.text = c.pt || '';
+        document.querySelector('#info-artist').value = c.artist || '';
         artistEdited(c.artist || '');
         // art: load and auto-fit into the frame's art window
         await new Promise((resolve, reject) => {
@@ -262,9 +287,9 @@ async function openInstance(base, files, driver, verbose) {
           await sleep(16);
         }
         lap('frameLoad');
-      } finally {
+      } catch (e) { window.drawCard = realDrawCard; throw e; } finally {
         window.drawFrames = realDrawFrames;
-        window.drawCard = realDrawCard;
+        window.bottomInfoEdited = realBottomInfoEdited;
       }
       // collector footer. Card Conjurer's own trademark/site lines are left out; the year goes on the right.
       document.querySelector('#enableCollectorInfo').checked = !!footer;
@@ -280,7 +305,7 @@ async function openInstance(base, files, driver, verbose) {
           right: { ...base, text: right && `{ptshift0,0.0172}${right}`, y: 0.9377, height: 0.0167, font: 'mplantin', size: 0.0162, align: 'right' },
         };
       }
-      await bottomInfoEdited(); lap('footer');
+      try { await bottomInfoEdited(); } finally { window.drawCard = realDrawCard; } lap('footer'); // still without its trailing drawCard()
       // Text box geometry, set last: autoFrame() / frame loading replace card.text with fresh objects (keeping only
       // the text), so changes made earlier are lost.
       // keep the type line clear of the set symbol (Card Conjurer shrinks one-line text to its width)
@@ -323,7 +348,7 @@ async function openInstance(base, files, driver, verbose) {
       if (c.pt && tpl.ptBox && rules.text && !textless) {
         const scratch = document.createElement('canvas');
         scratch.width = card.width; scratch.height = card.height;
-        const sctx = scratch.getContext('2d');
+        const sctx = scratch.getContext('2d', { willReadFrequently: true }); // read back below: keep it on the CPU
         await writeText(rules, sctx);
         const x0 = Math.round((tpl.ptBox.x + 0.008) * card.width), y0 = Math.round((tpl.ptBox.y + 0.006) * card.height);
         const x1 = Math.round((rules.x + rules.width) * card.width), y1 = Math.round((rules.y + rules.height) * card.height);
@@ -334,14 +359,19 @@ async function openInstance(base, files, driver, verbose) {
         if (ptAvoided) rules.height = Math.max(0.05, tpl.ptBox.y + 0.004 - rules.y);
         lap('ptCheck');
       }
-      drawFrames(); lap('drawFrames');
-      await drawText(); lap('drawText'); // ends with drawCard() (or drawFrames() when text sits between frame layers)
+      // drawFrames() and drawText() each end with a full drawCard(); compose the card once, after both
+      window.drawCard = () => {};
+      try {
+        drawFrames(); lap('drawFrames');
+        await drawText(); lap('drawText'); // may call drawFrames() again when text sits between frame layers
+      } finally { window.drawCard = realDrawCard; }
       drawCard(); lap('drawCard');
       const dataUrl = cardCanvas.toDataURL('image/png'); lap('encode'); // includes the deferred canvas raster
       return { dataUrl, prof, nameFit, ptAvoided, tokenText: tpl.sizes ? spec.key : undefined, textDropped: textless && !!(c.rules || '').trim() };
     }, { c, artUrl, tpl, footer, symbolUrl, artPlacement, rulesInset, TITLE_GAP, token });
     const png = Buffer.from(result.dataUrl.split(',')[1], 'base64');
     png.prof = { ...result.prof, total: Math.round(performance.now() - t0) }; // per-phase ms, for profiling
+    if (png.prof.total > SLOW_RENDER_MS) log.info('slow render (ms per phase)', { ...png.prof, gpu });
     png.nameFit = result.nameFit;
     png.ptAvoided = result.ptAvoided; // the rules text was fitted above the P/T box
     png.tokenText = result.tokenText; // full-art token: the rules box used (none / short / regular / tall)
@@ -349,5 +379,5 @@ async function openInstance(base, files, driver, verbose) {
     return png;
   }
 
-  return { render, close: () => page.close() };
+  return { render, close: () => page.close(), gpu };
 }

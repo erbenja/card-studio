@@ -25,7 +25,7 @@ npm run studio          # or: node server/main.js [--port 4300] [--jobs 2] [--st
   and set symbol. The preview re-renders as you type (~0.3–0.4 s); symbol buttons insert `{W}`, `{T}`, … at the cursor.
 - **+** (green) starts a new card with random values (name, cost, type, rules text, P/T). **Clear fields** above the
   preview resets every field to its default (empty text, Regular frame, no art, default collector info).
-- **Recreate from image…** (or drop a card image on the preview): reads the text with OCR, fills the form, uses the
+- **Recreate from image…** (or drop a card image on the preview; images dropped on the button itself go to the batch): reads the text with OCR, fills the form, uses the
   art cropped from the card and shows the original next to the re-render. Recognition warnings appear under the card.
 - **Art library** (header button, or "Choose from art library…" in the Art panel): upload the original art your
   cards were made from — many at once, by drag & drop. Identical files are stored once. When a card image is opened,

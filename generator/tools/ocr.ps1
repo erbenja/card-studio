@@ -1,11 +1,13 @@
 # Windows OCR helper: the OCR built into Windows 10/11 (Windows.Media.Ocr), same protocol as tools/ocr.swift.
 #   ocr.ps1 <image>     prints a JSON array of recognized lines with character boxes
-#   ocr.ps1 --serve     reads image paths from stdin (one per line) and writes one JSON object per line:
+#   ocr.ps1 serve       reads image paths from stdin (one per line) and writes one JSON object per line:
 #                       {"lines":[...]} or {"error":"..."}; the OCR engine is created once for all images
 # Line: {text, confidence, box, chars:[{i, c, box}]}. Boxes are normalized [x, y, w, h] with a top-left origin.
 # Windows reports word boxes only: every character gets its word's box (the extractor splits shared boxes evenly,
 # as it does for Vision). Windows reports no confidence: always 1.
 # Runs on Windows PowerShell 5.1 (part of Windows): powershell -NoProfile -ExecutionPolicy Bypass -File ocr.ps1 ...
+# The mode is "serve" without dashes: PowerShell takes any argument starting with "-" as a parameter name, so
+# "--serve" fails with "A parameter cannot be found that matches parameter name '-serve'" before the script runs.
 param([Parameter(Position = 0)][string]$Arg)
 $ErrorActionPreference = 'Stop'
 # UTF-8 streams on the raw standard handles. Not [Console]::InputEncoding/OutputEncoding or [Console]::In/Out:
@@ -103,7 +105,7 @@ function Recognize($engine, [string]$path) {
 
 function ToJson($obj) { ConvertTo-Json -InputObject $obj -Compress -Depth 8 }
 
-if ($Arg -eq '--serve') {
+if ($Arg -eq 'serve' -or $Arg -eq '--serve') {
   # Without an engine every request gets the reason as its error (the caller shows it), instead of a silent exit.
   $engine = $null; $engineError = $null
   try { $engine = New-OcrEngine } catch { $engineError = $_.Exception.Message }
@@ -121,5 +123,5 @@ if ($Arg -eq '--serve') {
   try { $stdout.WriteLine((ToJson (Recognize (New-OcrEngine) $Arg))) }
   catch { $stderr.WriteLine($_.Exception.Message); exit 1 }
 } else {
-  $stderr.WriteLine('usage: ocr.ps1 <image> | ocr.ps1 --serve'); exit 1
+  $stderr.WriteLine('usage: ocr.ps1 <image> | ocr.ps1 serve'); exit 1
 }

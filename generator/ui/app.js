@@ -586,6 +586,12 @@ async function openCardImage(file) {
 $('#btnOpen').addEventListener('click', () => $('#fileCard').click());
 const openFiles = (files) => { files = [...files]; if (files.length > 1) addBatchFiles(files); else if (files[0]) openCardImage(files[0]); };
 $('#fileCard').addEventListener('change', (e) => { openFiles(e.target.files); e.target.value = ''; });
+// drop card images on the button: always the batch (even one image), unlike the preview, where one opens in the editor
+const btnOpen = $('#btnOpen');
+const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
+for (const ev of ['dragenter', 'dragover']) btnOpen.addEventListener(ev, (e) => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; btnOpen.classList.add('drop-over'); });
+btnOpen.addEventListener('dragleave', () => btnOpen.classList.remove('drop-over'));
+btnOpen.addEventListener('drop', (e) => { e.preventDefault(); btnOpen.classList.remove('drop-over'); if (e.dataTransfer.files.length) addBatchFiles(e.dataTransfer.files); });
 
 // drop a card image anywhere on the preview
 const stage = $('#stage');

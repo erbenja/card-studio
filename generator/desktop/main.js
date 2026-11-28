@@ -31,6 +31,9 @@ async function start() {
   startLogFiles(config.dirs.logs);
   log.info('Card Studio desktop starting', { version: app.getVersion(), electron: process.versions.electron, platform: `${process.platform} ${process.arch}`, packaged: app.isPackaged });
   const engine = await openCardConjurer({ driver: electronDriver, jobs: config.jobs });
+  // Chromium's own view of GPU use: "enabled" is hardware; "software"/"disabled_*" mean slow software rendering
+  const gpuStatus = app.getGPUFeatureStatus();
+  log.info('GPU features', { canvas2d: gpuStatus['2d_canvas'], rasterization: gpuStatus.rasterization, compositing: gpuStatus.gpu_compositing });
   const ocr = ocrAvailable() ? ocrServer() : null;
   const studio = await startStudio({ config, engine, ocr });
   running = { studio, engine, ocr };
