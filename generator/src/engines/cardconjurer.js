@@ -161,7 +161,9 @@ async function openInstance(base, files, driver, verbose) {
       symbolUrl = `/__file/${id}/${encodeURIComponent(path.basename(setSymbolPath))}`;
     } else if (footer) symbolUrl = defaultSetSymbol(footer.rarity);
     const t0 = performance.now();
-    c = { ...c, rules: realCardRules(c.rules || '') };
+    // frameRules: the rules text Card Conjurer picks frames from, without the flavor text. Its autoFrame cuts at
+    // {flavor} itself, but realCardRules rewrites that tag, so a "Mountain" in a land's flavor text would add red.
+    c = { ...c, rules: realCardRules(c.rules || ''), frameRules: (c.rules || '').split(/\{(?:old)?flavor\}/)[0] };
     const rulesInset = RULES_INSET;
     // token templates: frames by token color (W U B R G M A L), picked from the pack's own list in the page
     let token = null;
@@ -268,9 +270,11 @@ async function openInstance(base, files, driver, verbose) {
           // the card keeps its real cost.
           card.text.type.text = (c.type || '').replace(/snow/gi, '');
           card.text.mana.text = framePickCost(c.mana);
+          if (!textless) card.text.rules.text = c.frameRules;
           autoFrame();
           card.text.type.text = c.type || '';
           card.text.mana.text = c.mana || '';
+          if (!textless) card.text.rules.text = c.rules || '';
         }
         // holo stamp (rare/mythic): frame-colored tab under the text box + the oval foil stamp on top
         if (stamped && card.frames.length) {
