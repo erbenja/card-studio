@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.0.5 — 2026-11-29
+
+First version published on GitHub Releases (the v1.0.4 build was never published). No changes to the app since v1.0.4.
+
 ## v1.0.4 — 2026-11-29
 
 First GitHub release: Card Studio for Windows as a portable zip (extract and run `Card Studio.exe`, no installer).
