@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.0.8 — 2026-11-29
+
+No changes to the app since v1.0.6. The v1.0.6 and v1.0.7 builds were not published: a test's cleanup failed on the
+Windows CI runner.
+
 ## v1.0.7 — 2026-11-29
 
 No changes to the app since v1.0.6, whose build was not published (a CI test failure on Windows, now fixed).
