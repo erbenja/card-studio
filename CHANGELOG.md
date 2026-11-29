@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.6 — 2026-11-29
+
+### Removed
+- The JSON files store (`--store files` / `STORE=files`) and `npm run migrate-store`: cards and the art library are
+  always kept in `studio.db` (SQLite). Workspaces that still have only `cards/*.json` and `art-library.json` must be
+  opened with v1.0.5 first, which imports them into `studio.db`.
+
 ## v1.0.5 — 2026-11-29
 
 First version published on GitHub Releases (the v1.0.4 build was never published). No changes to the app since v1.0.4.
