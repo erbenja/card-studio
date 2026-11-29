@@ -35,24 +35,13 @@ jobs:
         shell: bash
         working-directory: generator
     steps:
-      - uses: actions/checkout@v4 # without submodules: the full Card Conjurer checkout is ~8 GB
+      - uses: actions/checkout@v4 # cardconjurer-compact (the Card Conjurer files the app uses) is in the repo
 
       - uses: actions/setup-node@v4
         with:
           node-version-file: generator/.node-version
           cache: npm
           cache-dependency-path: generator/package-lock.json
-
-      # Only the Card Conjurer files the app uses (~130 MB), at the commit the submodule pins.
-      - name: Card Conjurer (sparse)
-        run: |
-          sha=$(git -C .. ls-tree HEAD cardconjurer | awk '{print $3}')
-          url=$(git -C .. config -f .gitmodules submodule.cardconjurer.url)
-          git clone --quiet --filter=blob:none --no-checkout "$url" ../cc-src
-          node tools/compact-cardconjurer.js --list --from ../cc-src | git -C ../cc-src sparse-checkout set --no-cone --stdin
-          git -C ../cc-src checkout --quiet "$sha"
-          node tools/compact-cardconjurer.js --list --from ../cc-src | git -C ../cc-src sparse-checkout set --no-cone --stdin
-          node tools/compact-cardconjurer.js --from ../cc-src --to ../cardconjurer-compact
 
       - run: npm ci
 
