@@ -19,6 +19,7 @@ On other systems `npm install` skips the OCR helper; on macOS without `swiftc` i
 ## Card Studio (web UI)
 ```
 npm run studio          # or: node server/main.js [--port 4300] [--jobs 2] [--workspace dir]
+npm run dev             # same, restarts when server code changes (server/, src/); for UI changes just reload the page
                         #  ->  http://127.0.0.1:4300
 ```
 - **Create** a card: frame (regular/borderless), name, mana cost, type, rules, flavor, P/T, art, collector info
@@ -145,6 +146,7 @@ that Electron's own Chromium renders the cards in hidden windows, so users need 
 
 ```
 npm run desktop          # run from source (WORKSPACE=dir to use another workspace)
+npm run desktop:dev      # same, restarts the app when its code changes (desktop/, server/, src/); UI changes: View → Reload
 npm run desktop:smoke    # render one card with Electron, read it back with OCR (also: --cards cards.json --out dir)
 npm run dist:mac         # dist/Card-Studio-<version>-mac-arm64.dmg and -mac-x64.dmg   (on a Mac)
 npm run dist:win         # dist/Card-Studio-<version>-win-x64-setup.exe                (on a Mac or Windows)
