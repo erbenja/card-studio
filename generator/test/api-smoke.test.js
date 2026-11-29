@@ -12,14 +12,17 @@ import sharp from 'sharp';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-async function startStudio(port) {
+// Port 0: the Studio takes any free port and logs it. A fixed port can fail on Windows, which reserves random port
+// ranges at boot (Hyper-V), and when anything else is listening on it.
+async function startStudio() {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-'));
-  const proc = spawn(process.execPath, ['server/main.js', '--port', String(port), '--jobs', '2'], { cwd: ROOT, env: { ...process.env, WORKSPACE: ws }, stdio: ['ignore', 'pipe', 'inherit'] });
-  await new Promise((resolve, reject) => {
-    proc.stdout.on('data', (d) => { if (String(d).includes('running at')) resolve(); });
-    proc.on('exit', (code) => reject(new Error(`studio exited (${code})`)));
+  const proc = spawn(process.execPath, ['server/main.js', '--port', '0', '--jobs', '2'], { cwd: ROOT, env: { ...process.env, WORKSPACE: ws }, stdio: ['ignore', 'pipe', 'inherit'] });
+  let out = '';
+  const port = await new Promise((resolve, reject) => {
+    proc.stdout.on('data', (d) => { out += d; const m = out.match(/running at http:\/\/127\.0\.0\.1:(\d+)/); if (m) resolve(Number(m[1])); });
+    proc.on('exit', (code) => reject(new Error(`studio exited (${code}):\n${out}`)));
   });
-  return { ws, stop: () => { proc.kill(); fs.rmSync(ws, { recursive: true, force: true }); } };
+  return { ws, port, stop: () => { proc.kill(); fs.rmSync(ws, { recursive: true, force: true }); } };
 }
 
 /** Structured noise: correlates well with itself after scaling, nothing else in the library looks like it. */
@@ -27,8 +30,8 @@ const testArt = () => sharp({ create: { width: 160, height: 120, channels: 3, no
   .resize(1600, 1200, { kernel: 'cubic' }).blur(6).png().toBuffer();
 
 test('studio API', { timeout: 180_000 }, async (t) => {
-  const port = 4390;
-  const studio = await startStudio(port);
+  const studio = await startStudio();
+  const { port } = studio;
   t.after(studio.stop);
   const url = (p) => `http://127.0.0.1:${port}${p}`;
   const json = async (p, opts = {}) => {

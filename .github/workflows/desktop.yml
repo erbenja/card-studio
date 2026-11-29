@@ -61,8 +61,14 @@ jobs:
 
       - run: npm ci
 
+      # spec output in the log; the TAP copy feeds the annotations below, readable without opening the log
       - name: Tests (domain, stores, logger, API with the Chrome renderer)
-        run: npm test
+        # npm test with two reporters (node only reads them before the file pattern, so not via `npm test --`)
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=../test-results.tap "test/*.test.js"
+
+      - name: Report failed tests as annotations
+        if: failure()
+        run: node tools/test-annotations.js ../test-results.tap
 
       - name: Electron smoke test (render with the app's Chromium, read back with this OS's OCR)
         run: npx electron desktop/smoke.js
