@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.11 — 2026-11-29
+
+### Fixed
+- Land frames: a basic land name (Plains, Island, Swamp, Mountain, Forest) in the flavor text no longer adds that
+  color to the frame. Only the rules text and type line count.
+
 ## v1.0.10 — 2026-11-29
 
 ### Added
