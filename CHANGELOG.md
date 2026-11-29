@@ -1,0 +1,19 @@
+# Changelog
+
+## v1.0.4 — 2026-11-29
+
+First GitHub release: Card Studio for Windows as a portable zip (extract and run `Card Studio.exe`, no installer).
+
+### Added
+- Card Studio: create Magic cards with a live preview — frame, name, mana cost, type, rules and flavor text, P/T,
+  art, collector info and set symbol. **+** starts a card with random values; tokens are supported.
+- Recreate from image: drop a card image (or a whole batch) and its text is read with OCR (built-in Windows OCR on
+  Windows), the form is filled and the re-render is shown next to the original.
+- Art library: upload the original art; opened cards are matched to their art automatically and placed where it sits
+  on the card.
+- Set symbols, with rarity variants, from a bundled collection or your own uploads.
+- Card table and gallery views with multi-select and inline edits.
+- Text codes help: every symbol and text code (italics, colors, centering, bullets, …) with click-to-insert.
+
+### Fixed
+- Czech letters such as "ř" render correctly in card text.
