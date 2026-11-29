@@ -86,7 +86,7 @@ test('studio API', { timeout: 180_000 }, async (t) => {
   const render = (c) => json('/api/render', { method: 'POST', body: { card: { ...card, ...c } } });
   const longRules = 'Flying\nWhenever another Zesty creature you control enters, put a +1/+1 counter on it and scry 1.\nAt the beginning of your end step, create a 1/1 green Zesty Human creature token with lifelink and haste. Then you gain one life for each Zesty creature you control this turn.';
   const tokens = [{ pt: '1/1', tokenColor: 'G' }, { pt: '', tokenColor: 'A' }, { pt: '3/3', tokenColor: 'M', footer: { rarity: 'R' } }];
-  const [preview, ptLong, ptNone, snow, gold, hybrid, rareRender, czechRender, latinRender, longName, ...rest] = await Promise.all([
+  const [preview, ptLong, ptNone, snow, gold, hybrid, rareRender, czechRender, turkishRender, latinRender, longName, ...rest] = await Promise.all([
     render({}),
     render({ oracle: longRules, pt: '4/4' }),
     render({ oracle: longRules, pt: '' }),
@@ -96,6 +96,7 @@ test('studio API', { timeout: 180_000 }, async (t) => {
     render({ mana: '{2}{G/W}{G/W}', type: 'Creature — Elf' }),
     render({ mana: '{1}{U}{R}', type: 'Creature — Elf', footerOn: true, footer: { ...card.footer, rarity: 'R' } }),
     render({ oracle: 'řěžčťďňůý ŘĚŽČŤĎŇŮÝ', flavor: '', pt: '' }),
+    render({ oracle: 'ğşİ ĞŞİ ğşğ ĞŞĞ şğİ ŞĞŞ', flavor: '', pt: '' }),
     render({ oracle: 'rezctdnuy REZCTDNUY', flavor: '', pt: '' }),
     render({ name: 'Zlatan, Fairhair the Unbelievably Zesty', mana: '{3}{W}{U}{B}{R}{G}' }),
     // enchantment creatures use Card Conjurer's Nyx frames (bundled in the compact copy); a hybrid one asks for a Nyx
@@ -104,7 +105,7 @@ test('studio API', { timeout: 180_000 }, async (t) => {
     // tokens: the token frame renders (with and without P/T, rare with a holo stamp)
     ...tokens.map((tok) => render({ mana: '', template: 'token', type: 'Token Creature — Zesty Human', ...tok })),
   ]);
-  for (const r of [preview, ptLong, ptNone, snow, gold, hybrid, rareRender, czechRender, latinRender, longName, ...rest]) {
+  for (const r of [preview, ptLong, ptNone, snow, gold, hybrid, rareRender, czechRender, turkishRender, latinRender, longName, ...rest]) {
     assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/png');
   }
   // the name is fitted beside the mana cost: a short one stays full size, a long one shrinks and is reported
@@ -129,14 +130,15 @@ test('studio API', { timeout: 180_000 }, async (t) => {
   // holo stamp tab on a two-color rare: split like the pinline it belongs to (blue left, red right), not gold
   assert.ok(await redness(rareRender.body, 898, 2585, 4) < -60, 'left half of the stamp tab is blue');
   assert.ok(await redness(rareRender.body, 1108, 2585, 4) > 60, 'right half of the stamp tab is red');
-  // Czech letters in the rules font: MPlantin drew ř ě ž č ť ď ň ů ý blank (tools/patch-czech-fonts.py adds them).
-  // Rules text made only of those letters must put ink in the text box, as much as plain letters do.
+  // Czech and Turkish letters in the rules font: MPlantin drew ř ě ž č ť ď ň ů ý ğ ş İ blank (tools/patch-card-fonts.py
+  // adds them). Rules text made only of those letters must put ink in the text box, as much as plain letters do.
   const rulesInk = async (png) => {
     const { data } = await sharp(png).extract({ left: 140, top: 1800, width: 1700, height: 500 }).greyscale().raw().toBuffer({ resolveWithObject: true });
     return data.filter((v) => v < 90).length;
   };
-  const czech = await rulesInk(czechRender.body), latin = await rulesInk(latinRender.body);
+  const czech = await rulesInk(czechRender.body), turkish = await rulesInk(turkishRender.body), latin = await rulesInk(latinRender.body);
   assert.ok(czech > latin * 0.8, `Czech letters are drawn (dark pixels: ${czech} vs ${latin} for plain letters)`);
+  assert.ok(turkish > latin * 0.8, `Turkish letters are drawn (dark pixels: ${turkish} vs ${latin} for plain letters)`);
   const notesOf = (r) => JSON.parse(decodeURIComponent(r.headers.get('X-Render-Notes')));
   assert.ok(!notesOf(preview).some((n) => n.startsWith('The name')));
   assert.match(notesOf(longName).join(' '), /The name is shrunk to \d+% to fit beside the mana cost/);

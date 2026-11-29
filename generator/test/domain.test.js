@@ -92,9 +92,9 @@ test('rules text: {Q} from Oracle text becomes Card Conjurer\'s untap symbol', a
   assert.match(realCardRules('{1}, {Q}: Untap it. {q}'), /^\{1\}, \{untap\}: Untap it\. \{untap\}$/);
 });
 
-// Czech letters in Card Conjurer's card fonts (tools/patch-czech-fonts.py): without them the browser draws blanks
+// Czech and Turkish letters in Card Conjurer's card fonts (tools/patch-card-fonts.py): without them the browser draws blanks
 // (MPlantin) or borrows the letters from a system font (Beleren, Gotham). Reads each font's character map.
-test('the card fonts contain every Czech letter', async () => {
+test('the card fonts contain every Czech and Turkish letter', async () => {
   const fs = await import('node:fs'), path = await import('node:path');
   const { CC_ROOT } = await import('../src/engines/cardconjurer.js');
   const codepoints = (buf) => {
@@ -122,7 +122,7 @@ test('the card fonts contain every Czech letter', async () => {
   };
   for (const f of ['mplantin.ttf', 'mplantin-i.ttf', 'beleren-b.ttf', 'beleren-bsc.ttf', 'gotham-medium.ttf']) {
     const have = codepoints(fs.readFileSync(path.join(CC_ROOT, 'fonts', f)));
-    const missing = [...'čďěňřťůýžČĎĚŇŘŤŮÝŽ'].filter((ch) => !have.has(ch.codePointAt(0)));
+    const missing = [...'čďěňřťůýžČĎĚŇŘŤŮÝŽ' + 'çğıİöşüÇĞÖŞÜâîûÂÎÛ'].filter((ch) => !have.has(ch.codePointAt(0)));
     assert.deepEqual(missing, [], `${f} lacks ${missing.join('')}`);
   }
 });
