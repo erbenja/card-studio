@@ -31,9 +31,18 @@ async function startStudio() {
   return { ws, port, stop };
 }
 
-/** Structured noise: correlates well with itself after scaling, nothing else in the library looks like it. */
-const testArt = () => sharp({ create: { width: 160, height: 120, channels: 3, noise: { type: 'gaussian', mean: 128, sigma: 70 } } })
-  .resize(1600, 1200, { kernel: 'cubic' }).blur(6).png().toBuffer();
+/**
+ * Structured noise: correlates well with itself after scaling, nothing else in the library looks like it.
+ * Seeded, so every run renders and OCRs the same card (sharp's own noise differs per run, and so did OCR on Windows).
+ */
+const testArt = () => {
+  let seed = 0x5eed;
+  const rand = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; // mulberry32
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand());
+  const raw = Buffer.alloc(160 * 120 * 3);
+  for (let i = 0; i < raw.length; i++) raw[i] = Math.max(0, Math.min(255, Math.round(128 + 70 * gauss())));
+  return sharp(raw, { raw: { width: 160, height: 120, channels: 3 } }).resize(1600, 1200, { kernel: 'cubic' }).blur(6).png().toBuffer();
+};
 
 test('studio API', { timeout: 180_000 }, async (t) => {
   const studio = await startStudio();
@@ -191,8 +200,9 @@ test('studio API', { timeout: 180_000 }, async (t) => {
   assert.equal((await json('/api/art/pair', { method: 'POST', body: { sourceId: source.id, template: 'regular', name: '' } })).body.art.id, lib.id);
   if (config.ocr) {
     const ex = (await json('/api/extract', { method: 'POST', body: { id: source.id } })).body;
-    assert.equal(ex.card.name, 'Test Drake');
-    assert.equal(ex.card.oracle, 'Flying');
+    const seen = JSON.stringify({ card: ex.card, warnings: ex.warnings }); // what OCR read, for the failure message
+    assert.equal(ex.card.name, 'Test Drake', seen);
+    assert.equal(ex.card.oracle, 'Flying', seen);
     assert.equal(ex.art.id, lib.id);
     assert.equal(ex.librarySize, 1);
   }
