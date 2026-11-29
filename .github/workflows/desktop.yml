@@ -19,9 +19,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14
-            dist: dist:mac
-            files: generator/dist/*.dmg
+          # macOS paused for now: only Windows releases are needed. Re-enable to test and build the .dmg again.
+          # - os: macos-15
+          #   dist: dist:mac
+          #   files: generator/dist/*.dmg
           - os: windows-latest
             dist: dist:win
             portable: dist:win-portable
