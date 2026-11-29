@@ -22,7 +22,13 @@ async function startStudio() {
     proc.stdout.on('data', (d) => { out += d; const m = out.match(/running at http:\/\/127\.0\.0\.1:(\d+)/); if (m) resolve(Number(m[1])); });
     proc.on('exit', (code) => reject(new Error(`studio exited (${code}):\n${out}`)));
   });
-  return { ws, port, stop: () => { proc.kill(); fs.rmSync(ws, { recursive: true, force: true }); } };
+  // Windows keeps a process's files (studio.db, logs) locked until it has exited: wait for that before deleting
+  const exited = new Promise((resolve) => proc.once('exit', resolve));
+  const stop = async () => {
+    proc.kill(); await exited;
+    fs.rmSync(ws, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  };
+  return { ws, port, stop };
 }
 
 /** Structured noise: correlates well with itself after scaling, nothing else in the library looks like it. */
