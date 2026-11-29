@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.0.7 — 2026-11-29
+
+No changes to the app since v1.0.6, whose build was not published (a CI test failure on Windows, now fixed).
+
 ## v1.0.6 — 2026-11-29
 
 ### Removed
