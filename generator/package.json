@@ -1,6 +1,6 @@
 {
   "name": "mtg-card-generator",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "description": "Generate, OCR and re-render MTG-style cards with a local Card Conjurer",
   "type": "module",
   "private": true,

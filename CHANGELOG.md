@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.10 — 2026-11-29
+
+### Added
+- Turkish letters on cards: ğ ş İ Ğ Ş are drawn in every card font (rules, flavor, name, type line, artist, collector
+  line). Before, they were blank in the rules and flavor text and came from a different font elsewhere.
+- Text codes: **Copy all** copies the whole reference (symbols, codes, tips, example) as text.
+
 ## v1.0.9 — 2026-11-29
 
 No changes to the app since v1.0.6. Builds v1.0.6–v1.0.8 were not published: the API test was unreliable on the
