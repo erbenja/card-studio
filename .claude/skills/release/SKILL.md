@@ -9,8 +9,8 @@ argument-hint: "[patch|minor|major|<x.y.z>]"
 
 Arguments: `$ARGUMENTS` (empty → `patch`).
 
-Pushing a `v*` tag runs `.github/workflows/desktop.yml`, which attaches the Windows portable zip to a draft GitHub
-release. The zip's filename takes its version from `generator/package.json`, so the package version and the tag must
+Pushing a `v*` tag runs `.github/workflows/desktop.yml`, which publishes a GitHub release with the Windows
+portable zip (not a draft: pushing the tag is the release). The zip's filename takes its version from `generator/package.json`, so the package version and the tag must
 always match. This skill commits and tags locally; it does **not** push.
 
 ## Steps

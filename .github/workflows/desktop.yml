@@ -1,6 +1,6 @@
 # Card Studio desktop builds. For now only Windows (x64), as the portable zip; macOS is paused (see the matrix).
 # The job tests on its OS (unit + API tests, an Electron render + OCR smoke test), builds the app and uploads it as a
-# workflow artifact. Only a v* tag publishes to GitHub Releases (a draft release with the portable zip).
+# workflow artifact. Only a v* tag publishes to GitHub Releases (a published release with the portable zip).
 # Manual runs (workflow_dispatch) also report extraction accuracy on the OS's OCR.
 # Builds are unsigned (private distribution): see generator/README.md "Desktop app".
 name: desktop
@@ -11,7 +11,7 @@ on:
     tags: ['v*']
 
 permissions:
-  contents: write # draft release on tags
+  contents: write # release on tags
 
 # a newer run for the same tag or branch replaces one still in progress
 concurrency:
@@ -93,10 +93,10 @@ jobs:
           path: ${{ matrix.files }}
           if-no-files-found: error
 
-      - name: Draft release (v* tags only)
+      - name: Release (v* tags only)
         if: startsWith(github.ref, 'refs/tags/v') && matrix.release
         uses: softprops/action-gh-release@v2
         with:
-          draft: true
+          draft: false # published right away; the tag is the decision to release
           files: ${{ matrix.release }}
           fail_on_unmatched_files: true

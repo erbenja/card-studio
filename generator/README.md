@@ -151,7 +151,7 @@ npm run dist:win         # dist/Card-Studio-<version>-win-x64-setup.exe         
 ```
 Building needs `../cardconjurer-compact` (`npm run compact-cc`); it is bundled into the app (~72 MB) together with the OCR
 helper. Installers are ~180-200 MB. The GitHub workflow `.github/workflows/desktop.yml` tests on Windows and builds
-the portable zip (macOS is paused); run it manually, or push a `v*` tag to also attach the zip to a draft release.
+the portable zip (macOS is paused); run it manually, or push a `v*` tag to also publish a GitHub release with the zip.
 
 - **Workspace**: `~/Library/Application Support/Card Studio/workspace` (macOS), `%APPDATA%\Card Studio\workspace`
   (Windows). *File → Show Workspace Folder* opens it. Records are kept in SQLite.
