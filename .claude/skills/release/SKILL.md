@@ -33,7 +33,10 @@ always match. This skill commits and tags locally; it does **not** push.
    whose subject is too terse to understand (`git show --stat <sha>`, then the relevant hunks).
 
 4. **Write the changelog entry** at the top of `CHANGELOG.md` in the repo root (create the file with a `# Changelog`
-   heading if it's missing). Newest entry first, below the heading:
+   heading if it's missing). If there is a `## Unreleased` section (filled by the `changelog` skill as changes land),
+   rename its heading to the version and date and use its lines, adding any user-visible commit from step 3 that it
+   misses; don't leave an empty `## Unreleased` behind. Otherwise write the entry from the commits. Newest entry
+   first, below the heading:
 
    ```markdown
    ## v1.1.0 — 2026-11-29
