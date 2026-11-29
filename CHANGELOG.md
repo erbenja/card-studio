@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Buttons **Edit** (selected cards), **Add art** and **Recreate from image** no longer end in "…".
+
+### Fixed
+- Cards and Art library: while selecting, the bar with the count and the **Edit** / **Download** / **Delete** buttons
+  stays at the top of the window when the list is scrolled.
+- Token frame: with **Full art**, the **Token frame** and **Text box** dropdowns line up in the sidebar.
+
 ## v1.0.11 — 2026-11-29
 
 ### Fixed

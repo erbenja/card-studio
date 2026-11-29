@@ -13,7 +13,7 @@
     <div class="doc-title" id="docTitle">New card</div>
     <nav class="actions">
       <button id="btnNew" class="btn icon new" title="New card" aria-label="New card"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
-      <button id="btnOpen" class="btn ghost" title="Pick images of existing cards. Their text is read (OCR) and each becomes an editable card here, paired with its art from the art library. One image opens in the editor; several are processed and saved as a batch. Drop images on this button to recreate them as a batch.">Recreate from image…</button>
+      <button id="btnOpen" class="btn ghost" title="Pick images of existing cards. Their text is read (OCR) and each becomes an editable card here, paired with its art from the art library. One image opens in the editor; several are processed and saved as a batch. Drop images on this button to recreate them as a batch.">Recreate from image</button>
       <button id="btnBatch" class="btn ghost small batch-chip" title="Show the batch in progress" hidden>Batch</button>
       <span class="sep"></span>
       <div class="btn-group" role="group" aria-label="Libraries">
@@ -57,7 +57,7 @@
           </select>
         </label>
         <label class="field token-color" id="tokenTextField">
-          <span>Text box <small>full art tokens come with four box heights</small></span>
+          <span>Text box <small>4 heights</small></span>
           <select name="tokenText" id="tokenText">
             <option value="">Auto (smallest box the text fits)</option>
             <option value="none">None (vanilla token)</option>
@@ -391,6 +391,7 @@
 
   <!-- ================= library ================= -->
   <dialog class="library" id="library">
+    <div class="lib-top"><!-- title row + selection bar, both stay at the top while the list scrolls -->
     <div class="lib-head">
       <h2>Library</h2>
       <div class="segmented small" id="libView" role="radiogroup" aria-label="View">
@@ -417,10 +418,11 @@
       <span class="count" id="libSelCount">0 selected</span>
       <button class="btn small ghost" id="btnLibSelAll">Select all</button>
       <span class="grow"></span>
-      <button class="btn small" id="btnLibSelEdit" disabled title="Change set, symbol, frame, numbering… on all selected cards">Edit…</button>
+      <button class="btn small" id="btnLibSelEdit" disabled title="Change set, symbol, frame, numbering… on all selected cards">Edit</button>
       <button class="btn small" id="btnLibSelZip" disabled>Download (ZIP)</button>
       <button class="btn small danger" id="btnLibSelDel" disabled>Delete</button>
       <button class="btn small ghost" id="btnLibSelDone">Done</button>
+    </div>
     </div>
     <div class="lib-grid" id="libGrid"></div>
     <div class="lib-table-wrap" id="libTableWrap" hidden>
@@ -443,6 +445,7 @@
 
   <!-- ================= art library ================= -->
   <dialog class="library" id="artLibrary">
+    <div class="lib-top">
     <div class="lib-head">
       <div>
         <h2 id="artLibTitle">Art library</h2>
@@ -452,15 +455,10 @@
       <span class="grow"></span>
       <div class="row gap">
         <button class="btn" id="btnArtSelect" title="Select art to download or delete">Select</button>
-        <button class="btn" id="btnArtAdd">Add art…</button>
+        <button class="btn" id="btnArtAdd">Add art</button>
         <button class="btn ghost" id="btnArtLibClose">Close</button>
       </div>
       <input type="file" id="fileArtLib" accept="image/png,image/jpeg,image/webp,image/avif,image/gif" multiple hidden>
-    </div>
-    <div class="jobs" id="artJobs" hidden>
-      <div class="batch-progress"><div class="bar"><span id="artBar"></span></div><span id="artCount"></span>
-        <button class="btn small ghost" id="btnArtJobsHide" title="Hide this list">Hide</button></div>
-      <div class="batch-list" id="artJobList"></div>
     </div>
     <div class="selbar" id="artSel" hidden>
       <span class="count" id="artSelCount">0 selected</span>
@@ -469,6 +467,12 @@
       <button class="btn small" id="btnArtSelZip" disabled>Download</button>
       <button class="btn small danger" id="btnArtSelDel" disabled>Delete</button>
       <button class="btn small ghost" id="btnArtSelDone">Done</button>
+    </div>
+    </div>
+    <div class="jobs" id="artJobs" hidden>
+      <div class="batch-progress"><div class="bar"><span id="artBar"></span></div><span id="artCount"></span>
+        <button class="btn small ghost" id="btnArtJobsHide" title="Hide this list">Hide</button></div>
+      <div class="batch-list" id="artJobList"></div>
     </div>
     <div class="art-drop" id="artLibDrop">
       <div class="lib-grid" id="artGrid"></div>

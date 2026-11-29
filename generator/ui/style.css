@@ -252,7 +252,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .lib-head .grow { flex: 1; }
 .lib-search { background: #15161a; border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; color: inherit; font: inherit; width: 200px; }
 .lib-search:focus { outline: none; border-color: var(--accent); }
-#library .selbar { margin: 12px 18px 0; }
+.lib-top { position: sticky; top: 0; z-index: 3; background: var(--panel); }
+.lib-top .selbar { margin: 10px 18px; }
 .lib-table-wrap { padding: 12px 18px 18px; overflow-x: auto; }
 .lib-table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: 13px; }
 .lib-table th { position: sticky; top: 0; background: var(--panel); text-align: left; font-weight: 600; font-size: 12px; color: var(--muted);
@@ -471,4 +472,5 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .token-make .btn { border-style: dashed; color: var(--accent); }
 .token-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; margin-top: 10px; }
 .token-opts .token-color { margin-bottom: 8px; }
+.token-opts .token-color > span { flex: 1; } /* a label that wraps pushes its dropdown down: keep side-by-side dropdowns level */
 .token-opts .token-color:last-child { grid-column: 1 / -1; }

@@ -1338,7 +1338,7 @@ function renderArtGrid() {
         <button class="del" data-del="${i.id}" aria-label="Remove ${esc(i.name)} from the art library" title="Remove from art library">✕</button>
       </div>`; }).join('')
     : artItems.length ? `<div class="lib-empty">No art matches “${esc(q)}”. The search looks at art names and the names of cards that use the art.</div>`
-    : '<div class="lib-empty">No art yet. Use <b>Add art…</b> or drop images here — the original, full-resolution art your cards were made from.</div>';
+    : '<div class="lib-empty">No art yet. Use <b>Add art</b> or drop images here — the original, full-resolution art your cards were made from.</div>';
   updateArtSel();
 }
 $('#artSearch').addEventListener('input', renderArtGrid);
