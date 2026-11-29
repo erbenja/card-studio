@@ -17,3 +17,6 @@ generator/workspace/
 
 # desktop app builds (npm run dist:mac / dist:win)
 generator/dist/
+
+# full cardconjurer
+cardconjurer

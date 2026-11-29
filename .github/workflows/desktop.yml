@@ -1,6 +1,7 @@
 # Card Studio desktop builds for macOS (Apple Silicon + Intel) and Windows (x64).
 # Each job tests on its OS (unit + API tests, an Electron render + OCR smoke test, extraction accuracy), then builds
-# the installers and uploads them as workflow artifacts. A v* tag also attaches them to a draft GitHub release.
+# the installers (plus the portable zip on Windows) and uploads them as workflow artifacts. Only a v* tag publishes to
+# GitHub Releases, and for now only the Windows portable zip is attached (to a draft release).
 # Builds are unsigned (private distribution): see generator/README.md "Desktop app".
 name: desktop
 
@@ -23,7 +24,11 @@ jobs:
             files: generator/dist/*.dmg
           - os: windows-latest
             dist: dist:win
-            files: generator/dist/*.exe
+            portable: dist:win-portable
+            files: |
+              generator/dist/*.exe
+              generator/dist/*-portable.zip
+            release: generator/dist/*-portable.zip
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -64,8 +69,15 @@ jobs:
           node cli/extract.js ../ci-testdata --out ../ci-results.json --jobs 2
           node cli/eval.js ../ci-testdata/cards.json ../ci-results.json
 
+      # --publish never: electron-builder must not upload anything itself; releases come only from the step below
       - name: Build installers
-        run: npm run ${{ matrix.dist }}
+        run: npm run ${{ matrix.dist }} -- --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Build portable zip
+        if: matrix.portable
+        run: npm run ${{ matrix.portable }} -- --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
@@ -75,9 +87,10 @@ jobs:
           path: ${{ matrix.files }}
           if-no-files-found: error
 
-      - name: Draft release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Draft release (v* tags only; Windows portable zip only for now)
+        if: startsWith(github.ref, 'refs/tags/v') && matrix.release
         uses: softprops/action-gh-release@v2
         with:
           draft: true
-          files: ${{ matrix.files }}
+          files: ${{ matrix.release }}
+          fail_on_unmatched_files: true
