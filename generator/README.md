@@ -24,7 +24,8 @@ npm run studio          # or: node server/main.js [--port 4300] [--jobs 2] [--wo
 - **Create** a card: frame (regular/borderless), name, mana cost, type, rules, flavor, P/T, art, collector info
   and set symbol. The preview re-renders as you type (~0.3–0.4 s); symbol buttons insert `{W}`, `{T}`, … at the cursor.
   **Text codes…** (after the symbols, or **Text codes** in the ⋯ menu) lists every symbol and text code (italics, colors, centering,
-  bullets with hanging indent, …) and what the Studio does to the text by itself; click a code to insert it.
+  bullets with hanging indent, …) and what the Studio does to the text by itself; click a code to insert it,
+  or **Copy all** to copy the whole reference as text (Markdown).
 - **+** (green) starts a new card with random values (name, cost, type, rules text, P/T). **Clear fields** above the
   preview resets every field to its default (empty text, Regular frame, no art, default collector info).
 - **Recreate from image…** (or drop a card image on the preview; images dropped on the button itself go to the batch): reads the text with OCR, fills the form, uses the

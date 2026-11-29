@@ -1,7 +1,7 @@
 // Card Studio front end: edit a card, live re-render through the local server, open/extract card images,
 // pair hi-res art, save to the library, download the PNG.
 import { randomCard } from './random-card.js';
-import { textHelpHtml, TEXT_HELP_EXAMPLE } from './text-help.js';
+import { textHelpHtml, textHelpText, TEXT_HELP_EXAMPLE } from './text-help.js';
 
 const $ = (s) => document.querySelector(s);
 const form = $('#editor');
@@ -198,6 +198,10 @@ function openTextHelp() {
 $('#btnTextHelp').addEventListener('click', openTextHelp);
 $('#menuTextHelp').addEventListener('click', () => { $('#moreMenu').hidePopover(); openTextHelp(); });
 $('#textHelpClose').addEventListener('click', () => textHelpDlg.close());
+$('#textHelpCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(textHelpText()); toast('Copied all text codes'); }
+  catch (e) { toast(`Could not copy: ${e.message}`); }
+});
 $('#textHelpBody').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-insert]');
   if (b) { textHelpDlg.close(); insertCode(b.dataset.insert); return toast(`Inserted ${b.dataset.insert}`); }

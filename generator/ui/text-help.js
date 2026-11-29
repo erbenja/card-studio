@@ -1,7 +1,8 @@
 // "Text codes" reference shown in the editor: how to write card text for Card Conjurer, every symbol and code that
 // works in the rules, flavor and mana fields, and what the Studio does to the text by itself. Every code was checked
 // on rendered cards; codes that don't work through the Studio (or only confuse) are left out.
-// Clicking a code or symbol inserts it into the text field that was last edited (see app.js).
+// Clicking a code or symbol inserts it into the text field that was last edited (see app.js). textHelpText() is the
+// same reference as plain text (Markdown), for the dialog's Copy all button.
 
 /** [code to insert, symbol file in /symbols/, label] */
 const SYMBOL_GROUPS = [
@@ -87,13 +88,26 @@ export function textHelpHtml() {
     <section><h3>Font names for {font…}</h3><p>${esc(FONTS)}.</p></section>
     <section><h3>What the Studio does by itself</h3><ul>${AUTOMATIC.map((a) => `<li>${codes(a)}</li>`).join('')}</ul></section>
     <section><h3>Watch out for</h3>${table(PITFALLS.map(([c, t]) => [c, t, null]))}</section>
-    <section><h3>Example</h3><pre class="th-example">Flying
-When ~ enters, draw a card.
-{2}{U}, {T}: Tap target creature. (It can't attack or block.)
-Choose one —
-• {indent}~ deals 2 damage to any target.{/indent}
-• {indent}Scry 2.{/indent}</pre>
+    <section><h3>Example</h3><pre class="th-example">${esc(TEXT_HELP_EXAMPLE)}</pre>
       <button type="button" class="btn small" data-insert-example>Use this example as the rules text</button></section>`;
 }
 
 export const TEXT_HELP_EXAMPLE = "Flying\nWhen ~ enters, draw a card.\n{2}{U}, {T}: Tap target creature. (It can't attack or block.)\nChoose one —\n• {indent}~ deals 2 damage to any target.{/indent}\n• {indent}Scry 2.{/indent}";
+
+/** The whole reference as plain text (Markdown), e.g. to paste into notes or give to someone writing card text. */
+export function textHelpText() {
+  // words ("Enter", "Mana cost field") stay plain; codes and characters to type are set as code
+  const item = (code) => (/^[A-Za-z ]+$/.test(code) ? `**${code}**` : `\`${code.trim()}\``);
+  const table = (rows) => rows.map(([code, text]) => `- ${item(code)} — ${text}`).join('\n');
+  return [
+    '# Card Studio text codes',
+    'Card text is plain text with codes in curly braces: {G} draws a green mana symbol, {i} starts italics. They work in the rules and flavor text; the mana cost takes mana symbols only.',
+    '## Symbols',
+    ...SYMBOL_GROUPS.map(([title, list]) => `### ${title}\n${list.map(([code, , label]) => `- \`${code}\` — ${label}`).join('\n')}`),
+    ...SECTIONS.map((s) => `## ${s.title}\n${table(s.rows)}`),
+    `## Font names for {font…}\n${FONTS}.`,
+    `## What the Studio does by itself\n${AUTOMATIC.map((a) => `- ${a}`).join('\n')}`,
+    `## Watch out for\n${table(PITFALLS)}`,
+    `## Example\n\`\`\`\n${TEXT_HELP_EXAMPLE}\n\`\`\``,
+  ].join('\n\n') + '\n';
+}
