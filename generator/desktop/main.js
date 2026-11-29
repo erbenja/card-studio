@@ -37,7 +37,7 @@ async function start() {
   const ocr = ocrAvailable() ? ocrServer() : null;
   const studio = await startStudio({ config, engine, ocr });
   running = { studio, engine, ocr };
-  log.info(`Card Studio running at ${studio.url}`, { renderers: engine.jobs, ocr: ocr ? ocrEngineName() : 'off', store: studio.store.backend, workspace });
+  log.info(`Card Studio running at ${studio.url}`, { renderers: engine.jobs, ocr: ocr ? ocrEngineName() : 'off', workspace });
   return studio.url;
 }
 

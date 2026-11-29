@@ -39,7 +39,7 @@ export function createServices({ config, store, engine, ocr, ccRoot }) {
     settings,
     backup: new BackupService({ settings, cards: store.cards, art: store.art, dirs: config.dirs }),
     logs: new LogService({ dir: config.dirs.logs, info: async () => ({
-      studio: { store: store.backend, ocr: !!ocr, renderers: engine?.jobs, workspace: config.workspace },
+      studio: { ocr: !!ocr, renderers: engine?.jobs, workspace: config.workspace },
       content: { cards: (await store.cards.list()).length, art: (await store.art.list()).length },
     }) }),
   };

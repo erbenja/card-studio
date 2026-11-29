@@ -1,5 +1,5 @@
-// Binary files (images) in a plain directory, addressed by validated keys. Used by every store backend:
-// records may move to a database, images stay files.
+// Binary files (images) in a plain directory, addressed by validated keys. Records are in SQLite,
+// images stay files.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';

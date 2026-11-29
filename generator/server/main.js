@@ -1,5 +1,5 @@
 // Card Studio: local web UI for creating cards, extracting uploaded card images and re-rendering them.
-// Usage: node server/main.js [--port 4300] [--jobs 2] [--store sqlite|files] [--workspace dir]   → http://127.0.0.1:4300
+// Usage: node server/main.js [--port 4300] [--jobs 2] [--workspace dir]   → http://127.0.0.1:4300
 //
 // Composition root for browser use: config → Playwright engine + OCR → startStudio. Everything stays on this machine.
 // The desktop app (desktop/main.js) starts the same Studio with Electron's renderer instead.
@@ -21,7 +21,7 @@ const engine = await openCardConjurer({ jobs: config.jobs, driver: createPlaywri
 const ocr = ocrAvailable() ? ocrServer() : null;
 const studio = await startStudio({ config, engine, ocr });
 log.info(`Card Studio running at ${studio.url}`,
-  { renderers: engine.jobs, ocr: ocr ? ocrEngineName() : 'off', store: studio.store.backend, workspace: config.workspace });
+  { renderers: engine.jobs, ocr: ocr ? ocrEngineName() : 'off', workspace: config.workspace });
 
 // Ctrl+C under `npm run` delivers SIGINT twice (terminal + npm), so run the shutdown only once.
 let stopping = null;

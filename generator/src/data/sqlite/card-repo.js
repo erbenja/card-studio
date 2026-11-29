@@ -1,4 +1,4 @@
-// Card records in SQLite (same interface as files/card-repo.js).
+// Card records in SQLite (CardRepository, see src/data/index.js).
 export class SqliteCardRepo {
   constructor(db) {
     this.q = {

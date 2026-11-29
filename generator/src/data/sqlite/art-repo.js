@@ -1,4 +1,4 @@
-// Art library records in SQLite (same interface as files/art-repo.js).
+// Art library records in SQLite (ArtRepository, see src/data/index.js).
 const row = (r) => (r ? { id: r.id, name: r.name, width: r.width, height: r.height, hash: r.hash, added: r.added } : null);
 
 export class SqliteArtRepo {

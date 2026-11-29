@@ -15,7 +15,6 @@
     "render": "node cli/render.js",
     "eval": "node cli/eval.js",
     "examples": "node cli/examples.js",
-    "migrate-store": "node cli/migrate-store.js",
     "compact-cc": "node tools/compact-cardconjurer.js",
     "studio": "node server/main.js",
     "desktop": "electron .",

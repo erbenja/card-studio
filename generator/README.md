@@ -18,7 +18,7 @@ On other systems `npm install` skips the OCR helper; on macOS without `swiftc` i
 
 ## Card Studio (web UI)
 ```
-npm run studio          # or: node server/main.js [--port 4300] [--jobs 2] [--store sqlite|files] [--workspace dir]
+npm run studio          # or: node server/main.js [--port 4300] [--jobs 2] [--workspace dir]
                         #  ->  http://127.0.0.1:4300
 ```
 - **Create** a card: frame (regular/borderless), name, mana cost, type, rules, flavor, P/T, art, collector info
@@ -128,12 +128,8 @@ npm run studio          # or: node server/main.js [--port 4300] [--jobs 2] [--st
 Runs only on this machine (bound to 127.0.0.1). Uploads and saved cards live in `workspace/` (git-ignored;
 `WORKSPACE=dir` or `--workspace dir` uses another folder); the current card is also kept in the browser between visits.
 
-**Storage.** Card and art-library records are kept by a store backend; images (uploads, renders, thumbnails) are plain
-files in the workspace for every backend.
-- `STORE=sqlite` (default): `workspace/studio.db` (built-in `node:sqlite`). When the Studio creates the database it
-  imports any existing `cards/<id>.json` and `art-library.json` once; those files are left as they are.
-- `STORE=files`: `cards/<id>.json` and `art-library.json`. `npm run migrate-store -- --from sqlite --to files` copies
-  records back (safe to re-run, images are not touched).
+**Storage.** Card and art-library records are in `workspace/studio.db` (SQLite, built-in `node:sqlite`); images
+(uploads, renders, thumbnails) are plain files in the workspace.
 
 **Compact Card Conjurer.** The full Card Conjurer checkout is ~8 GB (5.6 GB of it git history). `npm run compact-cc`
 copies only what the generator uses into `../cardconjurer-compact` (~72 MB): the creator page and scripts, fonts, mana
@@ -153,8 +149,8 @@ npm run dist:mac         # dist/Card-Studio-<version>-mac-arm64.dmg and -mac-x64
 npm run dist:win         # dist/Card-Studio-<version>-win-x64-setup.exe                (on a Mac or Windows)
 ```
 Building needs `../cardconjurer-compact` (`npm run compact-cc`); it is bundled into the app (~72 MB) together with the OCR
-helper. Installers are ~180-200 MB. The GitHub workflow `.github/workflows/desktop.yml` builds and tests both platforms
-(run it manually or push a `v*` tag); it fetches only the Card Conjurer files it needs.
+helper. Installers are ~180-200 MB. The GitHub workflow `.github/workflows/desktop.yml` tests on Windows and builds
+the portable zip (macOS is paused); run it manually, or push a `v*` tag to also attach the zip to a draft release.
 
 - **Workspace**: `~/Library/Application Support/Card Studio/workspace` (macOS), `%APPDATA%\Card Studio\workspace`
   (Windows). *File → Show Workspace Folder* opens it. Records are kept in SQLite.
@@ -189,7 +185,7 @@ helper. Installers are ~180-200 MB. The GitHub workflow `.github/workflows/deskt
 ## Architecture
 Endpoints → services → data, with pure domain rules and the rendering/OCR engines underneath; records in JSON files or
 SQLite, images as files. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for layers, rules, the data interfaces,
-configuration, logging (`LOG_LEVEL`, `LOG_FORMAT=json`) and how to add endpoints, services or a database backend.
+configuration, logging (`LOG_LEVEL`, `LOG_FORMAT=json`) and how to add endpoints, services or another database.
 `npm test` runs the test suite.
 
 ## 1. Generate random sample cards

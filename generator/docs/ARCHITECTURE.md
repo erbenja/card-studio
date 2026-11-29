@@ -6,7 +6,7 @@ and pairs them with their original full-resolution art. It has three front doors
 - **Card Studio**: a local web app (`server/` + `ui/`) for editing, batch-processing and saving cards.
 - **Desktop app** (`desktop/`): the same Studio in an Electron window for macOS and Windows, rendering with
   Electron's own Chromium.
-- **CLIs** (`cli/`): scripted generation, extraction, re-rendering, evaluation and store migration.
+- **CLIs** (`cli/`): scripted generation, extraction, re-rendering, and evaluation.
 
 Both use the same layers underneath.
 
@@ -29,8 +29,7 @@ flowchart TD
   S --> G["src/engines/<br/>Card Conjurer, OCR, extraction, placement"]
   G --> BR["browsers/<br/>playwright.js · electron.js"]
   S --> DATA["src/data/<br/>repositories + blob stores"]
-  DATA --> Q[("sqlite backend (default)<br/>studio.db")]
-  DATA --> F[("files backend<br/>JSON")]
+  DATA --> Q[("SQLite<br/>studio.db")]
   DATA --> B[("images<br/>plain files")]
 ```
 
@@ -39,7 +38,7 @@ flowchart TD
 | Entrypoints | `server/main.js`, `desktop/main.js`, `cli/*.js` | read config/flags, pick the renderer and OCR, build the object graph (`server/app.js` `startStudio`), print results | hold business rules |
 | HTTP | `server/router.js`, `server/http.js` | match method + path, parse bodies, send JSON or bytes, map errors to status codes | know what a card is |
 | Endpoints | `server/endpoints/*.js` | read the request, call **one** service method, return its result | touch files, engines or stores |
-| Services | `src/services/*.js` | the application logic, one responsibility each | see `req`/`res`, know which backend stores records |
+| Services | `src/services/*.js` | the application logic, one responsibility each | see `req`/`res`, know how records are stored |
 | Domain | `src/domain/*.js` | pure functions and data: card record rules, templates, error types | do I/O |
 | Engines | `src/engines/*.js` | heavy algorithms: rendering Card Conjurer in a browser page, OCR, text extraction, art matching math | know about the Studio |
 | Data | `src/data/` | persist records (repositories) and images (blob stores) | contain logic beyond storage |
@@ -100,7 +99,7 @@ the router turns them into `{ error }` responses.
 
 ## Data layer
 
-`createStore(config)` in `src/data/index.js` is the only code that knows which backend holds the records.
+`createStore(config)` in `src/data/index.js` opens the SQLite database that holds the records.
 Everything else talks to these interfaces:
 
 ```
@@ -110,14 +109,14 @@ ArtRepository    list() newest first   get(id)   findByHash(hash)   add(item)   
 BlobStore        put(buf, ext) → key   write(key, buf)   read(key)   exists(key)   path(key)   delete(key)
 ```
 
-All methods are async, even though both current backends are synchronous, so a networked database fits without
-changing callers.
+All methods are async, even though `node:sqlite` is synchronous, so a networked database would fit without changing
+callers.
 
-| | `STORE=sqlite` (default) | `STORE=files` |
-|---|---|---|
-| cards | table `cards(id, name, art_id, source_id, data JSON, updated)` | `workspace/cards/<id>.json` = `{card, updated}` |
-| art library | table `art(id, name, width, height, hash UNIQUE, added)` | `workspace/art-library.json` |
-| images | plain files for both: `uploads/`, `cards/<id>.png|webp`, `art-thumbs/` | same |
+| | `workspace/studio.db` |
+|---|---|
+| cards | table `cards(id, name, art_id, source_id, data JSON, updated)` |
+| art library | table `art(id, name, width, height, hash UNIQUE, added)` |
+| images | plain files: `uploads/`, `cards/<id>.png|webp`, `art-thumbs/` |
 
 The Cards table's CSV export and import plan live in `src/domain/card-table.js` (pure: columns, pairing by id then
 name, per-field diff) on top of `src/util/csv.js`. `POST /api/cards/import/preview` only plans; the UI applies the
@@ -128,15 +127,11 @@ not in the browser's localStorage: the desktop app serves the UI on a new port a
 
 SQLite uses Node's built-in `node:sqlite` (Node ≥ 22.13), WAL mode, and versioned migrations in
 `src/data/sqlite/db.js` (`PRAGMA user_version`; append new steps, never edit shipped ones).
-When the server creates `studio.db` it imports an existing files store once (`createStore(..., { importFiles: true })`,
-shared `src/data/copy-records.js`); the JSON files stay untouched. `npm run migrate-store` copies records between
-backends on demand (`--from`/`--to`, default files → sqlite); it is safe to re-run.
 
 Blob keys are validated against strict patterns (no paths), so ids from requests can't reach outside the workspace.
 
-**Adding a backend** (e.g. Postgres): add `src/data/<name>/card-repo.js` and `art-repo.js` that implement the
-interfaces, add a branch in `createStore`, and add the name to the loop in `test/store-contract.test.js`. No
-service or endpoint changes.
+**Replacing the database** (e.g. Postgres): implement the repository interfaces in `src/data/<name>/`, open them in
+`createStore` and run `test/store.test.js` against them. No service or endpoint changes.
 
 ## Renderer and OCR per platform
 
@@ -163,13 +158,12 @@ helper as `extraResources`, sharp unpacked from the archive, ad-hoc macOS signat
 
 ## Configuration
 
-`src/config.js` reads flags and environment once; nothing else decides paths or backends.
+`src/config.js` reads flags and environment once; nothing else decides paths.
 
 | Setting | Flag | Env | Default |
 |---|---|---|---|
 | port | `--port` | `PORT` | 4300 |
 | renderers (headless Chrome instances) | `--jobs` | `JOBS` | 2 |
-| store backend | `--store` | `STORE` | `sqlite` (`files` also available) |
 | workspace folder | `--workspace` | `WORKSPACE` | `./workspace` |
 | Card Conjurer folder | | `CC_ROOT` | `../cardconjurer-compact` if built, else `../cardconjurer` |
 | OCR helper | | `OCR_BIN` | `bin/ocr` (macOS), `tools/ocr.ps1` (Windows) |
@@ -200,9 +194,9 @@ fields object; `child(name)` nests scopes (`studio:render`). Warnings and errors
 `npm test` (Node's built-in test runner):
 
 - `test/domain.test.js`: card rules (render text, footer defaults, bulk patch, download names).
-- `test/store-contract.test.js`: the same suite against every backend.
+- `test/store.test.js`: the SQLite store (cards, art, blobs, reopening).
 - `test/logger.test.js`: formats, levels, scopes.
-- `test/api-smoke.test.js`: starts the Studio on a temporary workspace for each backend and exercises every endpoint
+- `test/api-smoke.test.js`: starts the Studio on a temporary workspace and exercises every endpoint
   with self-made fixtures (needs Chrome; the extract step needs the OCR helper).
 
 Extraction accuracy is measured separately with `cli/generate.js` + `cli/extract.js` + `cli/eval.js` (see README).
@@ -217,10 +211,10 @@ generator/
     config.js
     domain/      card.js, templates.js, errors.js
     services/    *-service.js, index.js
-    data/        index.js, blobs.js, copy-records.js, files/, sqlite/
+    data/        index.js, blobs.js, sqlite/
     engines/     cardconjurer, browsers/, extract-card, extract-pool, extract-worker, ocr, symbols, place-art, art-window, setsymbol
     util/        logger.js, pool.js, zip.js
-  cli/           generate, extract, render, examples, eval, migrate-store
+  cli/           generate, extract, render, examples, eval
   ui/            the Studio's browser app (index.html, app.js, style.css)
   tools/         ocr.swift / ocr.ps1 (OCR helpers), build-ocr, compact-cardconjurer, sharp-binaries, make-icons, imgdiff, italic-fixtures
   test/

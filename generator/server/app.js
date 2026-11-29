@@ -15,7 +15,7 @@ import endpoints from './endpoints/index.js';
  */
 export async function startStudio({ config, engine, ocr = null, ccRoot = CC_ROOT }) {
   for (const d of Object.values(config.dirs)) fs.mkdirSync(d, { recursive: true });
-  const store = await createStore(config, config.store, { importFiles: true });
+  const store = await createStore(config);
   const services = createServices({ config, store, engine, ocr, ccRoot });
   const server = http.createServer(createRouter(endpoints, services));
   try {

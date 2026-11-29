@@ -12,7 +12,7 @@ const pkg = createRequire(import.meta.url)('../../package.json');
 const clip = (v, n) => (v == null ? undefined : String(v).slice(0, n));
 
 export class LogService {
-  /** @param {{dir, info: () => object}} deps  info: extra diagnostics (store, OCR, counts…) */
+  /** @param {{dir, info: () => object}} deps  info: extra diagnostics (OCR, renderers, counts…) */
   constructor({ dir, info }) { Object.assign(this, { dir, info }); }
 
   /** An error from the web UI: {level: 'warn'|'error', message, stack?, url?}. */
@@ -29,7 +29,7 @@ export class LogService {
       created: new Date().toISOString(), app: { name: pkg.productName || pkg.name, version: pkg.version },
       runtime: { node: process.versions.node, electron: process.versions.electron, chrome: process.versions.chrome, platform: process.platform, arch: process.arch,
         os: `${os.type()} ${os.release()}`, cpus: os.cpus().length, memoryGB: Math.round(os.totalmem() / 2 ** 30), uptimeMin: Math.round(process.uptime() / 60) },
-      env: Object.fromEntries(['LOG_LEVEL', 'LOG_FILE_LEVEL', 'STORE', 'CC_CHROME_ARGS'].filter((k) => process.env[k]).map((k) => [k, process.env[k]])),
+      env: Object.fromEntries(['LOG_LEVEL', 'LOG_FILE_LEVEL', 'CC_CHROME_ARGS'].filter((k) => process.env[k]).map((k) => [k, process.env[k]])),
       ...(await this.info()),
       logFiles: logs.map((f) => ({ name: f, bytes: fs.statSync(path.join(this.dir, f)).size })),
     };
