@@ -20,7 +20,8 @@
   **Don't show again**.
 - Card library, Art library and the other library windows: clicking outside the window closes it, like Esc.
 - Collector info: **Holo stamp** (rare and mythic cards) — **Blank** (as before) or **With design**, the foil pattern in
-  the oval under the text box.
+  the oval under the text box. Also in the Card library table (a **Holo stamp** column), bulk **Edit** and CSV
+  export/import (`holo stamp`: blank or design). The field keeps its place for other rarities, so nothing moves.
 - Set symbol picker: **Download set** on each set and a download button on each design (shown on hover) save the
   symbols in every rarity as a ZIP, named so the ZIP can be uploaded again as a set. The **Use default** tile downloads
   the default symbol (the star, in all five rarity colors).
