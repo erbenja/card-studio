@@ -98,14 +98,15 @@ loading** — that's why the fitting code sits just before `drawFrames()/drawTex
   the footer on.
 - Line 1 (y 0.9377): `rarity number   note`; line 2 (y 0.9548): `set • language  ✒artist`; right side: `© year`
   (or copyright). CC's own trademark / website lines are removed.
-- Rare/mythic get the holo stamp (tab colored from the frame's pinline + foil oval). Two-color cards (gold or hybrid,
+- Rare/mythic get the holo stamp (tab colored from the frame's pinline + foil oval: `card.holoStamp` 'blank' → CC's
+  `gray.png` outline, 'design' → `stamp.png` pattern; the frame keeps the name "Gray Holo Stamp", which CC filters on). Two-color cards (gold or hybrid,
   whose pinline is split) get a split tab: left color, right color masked with CC's `maskRightHalf.png`, like the pinline;
   three or more colors use the gold tab.
 
 ## Set symbol
 
 - One of: ready-made design `setSymbolPreset: 'set/design'` (drawn in the variant of the card's rarity:
-  C common, U uncommon, R rare, M mythic, S → mythic), uploaded image `setSymbolId` (used as is), or neither → the
+  C common, U uncommon, R rare, M mythic, S special; a design without a special file uses mythic), uploaded image `setSymbolId` (used as is), or neither → the
   default four-point star colored by rarity. Setting one clears the other (`applyPatch`).
 - Printed-symbol style for new designs: rarity gradient fill, black outline (4.5), thin white outer edge (11) so it
   reads on dark frames; on the black common variant inner details are light grey. Avoid details smaller than ~1/12 of

@@ -130,6 +130,14 @@ test('studio API', { timeout: 180_000 }, async (t) => {
   // holo stamp tab on a two-color rare: split like the pinline it belongs to (blue left, red right), not gold
   assert.ok(await redness(rareRender.body, 898, 2585, 4) < -60, 'left half of the stamp tab is blue');
   assert.ok(await redness(rareRender.body, 1108, 2585, 4) > 60, 'right half of the stamp tab is red');
+  // holo stamp oval: blank by default; holoStamp 'design' draws Card Conjurer's holo pattern in it (more ink in the oval)
+  const ovalInk = async (png) => {
+    const { data } = await sharp(png).extract({ left: 935, top: 2588, width: 140, height: 70 }).greyscale().raw().toBuffer({ resolveWithObject: true });
+    let sum = 0; for (const v of data) sum += Math.abs(v - data[0]); return sum / data.length;
+  };
+  const rareDesign = await render({ mana: '{1}{U}{R}', type: 'Creature — Elf', footerOn: true, footer: { ...card.footer, rarity: 'R' }, holoStamp: 'design' });
+  assert.equal(rareDesign.status, 200);
+  assert.ok(await ovalInk(rareDesign.body) > (await ovalInk(rareRender.body)) + 10, 'the holo stamp with design has a pattern in the oval');
   // Czech and Turkish letters in the rules font: MPlantin drew ř ě ž č ť ď ň ů ý ğ ş İ blank (tools/patch-card-fonts.py
   // adds them). Rules text made only of those letters must put ink in the text box, as much as plain letters do.
   const rulesInk = async (png) => {

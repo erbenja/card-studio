@@ -9,7 +9,7 @@ const form = $('#editor');
 const BLANK = () => ({
   name: '', mana: '', type: '', oracle: '', flavor: '', pt: '', template: 'regular',
   rulesScale: 1, tokenColor: '', tokenText: '', artId: null, artInfo: null, artName: '', cropId: null, artMode: 'fit', artScale: 1, artOffsetX: 0, artOffsetY: 0, sourceId: null, sourceTemplate: null,
-  footerOn: true, footer: { rarity: 'C', number: '', set: '', language: 'EN', artist: '', year: String(new Date().getFullYear()), note: '', copyright: '' },
+  holoStamp: 'blank', footerOn: true, footer: { rarity: 'C', number: '', set: '', language: 'EN', artist: '', year: String(new Date().getFullYear()), note: '', copyright: '' },
   setSymbolId: null, setSymbolPreset: null,
 });
 let randomNew = true; // settings.json randomNewCard: a new card starts with random values (false: blank)
@@ -131,7 +131,7 @@ const editHistory = { owner: null, steps: [], at: 0 };
 const FIELD_LABELS = { name: 'Name', mana: 'Mana cost', type: 'Type line', oracle: 'Rules text', flavor: 'Flavor text', pt: 'Power/toughness',
   template: 'Frame', rulesScale: 'Text size', tokenColor: 'Token color', tokenText: 'Token text', artId: 'Art', artName: 'Art', artInfo: 'Art',
   cropId: 'Art', artMode: 'Art fit', artScale: 'Art position', artOffsetX: 'Art position', artOffsetY: 'Art position', sourceId: 'Original card',
-  sourceTemplate: 'Original card', footerOn: 'Collector info', setSymbolId: 'Set symbol', setSymbolPreset: 'Set symbol',
+  sourceTemplate: 'Original card', footerOn: 'Collector info', holoStamp: 'Holo stamp', setSymbolId: 'Set symbol', setSymbolPreset: 'Set symbol',
   'footer.rarity': 'Rarity', 'footer.number': 'Collector number', 'footer.set': 'Set code', 'footer.language': 'Language',
   'footer.artist': 'Artist', 'footer.year': 'Year', 'footer.note': 'Note', 'footer.copyright': 'Copyright' };
 const TEXT_FIELDS = new Set(['name', 'mana', 'type', 'oracle', 'flavor', 'pt', 'tokenText', 'footer.number', 'footer.set', 'footer.artist', 'footer.note', 'footer.copyright']);
@@ -604,6 +604,7 @@ async function setDefaultSymbol(id) {
 function updateFooterUI() {
   const c = state.card;
   $('#footerFields').classList.toggle('disabled', !c.footerOn);
+  $('#holoStampField').classList.toggle('off', !/^[RM]$/.test(c.footer?.rarity || '')); // only rare and mythic cards have the stamp; its place stays, so the fields don't jump
   const v = symbolView({ preset: c.setSymbolPreset, id: c.setSymbolId }, c.footer?.rarity);
   $('#symbolThumb').hidden = !v.url;
   if (v.url) $('#symbolThumb').src = v.url;
@@ -1007,13 +1008,15 @@ const saveSetting = (key, value) => api('/api/settings', { method: 'POST', heade
   .catch((e) => toast(`Couldn't save the setting: ${e.message}`, 'error'));
 let libView = 'grid';
 let libSort = { key: 'updated', dir: -1 };
+const HOLO_STAMPS = [['blank', 'Blank'], ['design', 'With design']];
 const RARITIES = [['C', 'Common'], ['U', 'Uncommon'], ['R', 'Rare'], ['M', 'Mythic'], ['S', 'Special']];
 const FRAMES = [['regular', 'Regular'], ['borderless', 'Borderless'], ['token', 'Token'], ['token-full', 'Token, full art'], ['token-borderless', 'Token, borderless']];
-const TABLE_KEYS = ['name', 'mana', 'type', 'oracle', 'flavor', 'pt', 'template', 'footer.rarity', 'footer.number', 'footer.set',
+const TABLE_KEYS = ['name', 'mana', 'type', 'oracle', 'flavor', 'pt', 'template', 'footer.rarity', 'holoStamp', 'footer.number', 'footer.set',
   'footer.language', 'footer.artist', 'footer.year', 'footer.note', 'footer.copyright'];
 const artState = (c) => (c.needsArt ? 'missing' : c.artId ? 'yes' : 'none');
 /** A table cell's value as shown: selects show the default the renderer uses for an empty value. */
 const cellValue = (c, key) => (key === 'template' ? c.template || 'regular' : key === 'footer.rarity' ? c.footer?.rarity || 'C'
+  : key === 'holoStamp' ? (c.holoStamp === 'design' ? 'design' : 'blank')
   : key === 'art' ? artState(c) : String(getPath(c, key) ?? ''));
 function shownCards() {
   const q = $('#libSearch').value.trim().toLowerCase();
@@ -1059,6 +1062,7 @@ function tableCell(c, key) {
   const v = cellValue(c, key), k = `data-k="${key}"`;
   if (key === 'template') return `<select ${k}>${options(FRAMES, v)}</select>`;
   if (key === 'footer.rarity') return `<select ${k}>${options(RARITIES, v)}</select>`;
+  if (key === 'holoStamp') return `<select ${k} title="Shown on rare and mythic cards">${options(HOLO_STAMPS, v)}</select>`;
   if (key === 'oracle' || key === 'flavor') return `<textarea ${k} rows="1" spellcheck="false">${esc(v)}</textarea>`;
   const ph = { name: 'Untitled', 'footer.language': 'EN', 'footer.year': String(new Date().getFullYear()) }[key] || '';
   return `<input ${k} size="1" value="${esc(v)}" placeholder="${ph}" spellcheck="false">`;
@@ -1412,6 +1416,7 @@ $('#bulkApply').addEventListener('click', async () => {
   if (bulkOn('template')) base.template = bulkTemplate;
   if (bulkOn('symbol')) { if (bulkSymbol.preset) base.setSymbolPreset = bulkSymbol.preset; else base.setSymbolId = bulkSymbol.id; }
   for (const f of ['set', 'rarity', 'language', 'artist', 'year', 'note', 'copyright']) if (bulkOn(f)) footer[f] = bulkForm[f].value.trim();
+  if (bulkOn('holoStamp')) base.holoStamp = bulkForm.holoStamp.value;
   if (bulkOn('rulesScale')) base.rulesScale = Math.min(140, Math.max(60, Number(bulkForm.rulesScale.value) || 100)) / 100;
   const numbered = bulkOn('number');
   bulkRunning = true; updateBulk();

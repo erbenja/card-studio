@@ -328,6 +328,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .lib-table .c-type { min-width: 200px; }
 .lib-table .c-oracle { width: 300px; min-width: 300px; } .lib-table .c-flavor { width: 190px; min-width: 190px; } .lib-table .c-flavor textarea { font-style: italic; }
 .lib-table .c-pt { min-width: 56px; } .lib-table .c-template { min-width: 118px; } .lib-table .c-rarity { min-width: 112px; }
+#holoStampField.off { visibility: hidden; } /* keeps its grid cell: the collector fields stay put */ .lib-table .c-holoStamp { min-width: 128px; }
 .lib-table .c-number, .lib-table .c-year { min-width: 66px; } .lib-table .c-set { min-width: 84px; } .lib-table .c-language { min-width: 54px; }
 .lib-table .c-artist { min-width: 130px; } .lib-table .c-note, .lib-table .c-copyright { min-width: 140px; }
 .lib-table tr.footer-off :is(.c-rarity, .c-number, .c-set, .c-language, .c-artist, .c-year, .c-note, .c-copyright) > * { opacity: .45; }

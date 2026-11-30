@@ -248,7 +248,8 @@ MTGCS • EN ￮ JJ
   Missing fields default to the current year, `EN` and rarity `C`.
 - Set symbol: the card's `"setSymbol": "path.png"`, else `--set-symbol <image>`, else a built-in star colored by
   rarity (black, silver, gold, orange-red, purple).
-- Rare and mythic cards get the holo stamp: a frame-colored tab under the text box with a plain gray oval.
+- Rare and mythic cards get the holo stamp: a frame-colored tab under the text box with an oval that is blank or, with
+  **Holo stamp: With design** (Collector info), filled with the foil pattern.
 
 ## Frame templates
 | template | look | art window |

@@ -4,8 +4,8 @@
 //
 // Pairing: by the "id" column when it names a saved card (files exported here have one, so renamed and duplicate-named
 // cards still pair), otherwise by name (trimmed, case-insensitive). A name shared by several saved cards is ambiguous
-// and skipped. Only columns present in the file are overwritten; an empty cell empties that field (except frame and
-// rarity, which an empty cell leaves as they are).
+// and skipped. Only columns present in the file are overwritten; an empty cell empties that field (except frame,
+// rarity and holo stamp, which an empty cell leaves as they are).
 import { badRequest } from './errors.js';
 import { TEMPLATES } from './templates.js';
 import { toCsv, parseCsv } from '../util/csv.js';
@@ -20,6 +20,7 @@ export const TABLE_COLUMNS = [
   { key: 'pt', header: 'pt', label: 'P/T', aliases: ['p/t', 'power/toughness'] },
   { key: 'template', header: 'frame', label: 'Frame', aliases: ['template', 'border', 'border style'] },
   { key: 'footer.rarity', header: 'rarity', label: 'Rarity' },
+  { key: 'holoStamp', header: 'holo stamp', label: 'Holo stamp', aliases: ['holostamp', 'holo', 'stamp'] },
   { key: 'footer.number', header: 'number', label: 'Number', aliases: ['#', 'no', 'collector number'] },
   { key: 'footer.set', header: 'set', label: 'Set', aliases: ['set code'] },
   { key: 'footer.language', header: 'language', label: 'Language', aliases: ['lang'] },
@@ -37,6 +38,7 @@ const get = (card, key) => (key.startsWith('footer.') ? card.footer?.[key.slice(
 function current(card, key) {
   if (key === 'template') return card.template || 'regular';
   if (key === 'footer.rarity') return card.footer?.rarity || 'C';
+  if (key === 'holoStamp') return card.holoStamp === 'design' ? 'design' : 'blank';
   return String(get(card, key) ?? '');
 }
 
@@ -55,6 +57,12 @@ function parseValue(key, raw) {
     const r = RARITY[v.toLowerCase()];
     if (!r) throw new Error(`rarity must be C, U, R, M or S (or common, uncommon, rare, mythic, special), not "${v}"`);
     return r;
+  }
+  if (key === 'holoStamp') { // blank or design (also yes/no): only rare and mythic cards show it
+    if (!v) return undefined;
+    const h = { blank: 'blank', no: 'blank', none: 'blank', design: 'design', 'with design': 'design', yes: 'design' }[v.toLowerCase()];
+    if (!h) throw new Error(`holo stamp must be "blank" or "design", not "${v}"`);
+    return h;
   }
   return v;
 }

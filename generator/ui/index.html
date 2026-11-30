@@ -188,6 +188,10 @@
               <option value="M">Mythic</option><option value="S">Special</option>
             </select>
           </label>
+          <label class="field" id="holoStampField" title="The foil stamp under the text box of rare and mythic cards">
+            <span>Holo stamp</span>
+            <select name="holoStamp"><option value="blank">Blank</option><option value="design">With design</option></select>
+          </label>
           <label class="field"><span>Number</span><input name="footer.number" placeholder="0001"></label>
           <label class="field"><span>Set code</span><input name="footer.set" placeholder="ABC"></label>
           <label class="field"><span>Language</span><input name="footer.language" placeholder="EN"></label>
@@ -286,6 +290,8 @@
         <option value="C">Common</option><option value="U">Uncommon</option><option value="R">Rare</option>
         <option value="M">Mythic</option><option value="S">Special</option>
       </select>
+      <label class="bk"><input type="checkbox" data-f="holoStamp"><span>Holo stamp</span></label>
+      <div class="row gap"><select name="holoStamp"><option value="blank">Blank</option><option value="design">With design</option></select><span class="muted">shown on rare and mythic cards</span></div>
       <label class="bk"><input type="checkbox" data-f="language"><span>Language</span></label>
       <input name="language" placeholder="EN">
       <label class="bk"><input type="checkbox" data-f="artist"><span>Artist</span></label>
@@ -451,7 +457,7 @@
           <th class="c-open"><span class="sr">Open</span></th>
           <th data-sort="name">Name</th><th data-sort="mana">Mana</th><th data-sort="type">Type</th>
           <th data-sort="oracle">Rules text</th><th data-sort="flavor">Flavor</th><th data-sort="pt">P/T</th>
-          <th data-sort="template">Frame</th><th data-sort="footer.rarity">Rarity</th><th data-sort="footer.number">#</th>
+          <th data-sort="template">Frame</th><th data-sort="footer.rarity">Rarity</th><th data-sort="holoStamp" title="The foil stamp of rare and mythic cards">Holo stamp</th><th data-sort="footer.number">#</th>
           <th data-sort="footer.set">Set</th><th data-sort="footer.language">Lang</th><th data-sort="footer.artist">Artist</th>
           <th data-sort="footer.year">Year</th><th data-sort="footer.note">Note</th><th data-sort="footer.copyright">Copyright</th>
           <th data-sort="art">Art</th><th data-sort="updated">Updated</th><th class="c-act"><span class="sr">Actions</span></th>

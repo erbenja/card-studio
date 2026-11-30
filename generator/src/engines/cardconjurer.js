@@ -295,7 +295,8 @@ async function openInstance(base, files, driver, verbose) {
           const stamps = [
             ...tabs.map((l, i) => ({ name: 'Holo Stamp Tab', src: `/img/frames/m15/holoStamps/m15HoloStamp${l}.png`, bounds: { ...TAB },
               masks: i ? [{ src: '/img/frames/maskRightHalf.png', name: 'Right Half' }] : [] })),
-            { name: 'Gray Holo Stamp', src: '/img/frames/m15/holoStamps/gray.png', masks: [], bounds: { x: 0.4554, y: 0.9172, width: 0.0894, height: 0.0320 } },
+            // the foil oval: blank (outline only) or with Card Conjurer's holo pattern (card.holoStamp); the name stays "Gray Holo Stamp", which Card Conjurer looks for
+            { name: 'Gray Holo Stamp', src: `/img/frames/m15/holoStamps/${c.holoStamp === 'design' ? 'stamp' : 'gray'}.png`, masks: [], bounds: { x: 0.4554, y: 0.9172, width: 0.0894, height: 0.0320 } },
           ];
           // regular frames: autoFrame leaves its list so that pushed frames end up on top; the token list is in drawing
           // order (first = top), so the stamps go first there
