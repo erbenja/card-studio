@@ -870,7 +870,6 @@ function shownCards() {
 }
 function renderLib() {
   const table = libView === 'table', cards = shownCards();
-  lib.classList.toggle('wide', table);
   setSeg('#libView', libView);
   $('#libGrid').hidden = table; $('#libTableWrap').hidden = !table;
   for (const b of ['#btnLibCols', '#btnLibExport', '#btnLibImport']) $(b).hidden = !table;

@@ -248,7 +248,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .bulk .batch-progress { margin-bottom: 14px; }
 
 /* Cards: table view (data only, edited in place) */
-.library.wide { width: 96vw; max-width: none; }
+#library { width: 96vw; max-width: none; height: 86vh; } /* grid and table view: the same size, so switching doesn't resize the dialog */
 .lib-head .grow { flex: 1; }
 .lib-search { background: #15161a; border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; color: inherit; font: inherit; width: 200px; }
 .lib-search:focus { outline: none; border-color: var(--accent); }

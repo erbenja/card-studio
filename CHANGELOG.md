@@ -4,6 +4,7 @@
 
 ### Changed
 - Buttons **Edit** (selected cards), **Add art** and **Recreate from image** no longer end in "…".
+- Cards library: grid and table view open at the same size, so switching between them no longer resizes the window.
 
 ### Fixed
 - Cards and Art library: while selecting, the bar with the count and the **Edit** / **Download** / **Delete** buttons
