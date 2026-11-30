@@ -434,6 +434,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .menu-item span { font-size: 12px; color: var(--muted); }
 .menu-sep { height: 1px; background: var(--line); margin: 6px 4px; }
 
+/* edit history of the card in the editor */
+.history-menu { width: 320px; }
+.history-head { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px 8px; }
+.history-head b { font-size: 13.5px; } .history-head span { font-size: 12px; color: var(--muted); }
+.history-list { max-height: 60vh; overflow-y: auto; }
+.history-item { display: flex; align-items: baseline; gap: 10px; }
+.history-item b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.history-item span { white-space: nowrap; }
+.history-item.current { background: #2c2716; box-shadow: inset 3px 0 0 var(--accent); }
+.history-item.current b { font-weight: 600; }
+.history-item.undone { opacity: .5; } /* stepped back past it: still there to step forward to until the next edit */
+
 /* Cards library: "New card" (and unsaved draft) tiles before the saved cards */
 .lib-new { position: relative; user-select: none; cursor: pointer; text-align: left; }
 .lib-new .blank { display: grid; place-items: center; width: 100%; aspect-ratio: 2010 / 2814; border-radius: 6px; border: 2px dashed #4a4b55; background: #1b1c21; }

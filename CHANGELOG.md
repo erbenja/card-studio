@@ -6,6 +6,10 @@
 - Mana cost: a row of mana symbols under the field ({W} {U} {B} {R} {G} {C} {X}, 1–7, Phyrexian and hybrid); click
   one to add it to the cost. The symbols under the rules text (and the **Text codes** list) now go only into the rules or
   flavor text, never the mana cost.
+- Editor: **Edit history** button in the top bar lists every change to the card you're editing (quick typing in one
+  field counts as one step); click a step to go back to it, and later steps stay there to go forward to until your next
+  edit. Ctrl+Z / Ctrl+Shift+Z step back and forward outside text fields. The history starts over when another card is
+  opened.
 
 ### Changed
 - Buttons **Edit** (selected cards), **Add art** and **Recreate from image** no longer end in "…".

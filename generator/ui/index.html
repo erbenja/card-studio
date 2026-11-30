@@ -21,6 +21,11 @@
         <button id="btnArtLibrary" class="btn ghost" title="Original art you can pair with cards">Art library</button>
       </div>
       <span class="sep"></span>
+      <button id="btnHistory" class="btn ghost icon" popovertarget="historyMenu" title="History of this card's edits: click a step to go back to it (Ctrl+Z / Ctrl+Shift+Z outside text fields)" aria-label="Edit history" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 8a5.4 5.4 0 1 0 1.6-3.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M1.8 2.4v3.1h3.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 5v3.2l2.2 1.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="menu history-menu" id="historyMenu" popover>
+        <div class="history-head"><b>Edit history</b><span>this card, since it was opened</span></div>
+        <div class="history-list" id="historyList"></div>
+      </div>
       <button id="btnSave" class="btn">Save</button>
       <button id="btnDownload" class="btn primary">Download PNG</button>
       <button id="btnMore" class="btn ghost icon more" popovertarget="moreMenu" title="More" aria-label="More"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="8" r="1.6" fill="currentColor"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/><circle cx="13" cy="8" r="1.6" fill="currentColor"/></svg></button>

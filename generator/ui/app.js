@@ -66,6 +66,7 @@ function fillForm() {
     else if (el.type === 'checkbox') el.checked = !!getPath(c, el.name);
     else el.value = getPath(c, el.name) ?? '';
   }
+  recordHistory();
   setSeg('#templateSeg', isToken(c.template) ? 'token' : c.template); // the token frames share one button
   updateArtUI(); updateFooterUI(); updateSourceUI(); updateTitle(); updateTypeUI(); syncRulesSizeUI();
   const tok = isToken(state.card.template);
@@ -103,7 +104,7 @@ const snap = (card) => JSON.stringify(card);
 const markClean = () => { state.clean = snap(state.card); state.dirty = false; };
 const isDirty = () => state.dirty && snap(state.card) !== state.clean;
 function changed({ now = false, soon = false } = {}) {
-  state.dirty = true; updateTitle(); saveDraft();
+  state.dirty = true; updateTitle(); saveDraft(); recordHistory();
   if (soon) { if (!renderTimer) renderTimer = setTimeout(() => { renderTimer = null; render(); }, 60); return; } // continuous input: keep frames coming
   clearTimeout(renderTimer);
   renderTimer = setTimeout(() => { renderTimer = null; render(); }, now ? 0 : 350);
@@ -112,6 +113,95 @@ function updateTitle() {
   $('#docTitle').textContent = `${state.card.name || 'Untitled'}${state.id ? '' : ' — not saved'}${state.id && isDirty() ? ' — edited' : ''}`;
   document.title = `${state.card.name || 'Untitled'} · Card Studio`;
 }
+// ---------- edit history ----------
+// Steps of the card in the editor, in memory only: a different card in the editor (new, opened, recreated) starts over.
+// Each step is the whole card (its JSON). Quick edits to the same field(s) merge into one step; going back to a step
+// keeps the later ones (dimmed) to go forward to, until the next edit drops them.
+const HISTORY_MAX = 200, HISTORY_MERGE_MS = 1500;
+const editHistory = { owner: null, steps: [], at: 0 };
+const FIELD_LABELS = { name: 'Name', mana: 'Mana cost', type: 'Type line', oracle: 'Rules text', flavor: 'Flavor text', pt: 'Power/toughness',
+  template: 'Frame', rulesScale: 'Text size', tokenColor: 'Token color', tokenText: 'Token text', artId: 'Art', artName: 'Art', artInfo: 'Art',
+  cropId: 'Art', artMode: 'Art fit', artScale: 'Art position', artOffsetX: 'Art position', artOffsetY: 'Art position', sourceId: 'Original card',
+  sourceTemplate: 'Original card', footerOn: 'Collector info', setSymbolId: 'Set symbol', setSymbolPreset: 'Set symbol',
+  'footer.rarity': 'Rarity', 'footer.number': 'Collector number', 'footer.set': 'Set code', 'footer.language': 'Language',
+  'footer.artist': 'Artist', 'footer.year': 'Year', 'footer.note': 'Note', 'footer.copyright': 'Copyright' };
+const TEXT_FIELDS = new Set(['name', 'mana', 'type', 'oracle', 'flavor', 'pt', 'tokenText', 'footer.number', 'footer.set', 'footer.artist', 'footer.note', 'footer.copyright']);
+function changedKeys(a, b) {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]), out = [];
+  for (const k of keys) {
+    if (k === 'footer') { for (const f of new Set([...Object.keys(a.footer || {}), ...Object.keys(b.footer || {})])) if ((a.footer || {})[f] !== (b.footer || {})[f]) out.push(`footer.${f}`); }
+    else if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) out.push(k);
+  }
+  return out;
+}
+function stepLabel(keys, card) {
+  const labels = [...new Set(keys.map((k) => FIELD_LABELS[k] || 'Card'))];
+  if (labels.length === 1 && keys.every((k) => TEXT_FIELDS.has(k)) && keys.length === 1) {
+    const v = String(getPath(card, keys[0]) || '').replace(/\s+/g, ' ').trim();
+    return v ? `${labels[0]}: ${v.length > 34 ? `${v.slice(0, 33)}…` : v}` : `${labels[0]} cleared`;
+  }
+  if (!labels.length) return 'Card';
+  return labels.length > 3 ? `${labels.slice(0, 2).join(', ')} and ${labels.length - 2} more` : labels.join(', ');
+}
+/** Note the card's current state as a step (nothing when it matches the current step). */
+function recordHistory() {
+  const json = snap(state.card), now = Date.now();
+  if (editHistory.owner !== state) { // another card in the editor: start over
+    Object.assign(editHistory, { owner: state, at: 0, steps: [{ json, label: state.card.name ? `Opened “${state.card.name}”` : 'Opened', time: now }] });
+    return updateHistoryUI();
+  }
+  const cur = editHistory.steps[editHistory.at];
+  if (json === cur.json) return;
+  const prev = editHistory.at > 0 ? editHistory.steps[editHistory.at - 1] : null;
+  const keys = changedKeys(JSON.parse(prev ? prev.json : cur.json), state.card).sort().join();
+  const merge = prev && editHistory.at === editHistory.steps.length - 1 && now - cur.time < HISTORY_MERGE_MS && keys === cur.keys;
+  if (merge) Object.assign(cur, { json, time: now, label: stepLabel(cur.keys.split(','), state.card) });
+  else {
+    const k = changedKeys(JSON.parse(cur.json), state.card);
+    editHistory.steps.splice(editHistory.at + 1);
+    editHistory.steps.push({ json, keys: k.sort().join(), label: stepLabel(k, state.card), time: now });
+    if (editHistory.steps.length > HISTORY_MAX) editHistory.steps.shift();
+    editHistory.at = editHistory.steps.length - 1;
+  }
+  updateHistoryUI();
+}
+/** Put the card back as it was at step `i`. */
+function goToStep(i) {
+  const step = editHistory.steps[i];
+  if (!step || i === editHistory.at) return;
+  editHistory.at = i;
+  state.card = JSON.parse(step.json);
+  fillForm(); changed({ now: true });
+  updateHistoryUI();
+}
+function updateHistoryUI() {
+  const { steps, at } = editHistory;
+  $('#btnHistory').disabled = steps.length < 2;
+  $('#historyList').innerHTML = steps.map((s, i) => ({ s, i })).reverse().map(({ s, i }) => `
+    <button type="button" class="menu-item history-item${i === at ? ' current' : ''}${i > at ? ' undone' : ''}" data-step="${i}"${i === at ? ' aria-current="step"' : ''}>
+      <b>${esc(s.label)}</b><span>${new Date(s.time).toLocaleTimeString()}</span></button>`).join('');
+}
+$('#historyList').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-step]');
+  if (b) goToStep(Number(b.dataset.step));
+});
+$('#historyMenu').addEventListener('toggle', (e) => { // under its button, right-aligned
+  if (e.newState !== 'open') return;
+  const r = $('#btnHistory').getBoundingClientRect(), m = $('#historyMenu');
+  m.style.top = `${r.bottom + 6}px`; m.style.left = `${Math.max(8, r.right - m.offsetWidth)}px`;
+});
+// Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z (or Ctrl+Y): step back / forward, except in a text field (it has its own undo)
+window.addEventListener('keydown', (e) => {
+  if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+  const k = e.key.toLowerCase(), back = k === 'z' && !e.shiftKey, fwd = (k === 'z' && e.shiftKey) || k === 'y';
+  if (!back && !fwd) return;
+  const t = e.target;
+  if (t.isContentEditable || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && !['checkbox', 'radio', 'range', 'button'].includes(t.type))) return;
+  if (document.querySelector('dialog[open]')) return; // a library or dialog is open: not the editor
+  e.preventDefault();
+  goToStep(editHistory.at + (back ? -1 : 1));
+});
+
 function setSeg(sel, value) {
   for (const b of document.querySelectorAll(`${sel} button`)) b.setAttribute('aria-checked', String(b.dataset.value === value));
 }
