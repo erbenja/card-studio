@@ -24,11 +24,10 @@ npm run dev             # same, restarts when server code changes (server/, src/
 ```
 - **Create** a card: frame (regular/borderless), name, mana cost, type, rules, flavor, P/T, art, collector info
   and set symbol. The preview re-renders as you type (~0.3–0.4 s); symbol buttons insert `{W}`, `{T}`, … at the cursor.
-  **Text codes…** (after the symbols, or **Text codes** in the ⋯ menu) lists every symbol and text code (italics, colors, centering,
+  **Text codes…** (after the symbols, or **Text codes** in the settings (gear) menu) lists every symbol and text code (italics, colors, centering,
   bullets with hanging indent, …) and what the Studio does to the text by itself; click a code to insert it,
   or **Copy all** to copy the whole reference as text (Markdown).
-- **+** (green) starts a new card with random values (name, cost, type, rules text, P/T). **Clear fields** above the
-  preview resets every field to its default (empty text, Regular frame, no art, default collector info).
+- **New card** starts a new card with random values (name, cost, type, rules text, P/T), or blank with **Random values for new cards** turned off in the settings (gear) menu.
 - **Recreate from image** (or drop a card image on the preview; images dropped on the button itself go to the batch): reads the text with OCR, fills the form, uses the
   art cropped from the card and shows the original next to the re-render. Recognition warnings appear under the card.
 - **Art library** (header button, or "Choose from art library…" in the Art panel): upload the original art your
@@ -51,7 +50,7 @@ npm run dev             # same, restarts when server code changes (server/, src/
   searches all text (it also filters the Grid). Row checkboxes (Shift-click for a range) feed the same Edit… / Download /
   Delete bar; the eye icon next to the checkbox opens a card in the editor. **Columns** picks which columns the table shows.
   **Export CSV** downloads every card's data (id, name, mana, type, rules, flavor, P/T, frame, rarity, number, set,
-  language, artist, year, note, copyright) for a spreadsheet. **Import CSV…** reads such a file back (comma, semicolon or
+  language, artist, year, note, copyright) for a spreadsheet. **Import CSV** reads such a file back (comma, semicolon or
   tab separated) and shows what would change before anything is written. Rows pair with saved cards by the `id` column
   when present, otherwise by name (case-insensitive); names shared by several cards are skipped as ambiguous, and names
   with no card are listed as not found. Paired cards get the file's values for the columns in the file (other fields
@@ -72,7 +71,7 @@ npm run dev             # same, restarts when server code changes (server/, src/
 - **Pause** (the button next to the render time): stops re-rendering the preview while you edit; the card shows a
   "Rendering paused" overlay. **Resume** (or the button again) renders the latest version. Download PNG while paused
   renders the current card first. The preview always starts live.
-- **⋯ menu** (top right):
+- **Settings (gear) menu** (top right):
   - **Export everything**: one ZIP with the settings, every card and art library record (JSON), the uploaded images and
     the rendered cards (`manifest.json` inside describes the layout).
   - **Export settings / Import settings…**: preferences, table columns and your custom card types and subtypes as a
@@ -114,7 +113,7 @@ npm run dev             # same, restarts when server code changes (server/, src/
   order selected / by name / as listed). Only ticked fields change; each card is re-rendered. **Select** in the Art library: tick art to
   **Download** it (one piece as its original file, several as a ZIP, under the names they were added with) or delete it;
   if any card uses art being deleted, a confirmation lists those cards (they keep their art, it just leaves the library).
-- **Save** (⌘S) keeps the card in the Library; **Download PNG** saves the 2010×2814 render.
+- **Save** (⌘S) keeps the card in the card library; **Download PNG** saves the 2010×2814 render.
 - **Batch**: select or drop several card images at once with **Recreate from image** and the Studio processes dozens of cards in one go. Each image is
   read, paired with art from the art library, re-rendered and saved to Cards, three at a time (~2.5 s per card).
   The list shows each card's progress, whether art was paired and any recognition warnings; click a card's

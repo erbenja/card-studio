@@ -3,19 +3,43 @@
 ## Unreleased
 
 ### Added
-- Mana cost: a row of mana symbols under the field ({W} {U} {B} {R} {G} {C} {X}, 1–7, Phyrexian and hybrid); click
-  one to add it to the cost. The symbols under the rules text (and the **Text codes** list) now go only into the rules or
-  flavor text, never the mana cost.
+- Mana cost: a row of common mana symbols under the field; click one to add it to the cost. The symbols under the
+  rules text (and the **Text codes** list) now go only into the rules or flavor text, never the mana cost.
+- Mana cost and rules text: **All symbols** next to the symbol row shows every symbol, grouped: colors and snow,
+  generic 0–20 / X / Y / Z / ∞, hybrid, 2-or-color, colorless-or-color, Phyrexian, hybrid Phyrexian, and for the rules
+  text also tap/untap, energy, chaos, planeswalker and loyalty (+0 … −9).
 - Editor: **Edit history** button in the top bar lists every change to the card you're editing (quick typing in one
   field counts as one step); click a step to go back to it, and later steps stay there to go forward to until your next
   edit. Ctrl+Z / Ctrl+Shift+Z step back and forward outside text fields. The history starts over when another card is
-  opened.
+  opened. A small count on the button shows how many steps there are.
+- Flavor text: its own **Text codes…** button under the field; codes picked from it go into the flavor text, and codes
+  picked from the one under the rules text (and the symbols there) go into the rules text.
+- Settings (gear) menu: **Random values for new cards** (on by default). Off: a new card starts blank. The choice is
+  kept. After **New card** with random values, a short note says where to turn them off, with **Turn off now** and
+  **Don't show again**.
+- Card library, Art library and the other library windows: clicking outside the window closes it, like Esc.
+- Card library (grid view) and Art library: a **Sort** menu. Cards: last edited, oldest edit, name, mana cost, type,
+  frame, rarity, collector number, set or artist (the same order as the table's column headers). Art: recently added,
+  oldest, name, largest or smallest, and **Most similar** when choosing art for a card opened from an image. Kept for
+  next time.
 
 ### Changed
-- Buttons **Edit** (selected cards), **Add art** and **Recreate from image** no longer end in "…".
+- Top bar: the green **+** is now a **New card** button.
+- Top bar: the **⋯** menu button is now a gear (settings and more).
+- Top bar: a colored badge by the card name shows whether the card is saved: **Saved** (green), **Unsaved changes** or
+  **Not saved** (amber), **New card** (grey). While there is something to save, **Save** is outlined with a dot.
+- Buttons **Edit** (selected cards), **Add art**, **Recreate from image** and **Import CSV** no longer end in "…".
 - Cards library: grid and table view open at the same size, so switching between them no longer resizes the window.
+  The Art library opens at that size too.
+- Cards library is now titled **Card library**, and messages about saving say "card library" (art messages say
+  "art library").
+
+### Removed
+- **Clear fields** (reset every field to its default). Start a blank card with **New card** instead (turn off
+  **Random values for new cards** in the settings menu).
 
 ### Fixed
+- Card library, table view: the column headers stay at the top while the rows scroll.
 - Set symbol: the default symbol's preview shows the four-pointed star the card actually uses, in the card's rarity
   colors (the picker shows all four rarities), instead of a five-pointed ★.
 - Cards and Art library: while selecting, the bar with the count and the **Edit** / **Download** / **Delete** buttons

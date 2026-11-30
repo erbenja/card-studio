@@ -12,7 +12,8 @@ const BLANK = () => ({
   footerOn: true, footer: { rarity: 'C', number: '', set: '', language: 'EN', artist: '', year: String(new Date().getFullYear()), note: '', copyright: '' },
   setSymbolId: null, setSymbolPreset: null,
 });
-const STARTER = () => ({ ...BLANK(), ...randomCard() }); // a new card starts with random values
+let randomNew = true; // settings.json randomNewCard: a new card starts with random values (false: blank)
+const STARTER = () => (randomNew ? { ...BLANK(), ...randomCard() } : BLANK());
 /** Editor state for a fresh card. `starter` remembers it untouched, so leaving it doesn't ask to save. */
 const starterState = () => { const card = STARTER(); return { id: null, card, starter: JSON.stringify(card), warnings: [], renderNotes: [], dirty: false, clean: null }; };
 
@@ -110,7 +111,15 @@ function changed({ now = false, soon = false } = {}) {
   renderTimer = setTimeout(() => { renderTimer = null; render(); }, now ? 0 : 350);
 }
 function updateTitle() {
-  $('#docTitle').textContent = `${state.card.name || 'Untitled'}${state.id ? '' : ' — not saved'}${state.id && isDirty() ? ' — edited' : ''}`;
+  $('#docTitle').textContent = state.card.name || 'Untitled';
+  // saved and unchanged / saved with changes / never saved (edited) / a new card nobody touched yet
+  const [cls, text, tip] = state.id ? (isDirty() ? ['unsaved', 'Unsaved changes', 'Changes since the last save are not in the card library yet. Save (Ctrl+S) keeps them.']
+    : ['saved', 'Saved', 'Everything is saved in the card library.'])
+    : unsaved() ? ['unsaved', 'Not saved', 'This card is not in the card library yet. Save (Ctrl+S) adds it.'] : ['new', 'New card', 'A new card, not in the card library yet.'];
+  const badge = $('#saveState');
+  badge.className = `save-state ${cls}`; badge.textContent = text; badge.title = tip;
+  $('#btnSave').classList.toggle('needs-save', cls === 'unsaved');
+  $('#btnSave').title = cls === 'unsaved' ? `${text}: save to the card library (Ctrl+S)` : 'Save to the card library (Ctrl+S)';
   document.title = `${state.card.name || 'Untitled'} · Card Studio`;
 }
 // ---------- edit history ----------
@@ -177,6 +186,10 @@ function goToStep(i) {
 function updateHistoryUI() {
   const { steps, at } = editHistory;
   $('#btnHistory').disabled = steps.length < 2;
+  const n = steps.length - 1; // edits since the card was opened
+  $('#historyCount').textContent = n > 99 ? '99+' : n;
+  $('#historyCount').hidden = n < 1;
+  $('#btnHistory').setAttribute('aria-label', n ? `Edit history, ${n} step${n === 1 ? '' : 's'}` : 'Edit history');
   $('#historyList').innerHTML = steps.map((s, i) => ({ s, i })).reverse().map(({ s, i }) => `
     <button type="button" class="menu-item history-item${i === at ? ' current' : ''}${i > at ? ' undone' : ''}" data-step="${i}"${i === at ? ' aria-current="step"' : ''}>
       <b>${esc(s.label)}</b><span>${new Date(s.time).toLocaleTimeString()}</span></button>`).join('');
@@ -259,14 +272,44 @@ $('#tokenMake').addEventListener('click', async (e) => {
   toast(`Token started from “${source}”. Add art and save it to keep it.`);
 });
 
-// ---------- symbol palette ----------
-const SYMBOLS = [['w', '{W}'], ['u', '{U}'], ['b', '{B}'], ['r', '{R}'], ['g', '{G}'], ['c', '{C}'], ['x', '{X}'],
-  ['1', '{1}'], ['2', '{2}'], ['3', '{3}'], ['t', '{T}'], ['untap', '{untap}'], ['s', '{S}'], ['wp', '{W/P}'], ['rg', '{R/G}']];
+// ---------- symbol palettes ----------
+// Under the mana cost and under the rules text: a short row of common symbols, and "All symbols" to show every one
+// Card Conjurer draws, by group. A symbol is written as its code's inside: {W/U/P} → 'W/U/P', drawn from wup.svg.
+const symFile = (s) => s.replaceAll('/', '').toLowerCase();
+const symButton = (s, verb) => `<button type="button" data-code="{${s}}" title="${verb} {${s}}"><img src="/symbols/${symFile(s)}.svg" alt="{${s}}" loading="lazy"></button>`;
+const MANA_GROUPS = [
+  ['Colors', ['W', 'U', 'B', 'R', 'G', 'C', 'S']],
+  ['Generic', ['X', 'Y', 'Z', ...Array.from({ length: 21 }, (_, i) => String(i)), 'inf']],
+  ['Hybrid', ['W/U', 'U/B', 'B/R', 'R/G', 'G/W', 'W/B', 'U/R', 'B/G', 'R/W', 'G/U']],
+  ['2 or color', ['2/W', '2/U', '2/B', '2/R', '2/G']],
+  ['Colorless or color', ['C/W', 'C/U', 'C/B', 'C/R', 'C/G']],
+  ['Phyrexian', ['P', 'W/P', 'U/P', 'B/P', 'R/P', 'G/P']],
+  ['Hybrid Phyrexian', ['W/U/P', 'U/B/P', 'B/R/P', 'R/G/P', 'G/W/P', 'W/B/P', 'U/R/P', 'B/G/P', 'R/W/P', 'G/U/P']],
+];
+const RULES_GROUPS = [
+  ['Tap and other', ['T', 'untap', 'E', 'chaos', 'planeswalker', 'tk'], 'dark'],
+  ...MANA_GROUPS,
+  ['Loyalty', ['+0', ...Array.from({ length: 9 }, (_, i) => `+${i + 1}`), ...Array.from({ length: 9 }, (_, i) => `-${i + 1}`)], 'dark'],
+];
+/** Fill palette `el`: the `short` symbols, an All symbols toggle (and `extra` HTML), the `groups` below when shown. */
+function buildPalette(el, { short, groups, verb, extra = '', target }) {
+  el.innerHTML = `<div class="palette-row">${short.map((s) => symButton(s, verb)).join('')}
+    <button type="button" class="palette-more" aria-expanded="false" title="Show every symbol"><span>All symbols</span><span>Fewer</span></button>${extra}</div>
+    <div class="palette-all" hidden>${groups.map(([title, syms, dark]) => `<div class="palette-group${dark ? ' dark' : ''}"><span class="palette-group-title">${title}</span>${syms.map((s) => symButton(s, verb)).join('')}</div>`).join('')}</div>`;
+  el.addEventListener('mousedown', (e) => e.preventDefault()); // keep the caret in the text field
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.classList.contains('palette-more')) {
+      const open = b.getAttribute('aria-expanded') !== 'true';
+      b.setAttribute('aria-expanded', String(open));
+      b.title = open ? 'Show only the common symbols' : 'Show every symbol';
+      el.querySelector('.palette-all').hidden = !open;
+    } else if (b.dataset.code) insertCode(b.dataset.code, target());
+  });
+}
 let lastTextField = form.elements.oracle;
 for (const el of [form.elements.oracle, form.elements.flavor]) el.addEventListener('focus', () => (lastTextField = el));
-$('#palette').innerHTML = SYMBOLS.map(([f, code]) => `<button type="button" data-code="${code}" title="Insert ${code}"><img src="/symbols/${f}.svg" alt="${code}"></button>`).join('')
-  + '<button type="button" class="palette-help" id="btnTextHelp" title="Every symbol and text code: italics, colors, alignment, bullets…">Text codes…</button>';
-$('#palette').addEventListener('mousedown', (e) => e.preventDefault()); // keep the caret in the text field
 /** Insert `code` at the caret of `el` (default: the text field last edited: rules or flavor). */
 function insertCode(code, el = lastTextField) {
   const s = el.selectionStart ?? el.value.length, en = el.selectionEnd ?? s;
@@ -275,26 +318,21 @@ function insertCode(code, el = lastTextField) {
   el.focus();
   el.dispatchEvent(new Event('input', { bubbles: true }));
 }
-$('#palette').addEventListener('click', (e) => {
-  const code = e.target.closest('button')?.dataset.code;
-  if (code) insertCode(code);
-});
-// mana cost: its own row of symbols under the field, always typed into the mana cost
-const MANA_SYMBOLS = [['w', '{W}'], ['u', '{U}'], ['b', '{B}'], ['r', '{R}'], ['g', '{G}'], ['c', '{C}'], ['x', '{X}'],
-  ['1', '{1}'], ['2', '{2}'], ['3', '{3}'], ['4', '{4}'], ['5', '{5}'], ['6', '{6}'], ['7', '{7}'], ['wp', '{W/P}'], ['rg', '{R/G}']];
-$('#manaPalette').innerHTML = MANA_SYMBOLS.map(([f, code]) => `<button type="button" data-code="${code}" title="Add ${code}"><img src="/symbols/${f}.svg" alt="${code}"></button>`).join('');
-$('#manaPalette').addEventListener('mousedown', (e) => e.preventDefault());
-$('#manaPalette').addEventListener('click', (e) => {
-  const code = e.target.closest('button')?.dataset.code;
-  if (code) insertCode(code, form.elements.mana);
-});
+// rules text: symbols go into the rules text; mana cost: into the mana cost
+buildPalette($('#palette'), { verb: 'Insert', target: () => form.elements.oracle, groups: RULES_GROUPS,
+  short: ['W', 'U', 'B', 'R', 'G', 'C', 'X', '1', '2', '3', 'T', 'untap', 'S', 'W/P', 'R/G'],
+  extra: '<button type="button" class="palette-help" id="btnTextHelp" title="Every symbol and text code: italics, colors, alignment, bullets…">Text codes…</button>' });
+buildPalette($('#manaPalette'), { verb: 'Add', target: () => form.elements.mana, groups: MANA_GROUPS,
+  short: ['W', 'U', 'B', 'R', 'G', 'C', 'X', '1', '2', '3', '4', '5', '6', '7', 'W/P', 'R/G'] });
 // Text codes reference (ui/text-help.js): click a code to insert it where the user was typing
 const textHelpDlg = $('#textHelpDlg');
 function openTextHelp() {
   if (!$('#textHelpBody').innerHTML) $('#textHelpBody').innerHTML = textHelpHtml();
   textHelpDlg.showModal();
 }
-$('#btnTextHelp').addEventListener('click', openTextHelp);
+// under the rules text / under the flavor text: the codes picked go into that field
+$('#btnTextHelp').addEventListener('click', () => { lastTextField = form.elements.oracle; openTextHelp(); });
+$('#btnFlavorTextHelp').addEventListener('click', () => { lastTextField = form.elements.flavor; openTextHelp(); });
 $('#menuTextHelp').addEventListener('click', () => { $('#moreMenu').hidePopover(); openTextHelp(); });
 $('#textHelpClose').addEventListener('click', () => textHelpDlg.close());
 $('#textHelpCopy').addEventListener('click', async () => {
@@ -303,7 +341,7 @@ $('#textHelpCopy').addEventListener('click', async () => {
 });
 $('#textHelpBody').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-insert]');
-  if (b) { textHelpDlg.close(); insertCode(b.dataset.insert); return toast(`Inserted ${b.dataset.insert}`); }
+  if (b) { const into = lastTextField; textHelpDlg.close(); insertCode(b.dataset.insert, into); return toast(`Inserted ${b.dataset.insert}`); } // closing returns focus to a field: pick the target first
   if (e.target.closest('[data-insert-example]')) {
     if (form.elements.oracle.value.trim() && !(await confirmModal({ title: 'Replace the rules text?', body: 'The example replaces what is in the rules text field now.', ok: 'Replace' }))) return;
     textHelpDlg.close();
@@ -796,20 +834,26 @@ async function newCard() {
   if (!(await confirmLeave('starting a new card'))) return false;
   state = starterState(); markClean();
   view = 'new'; fillForm(); showNotes(); saveDraft(); render();
+  if (randomNew) showRandomTip();
   return true;
 }
-$('#btnNew').addEventListener('click', newCard);
-// Clear: every field back to its default (empty text, Regular frame, no art or set symbol, collector defaults). The card
-// stays the same card (a saved one is overwritten only on Save) and is no longer linked to an original image.
-$('#btnClear').addEventListener('click', async () => {
-  if (snap(state.card) === snap(BLANK())) return toast('The fields are already at their defaults');
-  const ok = await confirmModal({ title: 'Clear all fields?', ok: 'Clear',
-    body: `Text, frame, art, set symbol and collector info go back to their defaults.${state.card.sourceId ? ' The card is also unlinked from its original card image.' : ''}${state.id ? ' The saved card changes only when you save.' : ''}` });
-  if (!ok) return;
-  state.card = BLANK(); state.warnings = []; state.artNote = ''; state.renderNotes = [];
-  view = 'new';
-  fillForm(); showNotes(); changed({ now: true });
+// After New card with random values: say where to turn them off, until "Don't show again" (settings.json hideRandomTip)
+let hideRandomTip = false;
+function showRandomTip() {
+  if (hideRandomTip) return;
+  const tip = $('#randomTip'), r = $('#btnNew').getBoundingClientRect();
+  tip.hidden = false;
+  tip.style.left = `${Math.max(8, Math.min(r.left, innerWidth - tip.offsetWidth - 8))}px`; // under New card
+  tip.style.top = `${r.bottom + 8}px`;
+}
+const closeRandomTip = () => { $('#randomTip').hidden = true; };
+$('#randomTipClose').addEventListener('click', closeRandomTip);
+$('#randomTipHide').addEventListener('click', () => { hideRandomTip = true; saveSetting('hideRandomTip', true); closeRandomTip(); });
+$('#randomTipOff').addEventListener('click', () => {
+  $('#optRandomNew').checked = false; $('#optRandomNew').dispatchEvent(new Event('change')); // as if unticked in the menu
+  closeRandomTip();
 });
+$('#btnNew').addEventListener('click', newCard);
 /** Save the card in the editor to the library. → true when saved. */
 async function saveEditorCard() {
   const btn = $('#btnSave'); btn.disabled = true;
@@ -818,7 +862,7 @@ async function saveEditorCard() {
     const r = await (await api('/api/cards', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: state.id, card: { ...card, artInfo, cropInfo } }) })).json();
     state.id = r.id; state.clean = sent; state.dirty = isDirty(); updateTitle(); saveDraft(); // edits made while saving stay unsaved
-    toast('Saved to library');
+    toast('Saved to the card library');
     return true;
   } catch (e) { toast(`Save failed: ${e.message}`, 'error'); return false; }
   finally { btn.disabled = false; }
@@ -834,7 +878,7 @@ async function confirmLeave(doing) {
   const name = state.card.name || 'Untitled';
   $('#leaveTitle').textContent = `Save “${name}” first?`;
   $('#leaveBody').textContent = state.id ? `It has changes that aren't saved. They are lost when you go on with ${doing} without saving.`
-    : `This card isn't in the library yet. It is lost when you go on with ${doing} without saving.`;
+    : `This card isn't in the card library yet. It is lost when you go on with ${doing} without saving.`;
   leaveDlg.showModal();
   $('#leaveSave').focus();
   const choice = await new Promise((resolve) => {
@@ -857,11 +901,16 @@ $('#moreMenu').addEventListener('toggle', (e) => { // under its button, right-al
 /** Settings from the workspace (startup, or an imported settings file) into the UI. */
 function applySettings(s) {
   if (s.libView === 'table' || s.libView === 'grid') libView = s.libView;
+  if (typeof s.libSort?.key === 'string' && Math.abs(s.libSort.dir) === 1) libSort = { key: s.libSort.key, dir: s.libSort.dir };
+  if (/^(added|name|size):-?1$/.test(s.artSort || '')) artSort = s.artSort;
   if (Array.isArray(s.libHiddenColumns)) { hiddenCols = new Set(s.libHiddenColumns); applyCols({ save: false }); }
   if (Array.isArray(s.customCardTypes)) customTypes = s.customCardTypes.filter((t) => typeof t === 'string');
   if (Array.isArray(s.customSubtypes)) customSubs = s.customSubtypes.filter((t) => typeof t === 'string');
   if (isToken(s.tokenTemplate)) tokenTemplate = s.tokenTemplate;
   defaultSymbol = typeof s.defaultSetSymbol === 'string' ? s.defaultSetSymbol : null;
+  randomNew = s.randomNewCard !== false;
+  hideRandomTip = s.hideRandomTip === true;
+  $('#optRandomNew').checked = randomNew;
 }
 $('#menuExportAll').addEventListener('click', () => { $('#moreMenu').hidePopover(); saveAs('/api/backup/download'); toast('Preparing the backup ZIP…'); });
 $('#menuExportSettings').addEventListener('click', () => { $('#moreMenu').hidePopover(); saveAs('/api/backup/settings'); });
@@ -960,8 +1009,7 @@ const cellValue = (c, key) => (key === 'template' ? c.template || 'regular' : ke
 function shownCards() {
   const q = $('#libSearch').value.trim().toLowerCase();
   const list = q ? libCards.filter((c) => [c.name, c.mana, c.type, c.oracle, c.flavor, c.pt, ...Object.values(c.footer || {})].join('\n').toLowerCase().includes(q)) : [...libCards];
-  if (libView !== 'table') return list;
-  const { key, dir } = libSort;
+  const { key, dir } = libSort; // one order for grid and table (Sort menu, or a table column header)
   return list.sort((a, b) => {
     const x = cellValue(a, key), y = cellValue(b, key);
     if (!x !== !y) return x ? -1 : 1; // empty values last either way
@@ -971,6 +1019,9 @@ function shownCards() {
 function renderLib() {
   const table = libView === 'table', cards = shownCards();
   setSeg('#libView', libView);
+  $('#libSortSel').hidden = table; // the table sorts by its column headers
+  const sortVal = `${libSort.key}:${libSort.dir}`;
+  if ([...$('#libSortSel').options].some((o) => o.value === sortVal)) $('#libSortSel').value = sortVal;
   $('#libGrid').hidden = table; $('#libTableWrap').hidden = !table;
   for (const b of ['#btnLibCols', '#btnLibExport', '#btnLibImport']) $(b).hidden = !table;
   const empty = libCards.length ? 'No cards match the filter.' : 'No saved cards yet. Start one with <b>New card</b>; <b>Save</b> keeps it here.';
@@ -981,7 +1032,7 @@ function renderLib() {
     $('#libRows').innerHTML = `<tr class="new-row"><td colspan="20"><button type="button" class="btn small" data-new>+ New card</button>${draft ? `<button type="button" class="btn small ghost" data-continue>Continue “${esc(draft)}” (not saved)</button>` : ''}</td></tr>`
       + (cards.length ? cards.map(tableRow).join('') : `<tr><td colspan="20" class="lib-empty">${empty}</td></tr>`);
   } else {
-    $('#libGrid').innerHTML = `<div class="lib-new" role="button" tabindex="0" data-new><span class="blank"><span class="plus">+</span></span><span class="name">New card</span><span class="when">Start from a blank card</span></div>`
+    $('#libGrid').innerHTML = `<div class="lib-new" role="button" tabindex="0" data-new><span class="blank"><span class="plus">+</span></span><span class="name">New card</span><span class="when">${randomNew ? 'Start with random values' : 'Start from a blank card'}</span></div>`
       + (draft ? `<div class="lib-new draft" role="button" tabindex="0" data-continue><span class="blank"><span class="plus">✎</span></span><span class="name">${esc(draft)}</span><span class="when">Not saved · continue editing</span></div>` : '')
       + (cards.length ? cards.map((c) => `
       <div class="lib-item" role="button" tabindex="0" data-id="${c.id}">
@@ -1003,7 +1054,7 @@ function tableCell(c, key) {
   const ph = { name: 'Untitled', 'footer.language': 'EN', 'footer.year': String(new Date().getFullYear()) }[key] || '';
   return `<input ${k} size="1" value="${esc(v)}" placeholder="${ph}" spellcheck="false">`;
 }
-const ART_BADGE = { yes: '<span class="badge ok" title="Has art">Art</span>', missing: '<span class="badge" title="Opened from a card image; its original art is not in the library yet">Missing</span>', none: '<span class="muted">—</span>' };
+const ART_BADGE = { yes: '<span class="badge ok" title="Has art">Art</span>', missing: '<span class="badge" title="Opened from a card image; its original art is not in the art library yet">Missing</span>', none: '<span class="muted">—</span>' };
 const tableRow = (c) => `
   <tr data-id="${c.id}" class="${c.footerOn ? '' : 'footer-off'}">
     <td class="c-check"><input type="checkbox" class="row-check" aria-label="Select ${esc(c.name || 'Untitled')}"></td>
@@ -1026,7 +1077,7 @@ async function deleteCards(ids) {
   const names = ids.map((id) => libCards.find((c) => c.id === id)?.name || 'Untitled');
   const ok = await confirmModal({
     title: ids.length === 1 ? `Delete “${names[0]}”?` : `Delete ${ids.length} cards?`,
-    body: `${ids.length === 1 ? 'The card and its rendered image are' : 'These cards and their rendered images are'} removed from the library. This can't be undone.${ids.length > 1 ? nameList(names) : ''}`,
+    body: `${ids.length === 1 ? 'The card and its rendered image are' : 'These cards and their rendered images are'} removed from the card library. This can't be undone.${ids.length > 1 ? nameList(names) : ''}`,
   });
   if (!ok) return;
   await Promise.all(ids.map((id) => api(`/api/cards/${id}`, { method: 'DELETE' })));
@@ -1260,6 +1311,13 @@ $('#libTable thead').addEventListener('click', (e) => {
   const key = e.target.closest('th[data-sort]')?.dataset.sort;
   if (!key) return;
   libSort = { key, dir: libSort.key === key ? -libSort.dir : key === 'updated' ? -1 : 1 };
+  saveSetting('libSort', libSort);
+  renderLib();
+});
+$('#libSortSel').addEventListener('change', (e) => {
+  const [key, dir] = e.target.value.split(':');
+  libSort = { key, dir: Number(dir) };
+  saveSetting('libSort', libSort);
   renderLib();
 });
 lib.addEventListener('close', () => { if (libSelecting && !libSelected.size) libSelecting = false; });
@@ -1404,6 +1462,8 @@ async function openArtLibrary() {
     }
     artItems = items;
     artRanked = !!ranked;
+    $('#artSortSel').querySelector('[value="score:-1"]').hidden = !artRanked; // "Most similar" only when ranked for a card
+    $('#artSortSel').value = artRanked ? 'score:-1' : artSort;
     $('#artLibTitle').textContent = artPicking ? 'Choose art' : 'Art library';
     $('#artLibSub').textContent = !artPicking ? ''
       : c.sourceId ? `Sorted by similarity to “${c.name || 'the opened card'}”. Click art to use it on the card (the eye shows it first).`
@@ -1417,15 +1477,18 @@ async function openArtLibrary() {
 }
 // Search: every word must appear in the art's name or in the name of a card that uses it.
 let artRanked = false, artUsers = new Map();
+let artSort = 'added:-1'; // settings.json artSort; picking art for a card opened from an image starts on "Most similar"
+const ART_SORT_VALUE = { added: (i) => i.added || '', name: (i) => i.name || '', size: (i) => (i.width || 0) * (i.height || 0), score: (i) => i.score ?? -1 };
 const artShown = () => {
   const words = $('#artSearch').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return artItems;
-  return artItems.filter((i) => { const hay = [i.name, ...(artUsers.get(i.id) || [])].join(' ').toLowerCase(); return words.every((w) => hay.includes(w)); });
+  const list = words.length ? artItems.filter((i) => { const hay = [i.name, ...(artUsers.get(i.id) || [])].join(' ').toLowerCase(); return words.every((w) => hay.includes(w)); }) : [...artItems];
+  const [key, d] = $('#artSortSel').value.split(':'), dir = Number(d), val = ART_SORT_VALUE[key] || ART_SORT_VALUE.added;
+  return list.sort((a, b) => { const x = val(a), y = val(b); return dir * (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: 'base' })); });
 };
 function renderArtGrid() {
   const c = state.card, items = artShown(), q = $('#artSearch').value.trim();
   $('#artGrid').innerHTML = items.length ? items.map((i, k) => {
-    const best = artRanked && !q && k === 0 && i.score >= 0.5, users = artUsers.get(i.id) || [];
+    const best = artRanked && !q && k === 0 && i.score >= 0.5 && $('#artSortSel').value === 'score:-1', users = artUsers.get(i.id) || [];
     return `
       <div class="lib-item art-item${i.id === c.artId ? ' current' : ''}" role="button" tabindex="0" data-id="${i.id}">
         <img src="${i.thumb}" alt="" loading="lazy">
@@ -1441,6 +1504,10 @@ function renderArtGrid() {
   updateArtSel();
 }
 $('#artSearch').addEventListener('input', renderArtGrid);
+$('#artSortSel').addEventListener('change', (e) => {
+  if (e.target.value !== 'score:-1') { artSort = e.target.value; saveSetting('artSort', artSort); }
+  renderArtGrid();
+});
 $('#artSearch').addEventListener('keydown', (e) => { if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.target.value = ''; renderArtGrid(); } });
 
 // Delete art. Without a prompt when no card uses it; otherwise a modal lists the cards that do.
@@ -1821,6 +1888,27 @@ batchDrop.addEventListener('dragover', (e) => e.preventDefault());
 batchDrop.addEventListener('drop', (e) => { e.preventDefault(); batchDragDepth = 0; batchDrop.classList.remove('dragging'); addBatchFiles(e.dataTransfer.files); });
 window.addEventListener('beforeunload', (e) => { if (batchRunning || artRun) e.preventDefault(); });
 
+// New cards: random values or blank (the More menu)
+$('#optRandomNew').addEventListener('change', (e) => {
+  randomNew = e.target.checked;
+  saveSetting('randomNewCard', randomNew);
+  toast(randomNew ? 'New cards start with random values' : 'New cards start blank');
+});
+
+// ---------- library windows: a click outside closes them, like Esc ----------
+// Only when the press also started outside (a text selection dragged out of the window doesn't close it). Goes through
+// the dialog's cancel event, so a window that is busy (or resolves a choice on cancel) handles it as it does Esc.
+for (const dlg of document.querySelectorAll('dialog.library')) {
+  const outside = (e) => { const r = dlg.getBoundingClientRect(); return e.target === dlg && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); };
+  let pressedOutside = false;
+  dlg.addEventListener('pointerdown', (e) => { pressedOutside = outside(e); });
+  dlg.addEventListener('click', (e) => {
+    if (!pressedOutside || !outside(e)) return;
+    pressedOutside = false;
+    if (dlg.dispatchEvent(new Event('cancel', { cancelable: true }))) dlg.close();
+  });
+}
+
 // ---------- draft persistence + keyboard ----------
 const saveDraft = () => localStorage.setItem('card-studio-draft', JSON.stringify(state));
 window.addEventListener('keydown', (e) => {
@@ -1833,7 +1921,7 @@ window.addEventListener('beforeunload', saveDraft);
   try { config = await (await api('/api/config')).json(); } catch (e) { status(esc(`Server not reachable: ${e.message}`), 'error'); }
   await Promise.all([loadSymbols(), loadUsedSubtypes()]);
   try { applySettings(await (await api('/api/settings')).json()); } catch {} // defaults
-  try { const d = JSON.parse(localStorage.getItem('card-studio-draft') || 'null'); if (d?.card) state = { warnings: [], renderNotes: [], ...d, card: { ...BLANK(), ...d.card } }; } catch {}
+  try { const d = JSON.parse(localStorage.getItem('card-studio-draft') || 'null'); if (d?.card) state = { warnings: [], renderNotes: [], ...d, card: { ...BLANK(), ...d.card } }; else state = starterState(); } catch {} // no draft: a new card, now that the settings say random or blank
   view = state.card.sourceId ? 'split' : 'new';
   fillForm(); showNotes(); render();
   openLibrary(); // the app opens on the card library; its first tile starts a new card

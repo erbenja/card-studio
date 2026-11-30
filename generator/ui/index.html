@@ -10,26 +10,31 @@
 <body>
   <header class="topbar">
     <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Card Studio</div>
-    <div class="doc-title" id="docTitle">New card</div>
+    <div class="doc-head">
+      <div class="doc-title" id="docTitle">New card</div>
+      <span class="save-state" id="saveState" role="status"></span>
+    </div>
     <nav class="actions">
-      <button id="btnNew" class="btn icon new" title="New card" aria-label="New card"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+      <button id="btnNew" class="btn new" title="Start a new card">New card</button>
       <button id="btnOpen" class="btn ghost" title="Pick images of existing cards. Their text is read (OCR) and each becomes an editable card here, paired with its art from the art library. One image opens in the editor; several are processed and saved as a batch. Drop images on this button to recreate them as a batch.">Recreate from image</button>
       <button id="btnBatch" class="btn ghost small batch-chip" title="Show the batch in progress" hidden>Batch</button>
       <span class="sep"></span>
       <div class="btn-group" role="group" aria-label="Libraries">
-        <button id="btnLibrary" class="btn ghost" title="Saved cards">Cards</button>
+        <button id="btnLibrary" class="btn ghost" title="Card library: your saved cards">Cards</button>
         <button id="btnArtLibrary" class="btn ghost" title="Original art you can pair with cards">Art library</button>
       </div>
       <span class="sep"></span>
-      <button id="btnHistory" class="btn ghost icon" popovertarget="historyMenu" title="History of this card's edits: click a step to go back to it (Ctrl+Z / Ctrl+Shift+Z outside text fields)" aria-label="Edit history" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 8a5.4 5.4 0 1 0 1.6-3.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M1.8 2.4v3.1h3.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 5v3.2l2.2 1.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="btnHistory" class="btn ghost icon" popovertarget="historyMenu" title="History of this card's edits: click a step to go back to it (Ctrl+Z / Ctrl+Shift+Z outside text fields)" aria-label="Edit history" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 8a5.4 5.4 0 1 0 1.6-3.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M1.8 2.4v3.1h3.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 5v3.2l2.2 1.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="history-count" id="historyCount" aria-hidden="true" hidden></span></button>
       <div class="menu history-menu" id="historyMenu" popover>
         <div class="history-head"><b>Edit history</b><span>this card, since it was opened</span></div>
         <div class="history-list" id="historyList"></div>
       </div>
       <button id="btnSave" class="btn">Save</button>
       <button id="btnDownload" class="btn primary">Download PNG</button>
-      <button id="btnMore" class="btn ghost icon more" popovertarget="moreMenu" title="More" aria-label="More"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="8" r="1.6" fill="currentColor"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/><circle cx="13" cy="8" r="1.6" fill="currentColor"/></svg></button>
+      <button id="btnMore" class="btn ghost icon more" popovertarget="moreMenu" title="Settings and more" aria-label="Settings and more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2.6h3.4l.5 2.6a7.6 7.6 0 0 1 1.9 1.1l2.5-.9 1.7 2.9-2 1.7a7.7 7.7 0 0 1 0 2.2l2 1.7-1.7 2.9-2.5-.9a7.6 7.6 0 0 1-1.9 1.1l-.5 2.6h-3.4l-.5-2.6a7.6 7.6 0 0 1-1.9-1.1l-2.5.9-1.7-2.9 2-1.7a7.7 7.7 0 0 1 0-2.2l-2-1.7 1.7-2.9 2.5.9a7.6 7.6 0 0 1 1.9-1.1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></button>
       <div class="menu" id="moreMenu" popover>
+        <label class="menu-item menu-check"><input type="checkbox" id="optRandomNew" checked><b>Random values for new cards</b><span>Random name, cost, type and text. Off: new cards start blank</span></label>
+        <div class="menu-sep"></div>
         <button type="button" class="menu-item" id="menuExportAll"><b>Export everything</b><span>One ZIP: settings, all cards, the art library, uploaded images and rendered cards</span></button>
         <button type="button" class="menu-item" id="menuExportSettings"><b>Export settings</b><span>Preferences, table columns, your card types and subtypes, as a JSON file</span></button>
         <button type="button" class="menu-item" id="menuImportSettings"><b>Import settings…</b><span>Load a settings file exported from Card Studio</span></button>
@@ -118,6 +123,7 @@
           <span>Flavor text</span>
           <textarea name="flavor" rows="2" class="italic" placeholder="&quot;A quote, or a line of story.&quot;"></textarea>
         </label>
+        <div class="palette"><div class="palette-row"><button type="button" class="palette-help" id="btnFlavorTextHelp" title="Every text code (italics, colors, alignment…), inserted into the flavor text">Text codes…</button></div></div>
         <div class="field">
           <span class="row between">Text size <button type="button" class="linklike" id="btnRulesSizeReset" hidden>Reset to 100%</button></span>
           <div class="slider-row">
@@ -209,7 +215,6 @@
     <!-- ================= preview ================= -->
     <section class="stage" id="stage">
       <div class="stage-bar">
-        <button type="button" class="btn small ghost" id="btnClear" title="Reset every field to its default: empty text, Regular frame, no art, default collector info">Clear fields</button>
         <button type="button" class="btn small ghost" id="btnUnlink" hidden title="Stop using the original card image: keep only the new card">Unlink from original</button>
         <div class="segmented small" id="viewSeg" hidden>
           <button type="button" data-value="new">New</button>
@@ -399,12 +404,20 @@
   <dialog class="library" id="library">
     <div class="lib-top"><!-- title row + selection bar, both stay at the top while the list scrolls -->
     <div class="lib-head">
-      <h2>Library</h2>
+      <h2>Card library</h2>
       <div class="segmented small" id="libView" role="radiogroup" aria-label="View">
         <button type="button" data-value="grid" role="radio" title="Card images">Grid</button>
         <button type="button" data-value="table" role="radio" title="Card data in a table, editable in place">Table</button>
       </div>
       <input type="search" class="lib-search" id="libSearch" placeholder="Filter cards…" aria-label="Filter cards" autofocus>
+      <select class="lib-sort" id="libSortSel" aria-label="Sort cards" title="Sort cards">
+        <option value="updated:-1">Last edited</option><option value="updated:1">Oldest edit</option>
+        <option value="name:1">Name A–Z</option><option value="name:-1">Name Z–A</option>
+        <option value="mana:1">Mana cost</option><option value="type:1">Type</option>
+        <option value="template:1">Frame</option><option value="footer.rarity:1">Rarity</option>
+        <option value="footer.number:1">Collector number</option><option value="footer.set:1">Set</option>
+        <option value="footer.artist:1">Artist</option>
+      </select>
       <button class="btn" id="btnLibCols" popovertarget="libColsMenu" title="Choose which columns the table shows" hidden>Columns</button>
       <div class="cols-menu" id="libColsMenu" popover>
         <div class="cols-list" id="libColsList"></div>
@@ -413,7 +426,7 @@
       <span class="grow"></span>
       <div class="row gap">
         <button class="btn" id="btnLibExport" title="Download every card's data (the table) as a CSV file for a spreadsheet" hidden>Export CSV</button>
-        <button class="btn" id="btnLibImport" title="Update cards from a CSV file: rows are paired with saved cards by id or name" hidden>Import CSV…</button>
+        <button class="btn" id="btnLibImport" title="Update cards from a CSV file: rows are paired with saved cards by id or name" hidden>Import CSV</button>
         <input type="file" id="fileLibImport" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden>
         <button class="btn" id="btnLibSelect" title="Select cards to download or delete">Select</button>
         <button class="btn" id="btnLibZip" title="Download every saved card as PNGs in one ZIP">Download all (ZIP)</button>
@@ -458,6 +471,12 @@
         <p class="lib-sub" id="artLibSub">Original art, kept here to pair with cards.</p>
       </div>
       <input type="search" class="lib-search" id="artSearch" placeholder="Search art or card names…" aria-label="Search art by its name or the cards that use it">
+      <select class="lib-sort" id="artSortSel" aria-label="Sort art" title="Sort art">
+        <option value="score:-1" hidden>Most similar</option>
+        <option value="added:-1">Recently added</option><option value="added:1">Oldest added</option>
+        <option value="name:1">Name A–Z</option><option value="name:-1">Name Z–A</option>
+        <option value="size:-1">Largest</option><option value="size:1">Smallest</option>
+      </select>
       <span class="grow"></span>
       <div class="row gap">
         <button class="btn" id="btnArtSelect" title="Select art to download or delete">Select</button>
@@ -511,6 +530,15 @@
   </dialog>
 
   <div class="toast" id="toast" role="status"></div>
+  <div class="tip" id="randomTip" role="status" hidden>
+    <button type="button" class="tip-close" id="randomTipClose" aria-label="Close" title="Close">✕</button>
+    <b>Filled with random values</b>
+    <p>Change this in the <b>settings</b> menu.</p>
+    <div class="row gap">
+      <button type="button" class="btn small" id="randomTipOff">Turn off now</button>
+      <button type="button" class="btn small ghost" id="randomTipHide">Don't show again</button>
+    </div>
+  </div>
   <script type="module" src="/ui/app.js"></script>
 </body>
 </html>
