@@ -295,7 +295,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 #library > .lib-top { flex: none; }
 #library > .lib-grid, #library > .lib-table-wrap { flex: 1; min-height: 0; overflow: auto; }
 .lib-table-wrap { padding: 0 18px 18px; overflow-x: auto; }
-.lib-table { margin-top: 12px; }
 .lib-table thead th { z-index: 2; box-shadow: 0 1px 0 var(--line); }
 .lib-table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: 13px; }
 .lib-table th { position: sticky; top: 0; background: var(--panel); text-align: left; font-weight: 600; font-size: 12px; color: var(--muted);
@@ -318,6 +317,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .lib-table input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; margin: 6px 4px; cursor: pointer; }
 .lib-table .c-check { width: 28px; }
 .lib-table .c-open { width: 30px; padding: 2px 0; }
+/* the select checkbox and the open button stay at the left edge while the table scrolls sideways */
+.lib-table :is(td, th):is(.c-check, .c-open) { position: sticky; z-index: 1; background: var(--panel); }
+.lib-table :is(td, th).c-check { left: 0; box-shadow: -18px 0 0 var(--panel); } /* covers the wrap's left padding, where scrolled cells would show */
+.lib-table :is(td, th).c-open { left: var(--sticky-open, 34px); box-shadow: 1px 0 0 var(--line); }
+.lib-table thead th:is(.c-check, .c-open) { z-index: 3; } /* above the other headers, which stick to the top */
+.lib-table tr:hover td:is(.c-check, .c-open) { background: #23242a; }
+.lib-table tr.selected td:is(.c-check, .c-open) { background: #2c2716; }
 .lib-table .row-open { border: 0; background: none; color: var(--muted); cursor: pointer; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; padding: 0; }
 .lib-table .row-open svg { width: 17px; height: 17px; }
 .lib-table .row-open:hover, .lib-table .row-open:focus-visible { color: var(--accent); background: #2c2716; }
@@ -513,9 +519,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .lib-new.draft .plus { font-size: 34px; color: var(--muted); }
 .lib-new .name { display: block; margin-top: 6px; font-size: 13px; font-weight: 600; }
 .lib-new .when { display: block; font-size: 11.5px; color: var(--muted); }
-.lib-table .new-row td { padding: 8px 4px; }
-.lib-table .new-row .btn + .btn { margin-left: 8px; }
-.lib-table .new-row:hover td { background: none; }
+.lib-table-new { display: flex; gap: 8px; padding: 12px 18px; flex: none; } /* New card above the table */
 
 /* art viewer */
 .art-viewer { width: min(1100px, 94vw); height: min(900px, 92vh); border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); padding: 0; flex-direction: column; }

@@ -427,7 +427,7 @@
       <button class="btn" id="btnLibCols" popovertarget="libColsMenu" title="Choose which columns the table shows" hidden>Columns</button>
       <div class="cols-menu" id="libColsMenu" popover>
         <div class="cols-list" id="libColsList"></div>
-        <div class="row gap cols-foot"><button class="btn small ghost" id="btnLibColsAll">Show all</button></div>
+        <div class="row gap cols-foot"><button class="btn small ghost" id="btnLibColsAll">Show all</button><button class="btn small ghost" id="btnLibColsNone" title="Hide every column except the name">Hide all</button></div>
       </div>
       <span class="grow"></span>
       <div class="row gap">
@@ -450,6 +450,7 @@
     </div>
     </div>
     <div class="lib-grid" id="libGrid"></div>
+    <div class="lib-table-new" id="libTableNew" hidden></div>
     <div class="lib-table-wrap" id="libTableWrap" hidden>
       <table class="lib-table" id="libTable">
         <thead><tr>

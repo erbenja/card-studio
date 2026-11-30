@@ -19,6 +19,9 @@
   kept. After **New card** with random values, a short note says where to turn them off, with **Turn off now** and
   **Don't show again**.
 - Card library, Art library and the other library windows: clicking outside the window closes it, like Esc.
+- Card library, table view: the select checkbox and the open (eye) button stay at the left edge while the table
+  scrolls sideways, and **+ New card** sits above the column headers, where it stays while the rows scroll.
+  **Columns**: **Hide all** hides every column except the name, which can't be hidden.
 - Collector info: **Holo stamp** (rare and mythic cards) — **Blank** (as before) or **With design**, the foil pattern in
   the oval under the text box. Also in the Card library table (a **Holo stamp** column), bulk **Edit** and CSV
   export/import (`holo stamp`: blank or design). The field keeps its place for other rarities, so nothing moves.

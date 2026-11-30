@@ -913,7 +913,7 @@ function applySettings(s) {
   if (s.libView === 'table' || s.libView === 'grid') libView = s.libView;
   if (typeof s.libSort?.key === 'string' && Math.abs(s.libSort.dir) === 1) libSort = { key: s.libSort.key, dir: s.libSort.dir };
   if (/^(added|name|size):-?1$/.test(s.artSort || '')) artSort = s.artSort;
-  if (Array.isArray(s.libHiddenColumns)) { hiddenCols = new Set(s.libHiddenColumns); applyCols({ save: false }); }
+  if (Array.isArray(s.libHiddenColumns)) { hiddenCols = new Set(s.libHiddenColumns.filter((c) => c !== 'name')); applyCols({ save: false }); }
   if (Array.isArray(s.customCardTypes)) customTypes = s.customCardTypes.filter((t) => typeof t === 'string');
   if (Array.isArray(s.customSubtypes)) customSubs = s.customSubtypes.filter((t) => typeof t === 'string');
   if (isToken(s.tokenTemplate)) tokenTemplate = s.tokenTemplate;
@@ -1034,15 +1034,17 @@ function renderLib() {
   $('#libSortSel').hidden = table; // the table sorts by its column headers
   const sortVal = `${libSort.key}:${libSort.dir}`;
   if ([...$('#libSortSel').options].some((o) => o.value === sortVal)) $('#libSortSel').value = sortVal;
-  $('#libGrid').hidden = table; $('#libTableWrap').hidden = !table;
+  $('#libGrid').hidden = table; $('#libTableWrap').hidden = $('#libTableNew').hidden = !table;
   for (const b of ['#btnLibCols', '#btnLibExport', '#btnLibImport']) $(b).hidden = !table;
   const empty = libCards.length ? 'No cards match the filter.' : 'No saved cards yet. Start one with <b>New card</b>; <b>Save</b> keeps it here.';
   // the library is where the app opens: a blank card to start a new one, and the card left in the editor if unsaved
   const draft = unsaved() && !state.id ? state.card.name || 'Untitled' : null;
   if (table) {
     for (const th of $('#libTable').querySelectorAll('th[data-sort]')) th.setAttribute('aria-sort', th.dataset.sort === libSort.key ? (libSort.dir > 0 ? 'ascending' : 'descending') : 'none');
-    $('#libRows').innerHTML = `<tr class="new-row"><td colspan="20"><button type="button" class="btn small" data-new>+ New card</button>${draft ? `<button type="button" class="btn small ghost" data-continue>Continue “${esc(draft)}” (not saved)</button>` : ''}</td></tr>`
-      + (cards.length ? cards.map(tableRow).join('') : `<tr><td colspan="20" class="lib-empty">${empty}</td></tr>`);
+    // New card (and an unsaved draft) above the table, where it stays while the rows scroll
+    $('#libTableNew').innerHTML = `<button type="button" class="btn small" data-new>+ New card</button>${draft ? `<button type="button" class="btn small ghost" data-continue>Continue “${esc(draft)}” (not saved)</button>` : ''}`;
+    $('#libRows').innerHTML = (cards.length ? cards.map(tableRow).join('') : `<tr><td colspan="20" class="lib-empty">${empty}</td></tr>`);
+    requestAnimationFrame(() => $('#libTable').style.setProperty('--sticky-open', `${$('#libTable th.c-check').offsetWidth}px`)); // the open column sticks right after the checkbox
   } else {
     $('#libGrid').innerHTML = `<div class="lib-new" role="button" tabindex="0" data-new><span class="blank"><span class="plus">+</span></span><span class="name">New card</span><span class="when">${randomNew ? 'Start with random values' : 'Start from a blank card'}</span></div>`
       + (draft ? `<div class="lib-new draft" role="button" tabindex="0" data-continue><span class="blank"><span class="plus">✎</span></span><span class="name">${esc(draft)}</span><span class="when">Not saved · continue editing</span></div>` : '')
@@ -1172,9 +1174,10 @@ function applyCols({ save = true } = {}) {
   $('#btnLibCols').textContent = n ? `Columns (${TABLE_COLS.length - n}/${TABLE_COLS.length})` : 'Columns';
 }
 $('#libColsList').style.gridTemplateRows = `repeat(${Math.ceil(TABLE_COLS.length / 2)}, auto)`;
-$('#libColsList').innerHTML = TABLE_COLS.map(({ col, label }) => `<label><input type="checkbox" value="${col}"> ${esc(label)}</label>`).join('');
+$('#libColsList').innerHTML = TABLE_COLS.map(({ col, label }) => `<label${col === 'name' ? ' title="The name is always shown"' : ''}><input type="checkbox" value="${col}"${col === 'name' ? ' disabled' : ''}> ${esc(label)}</label>`).join('');
 $('#libColsList').addEventListener('change', (e) => { hiddenCols[e.target.checked ? 'delete' : 'add'](e.target.value); applyCols(); });
 $('#btnLibColsAll').addEventListener('click', () => { hiddenCols.clear(); applyCols(); });
+$('#btnLibColsNone').addEventListener('click', () => { hiddenCols = new Set(TABLE_COLS.map((c) => c.col).filter((c) => c !== 'name')); applyCols(); }); // the name stays
 $('#libColsMenu').addEventListener('toggle', (e) => { // place it under its button
   if (e.newState !== 'open') return;
   const r = $('#btnLibCols').getBoundingClientRect(), m = $('#libColsMenu');
