@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.1.0 — 2026-11-30
 
 ### Added
 - Mana cost: a row of common mana symbols under the field; click one to add it to the cost. The symbols under the
@@ -16,14 +16,13 @@
 - Flavor text: its own **Text codes…** button under the field; codes picked from it go into the flavor text, and codes
   picked from the one under the rules text (and the symbols there) go into the rules text.
 - Settings (gear) menu: **Random values for new cards** (on by default). Off: a new card starts blank. The choice is
-  kept. After **New card** with random values, a short note says where to turn them off, with **Turn off now** and
-  **Don't show again**.
+  kept. After **New card** with random values, a one-time tip says where to turn them off, with **Turn off now**.
 - Card library, Art library and the other library windows: clicking outside the window closes it, like Esc.
 - Tips for new users: on first launch a welcome offers a one-minute **tour** of the editor, and the first time you meet
   a feature (table view, Art library, set symbols, batch import, selecting cards, edit history, holo stamp, comparing with
   the original) a short tip points at it, once. Settings menu: **Show tips**, **Take the tour**, **Show all tips again**.
 - Card library, table view: the select checkbox and the open (eye) button stay at the left edge while the table
-  scrolls sideways, and **+ New card** sits above the column headers, where it stays while the rows scroll.
+  scrolls sideways, and **New card** sits above the column headers, where it stays while the rows scroll.
   **Columns**: **Hide all** hides every column except the name, which can't be hidden.
 - Collector info: **Holo stamp** (rare and mythic cards) — **Blank** (as before) or **With design**, the foil pattern in
   the oval under the text box. Also in the Card library table (a **Holo stamp** column), bulk **Edit** and CSV
@@ -46,9 +45,9 @@
 - **Recreate from image** is now **Import card image** (the batch window: **Import card images**).
 - Buttons **Edit** (selected cards), **Add art**, **Import card image**, **Import CSV**, **Upload set** and
   **Choose images or ZIP** no longer end in "…".
-- Cards library: grid and table view open at the same size, so switching between them no longer resizes the window.
+- Card library: grid and table view open at the same size, so switching between them no longer resizes the window.
   The Art library opens at that size too.
-- Cards library is now titled **Card library**, and messages about saving say "card library" (art messages say
+- The saved cards window is now titled **Card library**, and messages about saving say "card library" (art messages say
   "art library").
 
 ### Removed
@@ -65,7 +64,7 @@
 - Card library, table view: the column headers stay at the top while the rows scroll.
 - Set symbol: the default symbol's preview shows the four-pointed star the card actually uses, in the card's rarity
   colors (the picker shows all four rarities), instead of a five-pointed ★.
-- Cards and Art library: while selecting, the bar with the count and the **Edit** / **Download** / **Delete** buttons
+- Card library and Art library: while selecting, the bar with the count and the **Edit** / **Download** / **Delete** buttons
   stays at the top of the window when the list is scrolled.
 - Token frame: with **Full art**, the **Token frame** and **Text box** dropdowns line up in the sidebar.
 
