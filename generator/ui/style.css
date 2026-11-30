@@ -46,6 +46,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn.primary:hover { background: #e6b358; }
 .btn.ghost { background: transparent; }
 .btn.small { padding: 4px 9px; font-size: 13px; }
+.btn:has(> .ico) { display: inline-flex; align-items: center; gap: 6px; } /* icon before the label */
+.btn > .ico { width: 15px; height: 15px; flex: none; }
+.btn.small > .ico { width: 13px; height: 13px; }
 .btn.icon { padding: 0; width: 34px; height: 34px; display: inline-grid; place-items: center; }
 .btn.icon svg { width: 16px; height: 16px; }
 .btn.new { background: #18803f; border-color: #1f9a4d; color: #fff; font-weight: 600; } /* green, white text (5:1) */

@@ -37,6 +37,8 @@
   next time.
 
 ### Changed
+- Buttons that rename, download, export or import now show an icon before their label (**Download PNG**,
+  **Import card image**, **Export CSV** / **Import CSV**, the library downloads, **Rename** in the art viewer).
 - Top bar: the green **+** is now a **New card** button.
 - Top bar: the **⋯** menu button is now a gear (settings and more).
 - Top bar: a colored badge by the card name shows whether the card is saved: **Saved** (green), **Unsaved changes** or

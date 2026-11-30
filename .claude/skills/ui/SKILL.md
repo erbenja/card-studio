@@ -33,6 +33,9 @@ that changes length, a list that grows: the rest of the screen stays where it wa
 ## 2. Labels and naming
 
 - Button labels have **no trailing "…"**: "Upload set", "Import CSV", "Choose images or ZIP".
+- Buttons that rename, download, export or import carry an icon before the label, from the sprite at the top of
+  `index.html`: `<svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>` (`i-download`, `i-export`,
+  `i-import`, `i-rename`). Don't set such a button's `textContent` from code (it drops the icon); keep its label fixed.
 - Name things by what the user gets, in the same words everywhere: **Card library** and **Art library** (never just
   "library" when it could be either), **New card**, **Import card image**. When renaming, update every mention: buttons,
   tooltips, toasts, confirm dialogs, empty states, README, changelog.

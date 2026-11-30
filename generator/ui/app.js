@@ -1038,7 +1038,7 @@ function renderLib() {
   if (table) {
     for (const th of $('#libTable').querySelectorAll('th[data-sort]')) th.setAttribute('aria-sort', th.dataset.sort === libSort.key ? (libSort.dir > 0 ? 'ascending' : 'descending') : 'none');
     // New card (and an unsaved draft) above the table, where it stays while the rows scroll
-    $('#libTableNew').innerHTML = `<button type="button" class="btn small" data-new>+ New card</button>${draft ? `<button type="button" class="btn small ghost" data-continue>Continue “${esc(draft)}” (not saved)</button>` : ''}`;
+    $('#libTableNew').innerHTML = `<button type="button" class="btn small" data-new><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>New card</button>${draft ? `<button type="button" class="btn small ghost" data-continue>Continue “${esc(draft)}” (not saved)</button>` : ''}`;
     $('#libRows').innerHTML = (cards.length ? cards.map(tableRow).join('') : `<tr><td colspan="20" class="lib-empty">${empty}</td></tr>`);
     requestAnimationFrame(() => $('#libTable').style.setProperty('--sticky-open', `${$('#libTable th.c-check').offsetWidth}px`)); // the open column sticks right after the checkbox
   } else {
@@ -1454,7 +1454,6 @@ function updateArtSel() {
   const n = artSelected.size;
   $('#artSelCount').textContent = `${n} selected`;
   $('#btnArtSelDel').disabled = $('#btnArtSelZip').disabled = !n;
-  $('#btnArtSelZip').textContent = n > 1 ? 'Download (ZIP)' : 'Download';
   { const shown = artShown(); $('#btnArtSelAll').textContent = shown.length && shown.every((i) => artSelected.has(i.id)) ? 'Select none' : 'Select all'; }
   for (const el of $('#artGrid').querySelectorAll('.art-item')) {
     el.classList.toggle('selected', artSelected.has(el.dataset.id));

@@ -8,6 +8,14 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 28%22%3E%3Crect width=%2220%22 height=%2228%22 rx=%223%22 fill=%22%23d9a441%22/%3E%3C/svg%3E">
 </head>
 <body>
+  <!-- button icons: <svg class="ico"><use href="#i-…"/></svg> before the label -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-download" viewBox="0 0 16 16"><path d="M8 2.5v7.5M4.8 7 8 10.2 11.2 7M3 13.2h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-export" viewBox="0 0 16 16"><path d="M5.5 6.5H4.2a1 1 0 0 0-1 1v5.3a1 1 0 0 0 1 1h7.6a1 1 0 0 0 1-1V7.5a1 1 0 0 0-1-1h-1.3M8 10V2.4M5.4 5 8 2.4 10.6 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-import" viewBox="0 0 16 16"><path d="M5.5 6.5H4.2a1 1 0 0 0-1 1v5.3a1 1 0 0 0 1 1h7.6a1 1 0 0 0 1-1V7.5a1 1 0 0 0-1-1h-1.3M8 2.4V10M5.4 7.4 8 10l2.6-2.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-rename" viewBox="0 0 16 16"><path d="M10.6 2.6 13.4 5.4 6 12.8H3.2V10ZM9 4.2 11.8 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
   <header class="topbar">
     <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Card Studio</div>
     <div class="doc-head">
@@ -16,7 +24,7 @@
     </div>
     <nav class="actions">
       <button id="btnNew" class="btn new" title="Start a new card">New card</button>
-      <button id="btnOpen" class="btn ghost" title="Pick images of existing cards. Their text is read (OCR) and each becomes an editable card here, paired with its art from the art library. One image opens in the editor; several are processed and saved as a batch. Drop images on this button to import them as a batch.">Import card image</button>
+      <button id="btnOpen" class="btn ghost" title="Pick images of existing cards. Their text is read (OCR) and each becomes an editable card here, paired with its art from the art library. One image opens in the editor; several are processed and saved as a batch. Drop images on this button to import them as a batch."><svg class="ico" aria-hidden="true"><use href="#i-import"/></svg>Import card image</button>
       <button id="btnBatch" class="btn ghost small batch-chip" title="Show the batch in progress" hidden>Batch</button>
       <span class="sep"></span>
       <div class="btn-group" role="group" aria-label="Libraries">
@@ -30,7 +38,7 @@
         <div class="history-list" id="historyList"></div>
       </div>
       <button id="btnSave" class="btn">Save</button>
-      <button id="btnDownload" class="btn primary">Download PNG</button>
+      <button id="btnDownload" class="btn primary"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Download PNG</button>
       <button id="btnMore" class="btn ghost icon more" popovertarget="moreMenu" title="Settings and more" aria-label="Settings and more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2.6h3.4l.5 2.6a7.6 7.6 0 0 1 1.9 1.1l2.5-.9 1.7 2.9-2 1.7a7.7 7.7 0 0 1 0 2.2l2 1.7-1.7 2.9-2.5-.9a7.6 7.6 0 0 1-1.9 1.1l-.5 2.6h-3.4l-.5-2.6a7.6 7.6 0 0 1-1.9-1.1l-2.5.9-1.7-2.9 2-1.7a7.7 7.7 0 0 1 0-2.2l-2-1.7 1.7-2.9 2.5.9a7.6 7.6 0 0 1 1.9-1.1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></button>
       <div class="menu" id="moreMenu" popover>
         <label class="menu-item menu-check"><input type="checkbox" id="optRandomNew" checked><b>Random values for new cards</b><span>Random name, cost, type and text. Off: new cards start blank</span></label>
@@ -375,8 +383,8 @@
         <input id="avNameInput" maxlength="200" aria-label="Art name" hidden>
       </div>
       <div class="row gap">
-        <button class="btn" id="avRename" title="Rename this art (cards using it show the new name)">Rename</button>
-        <button class="btn" id="avDownload" title="Download the original file">Download</button>
+        <button class="btn" id="avRename" title="Rename this art (cards using it show the new name)"><svg class="ico" aria-hidden="true"><use href="#i-rename"/></svg>Rename</button>
+        <button class="btn" id="avDownload" title="Download the original file"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Download</button>
         <button class="btn" id="avUse">Use on current card</button>
         <button class="btn danger" id="avDelete">Delete</button>
         <button class="btn ghost" id="avClose">Close</button>
@@ -434,11 +442,11 @@
       </div>
       <span class="grow"></span>
       <div class="row gap">
-        <button class="btn" id="btnLibExport" title="Download every card's data (the table) as a CSV file for a spreadsheet" hidden>Export CSV</button>
-        <button class="btn" id="btnLibImport" title="Update cards from a CSV file: rows are paired with saved cards by id or name" hidden>Import CSV</button>
+        <button class="btn" id="btnLibExport" title="Download every card's data (the table) as a CSV file for a spreadsheet" hidden><svg class="ico" aria-hidden="true"><use href="#i-export"/></svg>Export CSV</button>
+        <button class="btn" id="btnLibImport" title="Update cards from a CSV file: rows are paired with saved cards by id or name" hidden><svg class="ico" aria-hidden="true"><use href="#i-import"/></svg>Import CSV</button>
         <input type="file" id="fileLibImport" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden>
         <button class="btn" id="btnLibSelect" title="Select cards to download or delete">Select</button>
-        <button class="btn" id="btnLibZip" title="Download every saved card as PNGs in one ZIP">Download all (ZIP)</button>
+        <button class="btn" id="btnLibZip" title="Download every saved card as PNGs in one ZIP"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Download all (ZIP)</button>
         <button class="btn ghost" id="btnLibClose" aria-label="Close">Close</button>
       </div>
     </div>
@@ -447,7 +455,7 @@
       <button class="btn small ghost" id="btnLibSelAll">Select all</button>
       <span class="grow"></span>
       <button class="btn small" id="btnLibSelEdit" disabled title="Change set, symbol, frame, numbering… on all selected cards">Edit</button>
-      <button class="btn small" id="btnLibSelZip" disabled>Download (ZIP)</button>
+      <button class="btn small" id="btnLibSelZip" disabled><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Download (ZIP)</button>
       <button class="btn small danger" id="btnLibSelDel" disabled>Delete</button>
       <button class="btn small ghost" id="btnLibSelDone">Done</button>
     </div>
@@ -499,7 +507,7 @@
       <span class="count" id="artSelCount">0 selected</span>
       <button class="btn small ghost" id="btnArtSelAll">Select all</button>
       <span class="grow"></span>
-      <button class="btn small" id="btnArtSelZip" disabled>Download</button>
+      <button class="btn small" id="btnArtSelZip" disabled title="Download the selected art (several as a ZIP)"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Download</button>
       <button class="btn small danger" id="btnArtSelDel" disabled>Delete</button>
       <button class="btn small ghost" id="btnArtSelDone">Done</button>
     </div>
@@ -527,7 +535,7 @@
         <button class="btn ghost" id="btnBatchRepair" title="Look for art again for cards that have none (after adding art to the art library)" hidden>Pair missing art</button>
         <button class="btn ghost" id="btnBatchRetry" hidden>Retry failed</button>
         <button class="btn ghost" id="btnBatchClear" title="Clear this list (saved cards stay in Cards)">Clear list</button>
-        <button class="btn primary" id="btnBatchZip" disabled>Download ZIP</button>
+        <button class="btn primary" id="btnBatchZip" disabled><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Download ZIP</button>
         <button class="btn ghost" id="btnBatchClose">Close</button>
       </div>
       <input type="file" id="fileBatch" accept="image/*" multiple hidden>
