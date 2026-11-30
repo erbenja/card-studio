@@ -7,6 +7,8 @@
 - Cards library: grid and table view open at the same size, so switching between them no longer resizes the window.
 
 ### Fixed
+- Set symbol: the default symbol's preview shows the four-pointed star the card actually uses, in the card's rarity
+  colors (the picker shows all four rarities), instead of a five-pointed ★.
 - Cards and Art library: while selecting, the bar with the count and the **Edit** / **Download** / **Delete** buttons
   stays at the top of the window when the list is scrolled.
 - Token frame: with **Full art**, the **Token frame** and **Text box** dropdowns line up in the sidebar.

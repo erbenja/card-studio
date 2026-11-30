@@ -38,6 +38,7 @@ import e35 from './art.rename.js';
 import e36 from './tokens.parse.js';
 import e37 from './set-symbols.upload.js';
 import e38 from './set-symbols.delete.js';
+import e39 from './set-symbols.default.js';
 
 // Paths match whole segments, so order does not matter.
-export default [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14, e15, e16, e17, e18, e19, e20, e21, e22, e23, e24, e25, e26, e27, e28, e29, e30, e31, e32, e33, e34, e35, e36, e37, e38].flat();
+export default [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14, e15, e16, e17, e18, e19, e20, e21, e22, e23, e24, e25, e26, e27, e28, e29, e30, e31, e32, e33, e34, e35, e36, e37, e38, e39].flat();

@@ -444,6 +444,7 @@ let symbolLib = [];
 let defaultSymbol = null; // design id used by cards set to "Use default" (settings.json defaultSetSymbol); null = the star
 const RARITY_VARIANT = { C: 'common', U: 'uncommon', R: 'rare', M: 'mythic', S: 'mythic' };
 const loadSymbols = async () => { try { symbolLib = await (await api('/api/set-symbols')).json(); } catch { symbolLib = []; } };
+const starUrl = (rarity) => `/api/default-set-symbol/${rarity || 'C'}`; // the default four-pointed star
 const symbolDesign = (id) => symbolLib.find((d) => d.id === id);
 const presetUrl = (id, rarity) => { const d = symbolDesign(id); return d ? d.variants[RARITY_VARIANT[rarity || 'C']] || Object.values(d.variants)[0] : null; };
 /** Thumbnail URL and label for a set symbol choice ({preset, id}) at a rarity. */
@@ -451,7 +452,7 @@ function symbolView({ preset, id }, rarity) {
   if (preset && symbolDesign(preset)) return { url: presetUrl(preset, rarity), label: symbolDesign(preset).title };
   if (id && !preset) return { url: `/api/file/${id}`, label: 'Uploaded image' };
   const d = defaultSymbol && symbolDesign(defaultSymbol); // the default (also for a design whose set was deleted)
-  return d ? { url: presetUrl(defaultSymbol, rarity), label: `Default: ${d.title}` } : { url: null, label: 'Default: star (colored by rarity)' };
+  return d ? { url: presetUrl(defaultSymbol, rarity), label: `Default: ${d.title}` } : { url: starUrl(rarity), label: 'Default: star (colored by rarity)' };
 }
 const defaultTitle = () => (defaultSymbol && symbolDesign(defaultSymbol)?.title) || 'Star (colored by rarity)';
 /** Make design `id` (null = the star) the default symbol; cards set to "Use default" follow it. */
@@ -480,7 +481,7 @@ function renderSymGrid(current) {
   const def = defaultSymbol && symbolDesign(defaultSymbol);
   $('#symDefaultName').textContent = defaultTitle();
   $('#symDefaultReset').hidden = !defaultSymbol;
-  $('#symGrid').innerHTML = tile('', 'Use default', def ? variantImgs(def) : '<span class="sym-star">★</span>', `Follows the default symbol (now: ${defaultTitle()})`, false)
+  $('#symGrid').innerHTML = tile('', 'Use default', def ? variantImgs(def) : ['C', 'U', 'R', 'M'].map((r) => `<img src="${starUrl(r)}" alt="">`).join(''), `Follows the default symbol (now: ${defaultTitle()})`, false)
     + sets.map((first) => `<h3 class="sym-set">${esc(first.setTitle)}${first.custom ? ` <span class="muted">· uploaded</span> <button type="button" class="link-btn danger" data-del-set="${esc(first.set)}" data-title="${esc(first.setTitle)}">Delete set</button>` : ''}</h3>`
       + symbolLib.filter((d) => d.set === first.set).map((d) => tile(d.id, d.title, variantImgs(d), d.idea)).join('')).join('')
     + (symbolLib.length ? '' : '<p class="lib-empty">No set symbols yet. Use <b>Upload set…</b> to add your own.</p>');
@@ -1305,7 +1306,7 @@ async function openArtLibrary() {
     artItems = items;
     artRanked = !!ranked;
     $('#artLibTitle').textContent = artPicking ? 'Choose art' : 'Art library';
-    $('#artLibSub').textContent = !artPicking ? 'Original art, kept here to pair with cards. Click art to see it, rename, download or delete it.'
+    $('#artLibSub').textContent = !artPicking ? ''
       : c.sourceId ? `Sorted by similarity to “${c.name || 'the opened card'}”. Click art to use it on the card (the eye shows it first).`
       : 'Click art to use it on the current card (the eye shows it first).';
     // which saved cards use each art, so the search finds art by card name too
