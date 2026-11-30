@@ -126,3 +126,11 @@ test('the card fonts contain every Czech and Turkish letter', async () => {
     assert.deepEqual(missing, [], `${f} lacks ${missing.join('')}`);
   }
 });
+
+test('release notes: a version\'s CHANGELOG section without its heading', async () => {
+  const { releaseNotes } = await import('../tools/release-notes.js');
+  const log = '# Changelog\n\n## v1.1.0 — 2026-11-30\n\n### Added\n- A.\n\n## v1.0.11 — 2026-11-29\n\n### Fixed\n- B.\n';
+  assert.equal(releaseNotes(log, 'v1.1.0'), '### Added\n- A.');
+  assert.equal(releaseNotes(log, '1.0.11'), '### Fixed\n- B.');
+  assert.equal(releaseNotes(log, 'v1.0.1'), null); // no prefix matches (v1.0.11 is not v1.0.1)
+});

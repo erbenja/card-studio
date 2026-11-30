@@ -11,7 +11,8 @@ Arguments: `$ARGUMENTS` (empty → `patch`).
 
 Pushing a `v*` tag runs `.github/workflows/desktop.yml`, which publishes a GitHub release with the Windows
 portable zip (not a draft: pushing the tag is the release). The zip's filename takes its version from `generator/package.json`, so the package version and the tag must
-always match. This skill commits and tags locally; it does **not** push.
+always match. The release notes are the version's section of `CHANGELOG.md` (`generator/tools/release-notes.js`),
+so the changelog entry must be committed with the tag. This skill commits and tags locally; it does **not** push.
 
 ## Steps
 
