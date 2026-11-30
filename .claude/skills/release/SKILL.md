@@ -11,8 +11,8 @@ Arguments: `$ARGUMENTS` (empty → `patch`).
 
 Pushing a `v*` tag runs `.github/workflows/desktop.yml`, which publishes a GitHub release with the Windows
 portable zip (not a draft: pushing the tag is the release). The zip's filename takes its version from `generator/package.json`, so the package version and the tag must
-always match. The release notes are the version's section of `CHANGELOG.md` (`generator/tools/release-notes.js`),
-so the changelog entry must be committed with the tag. This skill commits and tags locally; it does **not** push.
+always match. The release notes are the short summary at the top of the version's `CHANGELOG.md` section, followed by a
+link to the full changelog (`generator/tools/release-notes.js`), so the changelog entry must be committed with the tag. This skill commits and tags locally; it does **not** push.
 
 ## Steps
 
@@ -37,10 +37,16 @@ so the changelog entry must be committed with the tag. This skill commits and ta
    heading if it's missing). If there is a `## Unreleased` section (filled by the `changelog` skill as changes land),
    rename its heading to the version and date and use its lines, adding any user-visible commit from step 3 that it
    misses; don't leave an empty `## Unreleased` behind. Otherwise write the entry from the commits. Newest entry
-   first, below the heading:
+   first, below the heading. Start the entry with a **summary** (it becomes the GitHub release notes), then the
+   full lists:
 
    ```markdown
    ## v1.1.0 — 2026-11-29
+
+   - **Batch recreate**: turn a folder of scans into cards in one go.
+   - **Windows OCR** for faster, more accurate text extraction on Windows.
+
+   Plus smaller improvements to the card library and fixes for Czech letters in card text.
 
    ### Added
    - Batch recreate of cards from a folder of scans.
@@ -56,6 +62,12 @@ so the changelog entry must be committed with the tag. This skill commits and ta
      related commits into one line, drop pure refactors, CI, test and tooling commits unless they change what users
      get.
    - Use only the sections that have entries (Added / Changed / Fixed / Removed). Today's date, ISO format.
+   - The summary: a bullet for each major change only (new features or changes users will notice, usually 2–6),
+     with a bold name and a few words, then **one sentence** that sums up everything else vaguely ("Plus clearer
+     labels, smaller library improvements and fixes for …"). Keep each bullet and that sentence on one line: GitHub
+     shows line breaks in release notes as written. No `###` headings in the summary. A patch release with only one
+     or two small changes can skip the bullets and use just the sentence.
+   - Check what the release notes will show: `cd generator && node tools/release-notes.js v<next>`.
    - Show the entry to the user before committing and adjust it if they ask.
 
 5. **Bump the version** (updates `package.json` and `package-lock.json`, no tag of its own):
@@ -72,7 +84,7 @@ so the changelog entry must be committed with the tag. This skill commits and ta
    git tag -a v<next> -m "v<next>"
    ```
 
-7. **Report** the version, the changelog entry, and the command that publishes it — but don't run it unless the
+7. **Report** the version, the changelog entry (summary first), and the command that publishes it — but don't run it unless the
    user asks:
 
    ```sh

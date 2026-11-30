@@ -134,3 +134,11 @@ test('release notes: a version\'s CHANGELOG section without its heading', async 
   assert.equal(releaseNotes(log, '1.0.11'), '### Fixed\n- B.');
   assert.equal(releaseNotes(log, 'v1.0.1'), null); // no prefix matches (v1.0.11 is not v1.0.1)
 });
+
+test('release notes: only the summary above the subsections, with a link to the full changelog', async () => {
+  const { releaseNotes } = await import('../tools/release-notes.js');
+  const log = '# Changelog\n\n## v1.1.0 — 2026-11-30\n\n- Big thing.\n\nPlus small fixes.\n\n### Added\n- A.\n';
+  assert.equal(releaseNotes(log, 'v1.1.0'), '- Big thing.\n\nPlus small fixes.');
+  assert.equal(releaseNotes(log, '1.1.0', 'me/app'),
+    '- Big thing.\n\nPlus small fixes.\n\n[Full changelog](https://github.com/me/app/blob/v1.1.0/CHANGELOG.md)');
+});

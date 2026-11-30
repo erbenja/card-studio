@@ -2,6 +2,15 @@
 
 ## v1.1.0 — 2026-11-30
 
+- **Edit history**: step back and forward through every change to a card (Ctrl+Z / Ctrl+Shift+Z).
+- **Mana symbols**: click to add symbols to the mana cost, and an **All symbols** picker for the cost and rules text.
+- **Holo stamp with design** for rare and mythic cards.
+- **Sort** the Card library and Art library, and download set symbols as a ZIP.
+- **Tips and a short tour** for new users.
+- A badge by the card name shows whether the card is saved.
+
+Plus clearer buttons and labels, smoother library windows and table view, and fixes for set symbols, subtype suggestions and sidebar alignment.
+
 ### Added
 - Mana cost: a row of common mana symbols under the field; click one to add it to the cost. The symbols under the
   rules text (and the **Text codes** list) now go only into the rules or flavor text, never the mana cost.
