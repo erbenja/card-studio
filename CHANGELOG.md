@@ -19,6 +19,9 @@
   kept. After **New card** with random values, a short note says where to turn them off, with **Turn off now** and
   **Don't show again**.
 - Card library, Art library and the other library windows: clicking outside the window closes it, like Esc.
+- Set symbol picker: **Download set** on each set and a download button on each design (shown on hover) save the
+  symbols in every rarity as a ZIP, named so the ZIP can be uploaded again as a set. The **Use default** tile downloads
+  the default symbol (the star, in all five rarity colors).
 - Card library (grid view) and Art library: a **Sort** menu. Cards: last edited, oldest edit, name, mana cost, type,
   frame, rarity, collector number, set or artist (the same order as the table's column headers). Art: recently added,
   oldest, name, largest or smallest, and **Most similar** when choosing art for a card opened from an image. Kept for
@@ -30,7 +33,8 @@
 - Top bar: a colored badge by the card name shows whether the card is saved: **Saved** (green), **Unsaved changes** or
   **Not saved** (amber), **New card** (grey). While there is something to save, **Save** is outlined with a dot.
 - **Recreate from image** is now **Import card image** (the batch window: **Import card images**).
-- Buttons **Edit** (selected cards), **Add art**, **Import card image** and **Import CSV** no longer end in "…".
+- Buttons **Edit** (selected cards), **Add art**, **Import card image**, **Import CSV**, **Upload set** and
+  **Choose images or ZIP** no longer end in "…".
 - Cards library: grid and table view open at the same size, so switching between them no longer resizes the window.
   The Art library opens at that size too.
 - Cards library is now titled **Card library**, and messages about saving say "card library" (art messages say
@@ -41,6 +45,10 @@
   **Random values for new cards** in the settings menu).
 
 ### Fixed
+- Set symbol picker, **Upload set**: the **Set name** field and the **Choose images or ZIP** button line up.
+- Set symbols: the ready-made designs now have a purple special variant, like the default star; special cards no
+  longer show the mythic one. Uploaded sets can add `<design>-special` (or `-s`) images; without one, special uses
+  mythic.
 - Card library, table view: the column headers stay at the top while the rows scroll.
 - Set symbol: the default symbol's preview shows the four-pointed star the card actually uses, in the card's rarity
   colors (the picker shows all four rarities), instead of a five-pointed ★.

@@ -410,14 +410,23 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .sym-def { position: absolute; right: 8px; bottom: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 99px;
   font: inherit; font-size: 11.5px; padding: 1px 8px; cursor: pointer; opacity: 0; }
 .sym-cell:hover .sym-def, .sym-def:focus-visible, .sym-def.on { opacity: 1; }
+.sym-dl { position: absolute; right: 8px; top: 8px; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line);
+  border-radius: 7px; background: var(--panel); color: var(--muted); cursor: pointer; opacity: 0; }
+.sym-dl svg { width: 14px; height: 14px; }
+.sym-cell:hover .sym-dl, .sym-dl:focus-visible { opacity: 1; }
+.sym-dl:hover { color: var(--text); border-color: var(--accent); }
 .sym-def:hover { color: var(--text, #eee); border-color: var(--accent); }
 .sym-def.on { color: var(--accent); border-color: var(--accent); cursor: default; }
 .sym-set .muted { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .link-btn { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; text-transform: none; letter-spacing: 0; }
-.link-btn.danger { color: var(--danger); margin-left: 6px; }
+.link-btn.danger { color: var(--danger); margin-left: 10px; }
+.sym-set .link-btn { font-size: 12px; font-weight: 500; margin-left: 6px; }
 .sym-default-line { margin-top: 4px; }
-.sym-upload { display: grid; grid-template-columns: minmax(180px, 260px) auto; align-items: end; gap: 6px 12px; margin: 0 18px; padding: 12px 14px;
+.sym-upload { display: grid; grid-template-columns: minmax(180px, 260px) max-content 1fr; align-items: end; /* the help text spans all three; 1fr takes its extra width */ gap: 6px 12px; margin: 0 18px; padding: 12px 14px;
   border: 1px dashed var(--line); border-radius: 10px; background: var(--panel-2); }
+.sym-upload .field { margin-bottom: 0; }
+.sym-upload input { background: #15161a; border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; color: inherit; font: inherit; }
+.sym-upload input:focus { outline: none; border-color: var(--accent); }
 .sym-upload p { grid-column: 1 / -1; margin: 0; font-size: 12.5px; }
 .sym-upload code { background: #0004; padding: 0 4px; border-radius: 4px; }
 

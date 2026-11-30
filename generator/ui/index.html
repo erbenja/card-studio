@@ -334,14 +334,14 @@
           <span class="muted">· used by every card set to “Use default”. Hover a design and click <b>☆ Default</b> to change it.</span></p>
       </div>
       <div class="row gap">
-        <button class="btn ghost" id="symUploadToggle" title="Add your own set: several images (one per design and rarity) or a ZIP of them">Upload set…</button>
+        <button class="btn ghost" id="symUploadToggle" title="Add your own set: several images (one per design and rarity) or a ZIP of them">Upload set</button>
         <button class="btn ghost" id="symCancel">Cancel</button>
       </div>
     </div>
     <div class="sym-upload" id="symUpload" hidden>
       <label class="field"><span>Set name</span><input id="symSetName" maxlength="80" placeholder="e.g. My Set" spellcheck="false"></label>
-      <button type="button" class="btn small" id="symSetFiles">Choose images or ZIP…</button>
-      <p class="muted">Name files <code>&lt;design&gt;-&lt;rarity&gt;</code>, e.g. <code>crown-common.svg</code>, <code>crown-rare.png</code> (or <code>crown-c</code>, <code>-u</code>, <code>-r</code>, <code>-m</code>).
+      <button type="button" class="btn" id="symSetFiles">Choose images or ZIP</button>
+      <p class="muted">Name files <code>&lt;design&gt;-&lt;rarity&gt;</code>, e.g. <code>crown-common.svg</code>, <code>crown-rare.png</code> (or <code>crown-c</code>, <code>-u</code>, <code>-r</code>, <code>-m</code>; <code>-special</code> or <code>-s</code> for special, else it uses mythic).
         A file without a rarity is one design used for every rarity. SVG, PNG, WebP or JPG; uploading to an existing set adds to it.</p>
       <input type="file" id="fileSymbolSet" accept=".svg,.png,.webp,.jpg,.jpeg,.zip,image/svg+xml,image/png,image/webp,image/jpeg,application/zip" multiple hidden>
     </div>

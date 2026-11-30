@@ -581,11 +581,11 @@ async function loadUsedSubtypes() {
 // Ready-made designs (set-symbols/ on the server): a card keeps the design and is drawn in its own rarity's variant.
 let symbolLib = [];
 let defaultSymbol = null; // design id used by cards set to "Use default" (settings.json defaultSetSymbol); null = the star
-const RARITY_VARIANT = { C: 'common', U: 'uncommon', R: 'rare', M: 'mythic', S: 'mythic' };
+const RARITY_VARIANT = { C: 'common', U: 'uncommon', R: 'rare', M: 'mythic', S: 'special' };
 const loadSymbols = async () => { try { symbolLib = await (await api('/api/set-symbols')).json(); } catch { symbolLib = []; } };
 const starUrl = (rarity) => `/api/default-set-symbol/${rarity || 'C'}`; // the default four-pointed star
 const symbolDesign = (id) => symbolLib.find((d) => d.id === id);
-const presetUrl = (id, rarity) => { const d = symbolDesign(id); return d ? d.variants[RARITY_VARIANT[rarity || 'C']] || Object.values(d.variants)[0] : null; };
+const presetUrl = (id, rarity) => { const d = symbolDesign(id), v = RARITY_VARIANT[rarity || 'C']; return d ? d.variants[v] || (v === 'special' && d.variants.mythic) || Object.values(d.variants)[0] : null; }; // no special: mythic
 /** Thumbnail URL and label for a set symbol choice ({preset, id}) at a rarity. */
 function symbolView({ preset, id }, rarity) {
   if (preset && symbolDesign(preset)) return { url: presetUrl(preset, rarity), label: symbolDesign(preset).title };
@@ -612,18 +612,19 @@ function updateFooterUI() {
 }
 // the picker: resolves to a design id, '' for the default star, or undefined when cancelled
 const symDlg = $('#symDlg');
-const variantImgs = (d) => Object.entries(d.variants).map(([v, u]) => `<img src="${u}" alt="${v}" title="${v}">`).join('');
+const variantImgs = (d) => Object.entries(d.variants).filter(([v]) => v !== 'special').map( // the picker shows common…mythic
+  ([v, u]) => `<img src="${u}" alt="${v}" title="${v}">`).join('');
 function renderSymGrid(current) {
   const sets = [...new Map(symbolLib.map((d) => [d.set, d])).values()]; // first design of each set: its title, custom flag
   const tile = (id, title, imgs, idea = '', canDefault = true) => `<div class="sym-cell"><button type="button" class="sym-opt${id === (current || '') ? ' current' : ''}" data-id="${esc(id)}" title="${esc(idea)}">
-    <span class="sym-vars">${imgs}</span><span class="sym-title">${esc(title)}</span></button>${canDefault ? `<button type="button" class="sym-def${id === defaultSymbol ? ' on' : ''}" data-default="${esc(id)}" title="${id === defaultSymbol ? 'This is the default symbol' : 'Make this the default symbol (for every card set to “Use default”)'}">${id === defaultSymbol ? '★' : '☆'} Default</button>` : ''}</div>`;
+    <span class="sym-vars">${imgs}</span><span class="sym-title">${esc(title)}</span></button>${id || !canDefault ? `<button type="button" class="sym-dl" data-dl="${esc(id || (symbolDesign(defaultSymbol) ? defaultSymbol : 'star'))}" aria-label="Download ${esc(id ? title : defaultTitle())}" title="Download ${id ? 'this design' : 'the default symbol'} (all rarities, as a ZIP)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M4.8 7 8 10.2 11.2 7M3 13h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : ''}${canDefault ? `<button type="button" class="sym-def${id === defaultSymbol ? ' on' : ''}" data-default="${esc(id)}" title="${id === defaultSymbol ? 'This is the default symbol' : 'Make this the default symbol (for every card set to “Use default”)'}">${id === defaultSymbol ? '★' : '☆'} Default</button>` : ''}</div>`;
   const def = defaultSymbol && symbolDesign(defaultSymbol);
   $('#symDefaultName').textContent = defaultTitle();
   $('#symDefaultReset').hidden = !defaultSymbol;
   $('#symGrid').innerHTML = tile('', 'Use default', def ? variantImgs(def) : ['C', 'U', 'R', 'M'].map((r) => `<img src="${starUrl(r)}" alt="">`).join(''), `Follows the default symbol (now: ${defaultTitle()})`, false)
-    + sets.map((first) => `<h3 class="sym-set">${esc(first.setTitle)}${first.custom ? ` <span class="muted">· uploaded</span> <button type="button" class="link-btn danger" data-del-set="${esc(first.set)}" data-title="${esc(first.setTitle)}">Delete set</button>` : ''}</h3>`
+    + sets.map((first) => `<h3 class="sym-set">${esc(first.setTitle)}${first.custom ? ` <span class="muted">· uploaded</span>` : ''} <button type="button" class="link-btn" data-dl-set="${esc(first.set)}" title="Every design of this set in all rarities, as a ZIP (it can be uploaded again)">Download set</button>${first.custom ? `<button type="button" class="link-btn danger" data-del-set="${esc(first.set)}" data-title="${esc(first.setTitle)}">Delete set</button>` : ''}</h3>`
       + symbolLib.filter((d) => d.set === first.set).map((d) => tile(d.id, d.title, variantImgs(d), d.idea)).join('')).join('')
-    + (symbolLib.length ? '' : '<p class="lib-empty">No set symbols yet. Use <b>Upload set…</b> to add your own.</p>');
+    + (symbolLib.length ? '' : '<p class="lib-empty">No set symbols yet. Use <b>Upload set</b> to add your own.</p>');
 }
 async function pickSymbol(current, rarity = 'R') {
   if (!symbolLib.length) await loadSymbols();
@@ -634,6 +635,12 @@ async function pickSymbol(current, rarity = 'R') {
   return new Promise((resolve) => {
     const done = (v) => { symDlg.close(); cleanup(); resolve(v); };
     const click = async (e) => {
+      const dl = e.target.closest('[data-dl], [data-dl-set]'); // download a design or a whole set as a ZIP
+      if (dl) {
+        if (dl.dataset.dl === 'star') return saveAs('/api/default-set-symbol-zip'); // the built-in star
+        const [set, design] = (dl.dataset.dl || dl.dataset.dlSet).split('/');
+        return saveAs(`/api/set-symbols-zip/${encodeURIComponent(set)}${design ? `?design=${encodeURIComponent(design)}` : ''}`);
+      }
       const def = e.target.closest('[data-default]');
       if (def) { await setDefaultSymbol(def.dataset.default); return renderSymGrid(current); }
       const del = e.target.closest('[data-del-set]');
@@ -687,7 +694,7 @@ $('#fileSymbolSet').addEventListener('change', async (e) => {
       r.designs.forEach((d) => designs.add(d)); skipped.push(...r.skipped); setTitle = r.setTitle;
     } catch (err) { failed.push(`${f.name}: ${err.message}`); }
   }
-  btn.disabled = false; btn.textContent = 'Choose images or ZIP…';
+  btn.disabled = false; btn.textContent = 'Choose images or ZIP';
   await loadSymbols(); renderSymGrid(state.card.setSymbolPreset);
   if (designs.size) { $('#symUpload').hidden = true; $('#symSetName').value = ''; }
   const extra = [skipped.length && `${skipped.length} file(s) skipped (not an image)`, failed.length && failed[0]].filter(Boolean).join(' · ');

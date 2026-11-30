@@ -7,17 +7,17 @@ import { SetSymbolService } from '../src/services/set-symbol-service.js';
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'set-symbols');
 const s = new SetSymbolService({ dir });
 
-test('lists the shipped Zesty designs with their four rarity variants', () => {
+test('lists the shipped Zesty designs with their five rarity variants', () => {
   const list = s.list(), z = list.find((d) => d.id === 'zesty/zest-z');
   assert.ok(list.length >= 14);
   assert.equal(z.title, 'Zesty Z');
-  assert.deepEqual(Object.keys(z.variants), ['common', 'uncommon', 'rare', 'mythic']);
+  assert.deepEqual(Object.keys(z.variants), ['common', 'uncommon', 'rare', 'mythic', 'special']);
   assert.equal(z.variants.rare, '/api/set-symbols/zesty/zest-z-rare.svg');
 });
 
-test('picks the variant of the card rarity, mythic for special, nothing for unknown or unsafe ids', () => {
+test('picks the variant of the card rarity, nothing for unknown or unsafe ids', () => {
   assert.match(s.path('zesty/zest-z', 'R'), /zest-z-rare\.svg$/);
-  assert.match(s.path('zesty/zest-z', 'S'), /zest-z-mythic\.svg$/);
+  assert.match(s.path('zesty/zest-z', 'S'), /zest-z-special\.svg$/);
   assert.equal(s.path('zesty/nope', 'R'), null);
   assert.equal(s.path('../zesty/zest-z', 'R'), null);
   assert.equal(s.path('zesty/zest-z/x', 'R'), null);
@@ -45,6 +45,8 @@ test('reads design and rarity from uploaded file names', () => {
   assert.deepEqual(parseSymbolFile('Crown_Rare.svg'), { design: 'crown', variant: 'rare' });
   assert.deepEqual(parseSymbolFile('big crown-m.PNG'), { design: 'big-crown', variant: 'mythic' });
   assert.deepEqual(parseSymbolFile('crown-uncommon.webp'), { design: 'crown', variant: 'uncommon' });
+  assert.deepEqual(parseSymbolFile('Crown-Special.svg'), { design: 'crown', variant: 'special' });
+  assert.deepEqual(parseSymbolFile('crown-s.png'), { design: 'crown', variant: 'special' });
   assert.deepEqual(parseSymbolFile('logo.svg'), { design: 'logo', variant: 'common' }); // one design for every rarity
 });
 
@@ -77,6 +79,8 @@ test('an uploaded set: images and a ZIP become designs with rarity variants, lis
   assert.ok(s.list().findIndex((d) => d.set === 'zesty') < s.list().findIndex((d) => d.set === 'my-set'));
   assert.match(s.path('my-set/crown', 'R'), /crown-rare\.png$/);
   assert.match(s.path('my-set/crown', 'M'), /crown-common\.svg$/); // no mythic: falls back to another variant
+  await s.addFile('My Set', 'crown-mythic.svg', SVG('red'));
+  assert.match(s.path('my-set/crown', 'S'), /crown-mythic\.svg$/); // no special: its mythic variant
   assert.equal((await s.file('my-set', 'crown-rare.png')).type, 'image/png');
   // re-uploading the same design and rarity in another format replaces it
   await s.addFile('My Set', 'crown-rare.svg', SVG('gold'));
@@ -109,4 +113,15 @@ test('rendering: the card symbol, else the default symbol from the settings, els
   await r.render(card({ setSymbolPreset: 'zesty/wedge' })); assert.match(got, /wedge-rare\.svg$/);
   await r.render(card({ setSymbolId: 'abc.png' })); assert.equal(got, '/uploads/abc.png');
   await r.render(card({ setSymbolPreset: 'gone/design' })); assert.match(got, /zest-z-rare\.svg$/); // deleted set → default
+});
+
+test('downloads a set or one design as a ZIP of re-uploadable files', async () => {
+  const one = await s.zipSet('zesty', 'zest-z');
+  assert.equal(one.name, 'zesty-zest-z-set-symbols.zip');
+  assert.deepEqual(unzip(one.data).map((e) => e.name), ['zest-z-common.svg', 'zest-z-mythic.svg', 'zest-z-rare.svg', 'zest-z-special.svg', 'zest-z-uncommon.svg']);
+  const all = unzip((await s.zipSet('zesty')).data);
+  assert.equal(all.length, s.list().filter((d) => d.set === 'zesty').length * 5);
+  assert.ok(all.every((e) => parseSymbolFile(e.name).design && e.name.endsWith('.svg')));
+  await assert.rejects(s.zipSet('zesty', 'no-such-design'), /not found/i);
+  await assert.rejects(s.zipSet('../etc'), /not found/i);
 });

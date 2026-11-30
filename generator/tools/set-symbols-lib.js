@@ -1,4 +1,4 @@
-// Shared drawing for the ready-made set symbols (set-symbols/<set>/): every design in the four rarity colors, styled
+// Shared drawing for the ready-made set symbols (set-symbols/<set>/): every design in the five rarity colors, styled
 // like printed set symbols (rarity gradient, black outline, thin white outer edge so it reads on dark frames).
 //
 // A design: { title, idea, round, body: [svg shapes filled with the gradient], detail: [marks on top; INK = black, light
@@ -6,7 +6,8 @@
 // silhouette }. Detail lines with stroke="OUTLINED" get the gradient with the same outline as the body.
 import fs from 'node:fs';
 
-export const FILLS = { common: ['#151515', '#3a3a3a', '#151515'], uncommon: ['#4c6470', '#d7ecf5', '#4c6470'], rare: ['#7a5a1e', '#f6e3a1', '#7a5a1e'], mythic: ['#b4320f', '#f8a33a', '#b4320f'] };
+export const FILLS = { common: ['#151515', '#3a3a3a', '#151515'], uncommon: ['#4c6470', '#d7ecf5', '#4c6470'], rare: ['#7a5a1e', '#f6e3a1', '#7a5a1e'], mythic: ['#b4320f', '#f8a33a', '#b4320f'],
+  special: ['#4b2a7a', '#c9a6ea', '#4b2a7a'] }; // special: the purple of the default star
 export const P = (cx, cy, r, a) => [cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180)].map((v) => v.toFixed(2)).join(' ');
 export const sector = (cx, cy, r0, r1, a0, a1) => `M${P(cx, cy, r0, a0)} L${P(cx, cy, r1, a0)} A${r1} ${r1} 0 0 1 ${P(cx, cy, r1, a1)} L${P(cx, cy, r0, a1)} A${r0} ${r0} 0 0 0 ${P(cx, cy, r0, a0)} Z`;
 export const arc = (cx, cy, r, a0, a1) => `M${P(cx, cy, r, a0)} A${r} ${r} 0 0 1 ${P(cx, cy, r, a1)}`;

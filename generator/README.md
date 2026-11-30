@@ -102,10 +102,10 @@ npm run dev             # same, restarts when server code changes (server/, src/
   moves or shrinks); a long name is shrunk to fit. Below 75% of its normal size the editor shows a note, and batch
   uploads list it with the card's warnings, so you can pick a shorter name.
 - **Set symbol** (Collector info): **Choose symbol…** picks a ready-made design from `set-symbols/` (19 Zesty designs
-  and 6 Studio designs drawn from the app itself); a card keeps the design and is drawn in the variant of its own rarity (common, uncommon, rare, mythic;
-  special uses mythic), so changing the rarity changes the symbol's color. **Upload symbol…** uses your own image as it
+  and 6 Studio designs drawn from the app itself); a card keeps the design and is drawn in the variant of its own rarity (common, uncommon, rare, mythic,
+  special; an uploaded design without a special variant uses its mythic one), so changing the rarity changes the symbol's color. **Upload symbol…** uses your own image as it
   is; **Use default** goes back to the star. Bulk edit has the same choices. To add a set of designs, put
-  `<design>-common|uncommon|rare|mythic.svg` files in `set-symbols/<set>/` (optional `options.json` for titles);
+  `<design>-common|uncommon|rare|mythic|special.svg` files in `set-symbols/<set>/` (optional `options.json` for titles);
   `node tools/make-zesty-symbols.js` and `node tools/make-studio-symbols.js` regenerate the shipped ones (shared drawing
   style in `tools/set-symbols-lib.js`).
 - **Select** in Cards: tick cards to download them as a ZIP, delete them, or **Edit…** them together: set code, set

@@ -6,14 +6,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { badRequest, notFound, unsupported } from '../domain/errors.js';
-import { unzip } from '../util/zip.js';
+import { unzip, zip } from '../util/zip.js';
 
-export const RARITY_VARIANT = { C: 'common', U: 'uncommon', R: 'rare', M: 'mythic', S: 'mythic' }; // no special variant: mythic
-const VARIANTS = ['common', 'uncommon', 'rare', 'mythic'];
+export const RARITY_VARIANT = { C: 'common', U: 'uncommon', R: 'rare', M: 'mythic', S: 'special' };
+const VARIANTS = ['common', 'uncommon', 'rare', 'mythic', 'special'];
+const FALLBACK = { special: 'mythic' }; // a design without a special variant shows its mythic one
 const TYPES = { '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
 const NAME = /^[a-z0-9-]+$/;
-const FILE = /^([a-z0-9-]+)-(common|uncommon|rare|mythic)\.(svg|png|webp|jpg)$/;
-const RARITY_SUFFIX = { common: 'common', uncommon: 'uncommon', rare: 'rare', mythic: 'mythic', c: 'common', u: 'uncommon', r: 'rare', m: 'mythic' };
+const FILE = /^([a-z0-9-]+)-(common|uncommon|rare|mythic|special)\.(svg|png|webp|jpg)$/;
+const RARITY_SUFFIX = { common: 'common', uncommon: 'uncommon', rare: 'rare', mythic: 'mythic', special: 'special', c: 'common', u: 'uncommon', r: 'rare', m: 'mythic', s: 'special' };
 
 /** "My Cool Set!" → "my-cool-set" (folder and design names). */
 export const slug = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
@@ -26,7 +27,7 @@ const titleOf = (s) => s.split('-').filter(Boolean).map((w) => w[0].toUpperCase(
  */
 export function parseSymbolFile(name) {
   const base = slug(path.basename(name, path.extname(name)));
-  const m = base.match(/^(.+)-(common|uncommon|rare|mythic|c|u|r|m)$/);
+  const m = base.match(/^(.+)-(common|uncommon|rare|mythic|special|c|u|r|m|s)$/);
   return m ? { design: m[1], variant: RARITY_SUFFIX[m[2]] } : { design: base, variant: 'common' };
 }
 
@@ -64,14 +65,14 @@ export class SetSymbolService {
     return out;
   }
 
-  /** File of design `id` for a card of `rarity` (C/U/R/M/S); falls back to another variant; null if the design is unknown. */
+  /** File of design `id` for a card of `rarity` (C/U/R/M/S); falls back to another variant (special: mythic first); null if the design is unknown. */
   path(id, rarity = 'C') {
     const [set, design, extra] = String(id || '').split('/');
     if (extra !== undefined || !NAME.test(design || '')) return null;
     const s = this.setDir(set);
     if (!s) return null;
     const want = RARITY_VARIANT[String(rarity).toUpperCase()] || 'common';
-    for (const v of [want, ...VARIANTS]) for (const ext of Object.keys(TYPES)) {
+    for (const v of [want, ...(FALLBACK[want] ? [FALLBACK[want]] : []), ...VARIANTS]) for (const ext of Object.keys(TYPES)) {
       const f = path.join(s.dir, `${design}-${v}${ext}`);
       if (fs.existsSync(f)) return f;
     }
@@ -117,6 +118,19 @@ export class SetSymbolService {
     meta._set = { title: String(title).trim().slice(0, 80) };
     fs.writeFileSync(path.join(dir, 'options.json'), JSON.stringify(meta, null, 2) + '\n');
     return { set, setTitle: meta._set.title, designs: [...designs], skipped };
+  }
+
+  /**
+   * A set, or one `design` of it, as a ZIP of its symbol files, named as uploads expect (<design>-<rarity>.svg), so the
+   * ZIP can be uploaded again. → { name: file name for the download, data }
+   */
+  async zipSet(set, design = '') {
+    const s = this.setDir(set);
+    if (!s || (design && !NAME.test(design))) throw notFound();
+    const names = fs.readdirSync(s.dir).filter((f) => { const m = f.match(FILE); return m && (!design || m[1] === design); }).sort();
+    if (!names.length) throw notFound();
+    const files = await Promise.all(names.map(async (f) => ({ name: f, data: await fs.promises.readFile(path.join(s.dir, f)) })));
+    return { name: `${design ? `${set}-${design}` : set}-set-symbols.zip`, data: zip(files) };
   }
 
   /** Delete an uploaded set (shipped sets can't be deleted). Cards using it fall back to the default symbol. */
