@@ -16,7 +16,7 @@
     </div>
     <nav class="actions">
       <button id="btnNew" class="btn new" title="Start a new card">New card</button>
-      <button id="btnOpen" class="btn ghost" title="Pick images of existing cards. Their text is read (OCR) and each becomes an editable card here, paired with its art from the art library. One image opens in the editor; several are processed and saved as a batch. Drop images on this button to recreate them as a batch.">Recreate from image</button>
+      <button id="btnOpen" class="btn ghost" title="Pick images of existing cards. Their text is read (OCR) and each becomes an editable card here, paired with its art from the art library. One image opens in the editor; several are processed and saved as a batch. Drop images on this button to import them as a batch.">Import card image</button>
       <button id="btnBatch" class="btn ghost small batch-chip" title="Show the batch in progress" hidden>Batch</button>
       <span class="sep"></span>
       <div class="btn-group" role="group" aria-label="Libraries">
@@ -242,7 +242,7 @@
         </figure>
       </div>
       <ul class="notes" id="notes"></ul>
-      <div class="drop-hint" id="dropHint">Drop a card image to recreate it — or several to recreate them as a batch</div>
+      <div class="drop-hint" id="dropHint">Drop a card image to import it — or several to import them as a batch</div>
     </section>
   </main>
 
@@ -509,8 +509,8 @@
   <dialog class="library" id="batch">
     <div class="lib-head">
       <div>
-        <h2>Recreate from images</h2>
-        <p class="lib-sub" id="batchSub">Drop images of existing cards here (dozens at once). Each one is read (OCR), paired with art from the art library, recreated as an editable card and saved to Cards.</p>
+        <h2>Import card images</h2>
+        <p class="lib-sub" id="batchSub">Drop images of existing cards here (dozens at once). Each one is read (OCR), paired with art from the art library, turned into an editable card and saved to the card library.</p>
       </div>
       <div class="row gap">
         <button class="btn" id="btnBatchAdd">Add card images…</button>
@@ -525,7 +525,7 @@
     <div class="batch-progress" id="batchProgress" hidden><div class="bar"><span id="batchBar"></span></div><span id="batchCount"></span></div>
     <div class="art-drop" id="batchDrop">
       <div class="batch-list" id="batchList"></div>
-      <div class="drop-hint">Drop card images to recreate them</div>
+      <div class="drop-hint">Drop card images to import them</div>
     </div>
   </dialog>
 

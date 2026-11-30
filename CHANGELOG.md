@@ -11,7 +11,8 @@
 - Editor: **Edit history** button in the top bar lists every change to the card you're editing (quick typing in one
   field counts as one step); click a step to go back to it, and later steps stay there to go forward to until your next
   edit. Ctrl+Z / Ctrl+Shift+Z step back and forward outside text fields. The history starts over when another card is
-  opened. A small count on the button shows how many steps there are.
+  opened. A small count on the button shows how many steps there are, and a green **Saved** tag marks the step that
+  is the card as saved in the card library.
 - Flavor text: its own **Text codes…** button under the field; codes picked from it go into the flavor text, and codes
   picked from the one under the rules text (and the symbols there) go into the rules text.
 - Settings (gear) menu: **Random values for new cards** (on by default). Off: a new card starts blank. The choice is
@@ -28,7 +29,8 @@
 - Top bar: the **⋯** menu button is now a gear (settings and more).
 - Top bar: a colored badge by the card name shows whether the card is saved: **Saved** (green), **Unsaved changes** or
   **Not saved** (amber), **New card** (grey). While there is something to save, **Save** is outlined with a dot.
-- Buttons **Edit** (selected cards), **Add art**, **Recreate from image** and **Import CSV** no longer end in "…".
+- **Recreate from image** is now **Import card image** (the batch window: **Import card images**).
+- Buttons **Edit** (selected cards), **Add art**, **Import card image** and **Import CSV** no longer end in "…".
 - Cards library: grid and table view open at the same size, so switching between them no longer resizes the window.
   The Art library opens at that size too.
 - Cards library is now titled **Card library**, and messages about saving say "card library" (art messages say

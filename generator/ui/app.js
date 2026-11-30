@@ -123,7 +123,7 @@ function updateTitle() {
   document.title = `${state.card.name || 'Untitled'} · Card Studio`;
 }
 // ---------- edit history ----------
-// Steps of the card in the editor, in memory only: a different card in the editor (new, opened, recreated) starts over.
+// Steps of the card in the editor, in memory only: a different card in the editor (new, opened, imported from an image) starts over.
 // Each step is the whole card (its JSON). Quick edits to the same field(s) merge into one step; going back to a step
 // keeps the later ones (dimmed) to go forward to, until the next edit drops them.
 const HISTORY_MAX = 200, HISTORY_MERGE_MS = 1500;
@@ -190,9 +190,11 @@ function updateHistoryUI() {
   $('#historyCount').textContent = n > 99 ? '99+' : n;
   $('#historyCount').hidden = n < 1;
   $('#btnHistory').setAttribute('aria-label', n ? `Edit history, ${n} step${n === 1 ? '' : 's'}` : 'Edit history');
+  // the step that is the card as last saved in the card library (only for a card that is in it)
+  const saved = state.id && state.clean ? state.clean : null;
   $('#historyList').innerHTML = steps.map((s, i) => ({ s, i })).reverse().map(({ s, i }) => `
-    <button type="button" class="menu-item history-item${i === at ? ' current' : ''}${i > at ? ' undone' : ''}" data-step="${i}"${i === at ? ' aria-current="step"' : ''}>
-      <b>${esc(s.label)}</b><span>${new Date(s.time).toLocaleTimeString()}</span></button>`).join('');
+    <button type="button" class="menu-item history-item${i === at ? ' current' : ''}${i > at ? ' undone' : ''}" data-step="${i}"${i === at ? ' aria-current="step"' : ''}${s.json === saved ? ' title="This is the card as saved in the card library"' : ''}>
+      <b>${esc(s.label)}</b>${s.json === saved ? '<em class="history-saved">Saved</em>' : ''}<span>${new Date(s.time).toLocaleTimeString()}</span></button>`).join('');
 }
 $('#historyList').addEventListener('click', (e) => {
   const b = e.target.closest('[data-step]');
@@ -861,7 +863,7 @@ async function saveEditorCard() {
     const { cropInfo, artInfo, ...card } = state.card, sent = snap(state.card);
     const r = await (await api('/api/cards', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: state.id, card: { ...card, artInfo, cropInfo } }) })).json();
-    state.id = r.id; state.clean = sent; state.dirty = isDirty(); updateTitle(); saveDraft(); // edits made while saving stay unsaved
+    state.id = r.id; state.clean = sent; state.dirty = isDirty(); updateTitle(); updateHistoryUI(); saveDraft(); // edits made while saving stay unsaved
     toast('Saved to the card library');
     return true;
   } catch (e) { toast(`Save failed: ${e.message}`, 'error'); return false; }

@@ -491,6 +491,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .history-item span { white-space: nowrap; }
 .history-item.current { background: #2c2716; box-shadow: inset 3px 0 0 var(--accent); }
 .history-item.current b { font-weight: 600; }
+.history-saved { font-style: normal; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 99px; background: #1d3323; color: var(--ok); flex: none; }
 .history-item.undone { opacity: .5; } /* stepped back past it: still there to step forward to until the next edit */
 
 /* Cards library: "New card" (and unsaved draft) tiles before the saved cards */

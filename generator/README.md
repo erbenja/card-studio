@@ -28,7 +28,7 @@ npm run dev             # same, restarts when server code changes (server/, src/
   bullets with hanging indent, …) and what the Studio does to the text by itself; click a code to insert it,
   or **Copy all** to copy the whole reference as text (Markdown).
 - **New card** starts a new card with random values (name, cost, type, rules text, P/T), or blank with **Random values for new cards** turned off in the settings (gear) menu.
-- **Recreate from image** (or drop a card image on the preview; images dropped on the button itself go to the batch): reads the text with OCR, fills the form, uses the
+- **Import card image** (or drop a card image on the preview; images dropped on the button itself go to the batch): reads the text with OCR, fills the form, uses the
   art cropped from the card and shows the original next to the re-render. Recognition warnings appear under the card.
 - **Art library** (header button, or "Choose from art library…" in the Art panel): upload the original art your
   cards were made from — many at once, by drag & drop. Identical files are stored once. When a card image is opened,
@@ -114,7 +114,7 @@ npm run dev             # same, restarts when server code changes (server/, src/
   **Download** it (one piece as its original file, several as a ZIP, under the names they were added with) or delete it;
   if any card uses art being deleted, a confirmation lists those cards (they keep their art, it just leaves the library).
 - **Save** (⌘S) keeps the card in the card library; **Download PNG** saves the 2010×2814 render.
-- **Batch**: select or drop several card images at once with **Recreate from image** and the Studio processes dozens of cards in one go. Each image is
+- **Batch**: select or drop several card images at once with **Import card image** and the Studio processes dozens of cards in one go. Each image is
   read, paired with art from the art library, re-rendered and saved to Cards, three at a time (~2.5 s per card).
   The list shows each card's progress, whether art was paired and any recognition warnings; click a card's
   **n warnings** badge to list them (with **Open card**). Click a card to open it in the editor. While a batch exists a **Batch n/N** chip in the header reopens the list. **Pair missing art** looks again for cards without art (add their originals to the art library first),
