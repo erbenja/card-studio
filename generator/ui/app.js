@@ -173,13 +173,13 @@ $('#tokenMake').addEventListener('click', async (e) => {
 const SYMBOLS = [['w', '{W}'], ['u', '{U}'], ['b', '{B}'], ['r', '{R}'], ['g', '{G}'], ['c', '{C}'], ['x', '{X}'],
   ['1', '{1}'], ['2', '{2}'], ['3', '{3}'], ['t', '{T}'], ['untap', '{untap}'], ['s', '{S}'], ['wp', '{W/P}'], ['rg', '{R/G}']];
 let lastTextField = form.elements.oracle;
-for (const el of [form.elements.mana, form.elements.oracle, form.elements.flavor]) el.addEventListener('focus', () => (lastTextField = el));
+for (const el of [form.elements.oracle, form.elements.flavor]) el.addEventListener('focus', () => (lastTextField = el));
 $('#palette').innerHTML = SYMBOLS.map(([f, code]) => `<button type="button" data-code="${code}" title="Insert ${code}"><img src="/symbols/${f}.svg" alt="${code}"></button>`).join('')
   + '<button type="button" class="palette-help" id="btnTextHelp" title="Every symbol and text code: italics, colors, alignment, bullets…">Text codes…</button>';
 $('#palette').addEventListener('mousedown', (e) => e.preventDefault()); // keep the caret in the text field
-/** Insert `code` at the caret of the text field last edited (rules, flavor or mana cost). */
-function insertCode(code) {
-  const el = lastTextField, s = el.selectionStart ?? el.value.length, en = el.selectionEnd ?? s;
+/** Insert `code` at the caret of `el` (default: the text field last edited: rules or flavor). */
+function insertCode(code, el = lastTextField) {
+  const s = el.selectionStart ?? el.value.length, en = el.selectionEnd ?? s;
   el.value = el.value.slice(0, s) + code + el.value.slice(en);
   el.selectionStart = el.selectionEnd = s + code.length;
   el.focus();
@@ -188,6 +188,15 @@ function insertCode(code) {
 $('#palette').addEventListener('click', (e) => {
   const code = e.target.closest('button')?.dataset.code;
   if (code) insertCode(code);
+});
+// mana cost: its own row of symbols under the field, always typed into the mana cost
+const MANA_SYMBOLS = [['w', '{W}'], ['u', '{U}'], ['b', '{B}'], ['r', '{R}'], ['g', '{G}'], ['c', '{C}'], ['x', '{X}'],
+  ['1', '{1}'], ['2', '{2}'], ['3', '{3}'], ['4', '{4}'], ['5', '{5}'], ['6', '{6}'], ['7', '{7}'], ['wp', '{W/P}'], ['rg', '{R/G}']];
+$('#manaPalette').innerHTML = MANA_SYMBOLS.map(([f, code]) => `<button type="button" data-code="${code}" title="Add ${code}"><img src="/symbols/${f}.svg" alt="${code}"></button>`).join('');
+$('#manaPalette').addEventListener('mousedown', (e) => e.preventDefault());
+$('#manaPalette').addEventListener('click', (e) => {
+  const code = e.target.closest('button')?.dataset.code;
+  if (code) insertCode(code, form.elements.mana);
 });
 // Text codes reference (ui/text-help.js): click a code to insert it where the user was typing
 const textHelpDlg = $('#textHelpDlg');

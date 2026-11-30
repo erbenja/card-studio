@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+- Mana cost: a row of mana symbols under the field ({W} {U} {B} {R} {G} {C} {X}, 1–7, Phyrexian and hybrid); click
+  one to add it to the cost. The symbols under the rules text (and the **Text codes** list) now go only into the rules or
+  flavor text, never the mana cost.
+
 ### Changed
 - Buttons **Edit** (selected cards), **Add art** and **Recreate from image** no longer end in "…".
 - Cards library: grid and table view open at the same size, so switching between them no longer resizes the window.
