@@ -56,6 +56,8 @@
   **Random values for new cards** in the settings menu).
 
 ### Fixed
+- Type line: the subtype suggestions scroll with the arrow keys. The list is the Studio's own now: typing filters it
+  (matches at the start first), arrows move the highlight, Enter or a click adds the subtype, Esc closes it.
 - Set symbol picker, **Upload set**: the **Set name** field and the **Choose images or ZIP** button line up.
 - Set symbols: the ready-made designs now have a purple special variant, like the default star; special cards no
   longer show the mythic one. Uploaded sets can add `<design>-special` (or `-s`) images; without one, special uses

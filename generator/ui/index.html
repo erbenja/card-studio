@@ -116,8 +116,8 @@
             <div class="chips-row" id="typeTypes" aria-label="Card types"></div>
             <div class="tag-input" id="typeSubs">
               <span id="typeSubTags"></span>
-              <input id="typeSubInput" list="typeSubList" placeholder="Add subtype…" aria-label="Add subtype" autocomplete="off">
-              <datalist id="typeSubList"></datalist>
+              <input id="typeSubInput" placeholder="Add subtype…" aria-label="Add subtype" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="typeSubMenu">
+              <div class="sub-menu" id="typeSubMenu" popover="manual" role="listbox" aria-label="Subtype suggestions"></div>
               <button type="button" class="tag-arrow" id="btnTypeSubList" tabindex="-1" aria-label="Show subtype suggestions"></button>
             </div>
             <div class="type-preview" id="typePreview"></div>
