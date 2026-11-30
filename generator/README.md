@@ -71,6 +71,9 @@ npm run dev             # same, restarts when server code changes (server/, src/
 - **Pause** (the button next to the render time): stops re-rendering the preview while you edit; the card shows a
   "Rendering paused" overlay. **Resume** (or the button again) renders the latest version. Download PNG while paused
   renders the current card first. The preview always starts live.
+- **Tips**: on first launch the Studio offers a one-minute **tour** of the editor, and the first time you meet a
+  feature (table view, art library, set symbols, batch import, bulk edit, edit history, holo stamp…) a short tip points
+  at it, once. The settings menu has **Show tips**, **Take the tour** and **Show all tips again**.
 - **Settings (gear) menu** (top right):
   - **Export everything**: one ZIP with the settings, every card and art library record (JSON), the uploaded images and
     the rendered cards (`manifest.json` inside describes the layout).

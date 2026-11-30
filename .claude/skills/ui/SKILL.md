@@ -57,6 +57,10 @@ that changes length, a list that grows: the rest of the screen stays where it wa
   into the rules text and vice versa.
 - Keyboard shortcuts don't steal a text field's own behavior (Ctrl+Z inside an input stays the input's undo).
 - Settings and app-wide toggles live in the gear menu (top right).
+- **New features get a first-time tip**: `tips.hint(id, anchor, title, text)` (ui/tips.js) where the feature first shows —
+  one or two sentences, shown once, remembered in `seenTips`. Add a tour step to `TOUR` (app.js) for anything central to
+  the editor. Tips are popovers placed next to their element (inside its dialog when it has one), so they never move
+  the page.
 
 ## 5. State the user can trust
 

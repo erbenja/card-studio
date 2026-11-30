@@ -229,14 +229,19 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(20px); background: #2d2e36; border: 1px solid var(--line);
   padding: 9px 16px; border-radius: 9px; opacity: 0; transition: .2s; pointer-events: none; box-shadow: 0 10px 30px #0008; z-index: 10; }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-/* one-time info panel under the top bar (e.g. after New card with random values) */
-.tip { position: fixed; top: 60px; z-index: 50; width: 340px; padding: 14px 16px 14px; border: 1px solid var(--line); border-left: 3px solid var(--accent);
-  border-radius: 10px; background: var(--panel-2); color: var(--text); box-shadow: 0 12px 30px #000a; font-size: 13px; }
+/* tips (ui/tips.js): a popover next to the element it explains; the tour outlines that element */
+.tip { position: fixed; inset: auto; margin: 0; width: 330px; padding: 14px 16px; border: 1px solid var(--line); border-left: 3px solid var(--accent);
+  border-radius: 10px; background: var(--panel-2); color: var(--text); box-shadow: 0 12px 30px #000a; font-size: 13px; overflow: visible; }
 .tip > b { display: block; font-size: 13.5px; margin: 0 24px 6px 0; }
 .tip p { margin: 0 0 12px; color: var(--muted); line-height: 1.45; }
 .tip p b { color: var(--text); font-weight: 600; }
+.tip-step { display: block; font-size: 11px; color: var(--accent); font-weight: 600; margin-bottom: 4px; letter-spacing: .04em; text-transform: uppercase; }
+.tip-actions { display: flex; align-items: center; gap: 8px; }
+.tip-actions .tip-off { margin-left: auto; font-size: 12px; color: var(--muted); }
 .tip-close { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 .tip-close:hover { background: #33343c; color: var(--text); }
+.tour-shade { position: fixed; inset: 0; width: 100vw; height: 100vh; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; pointer-events: none; }
+.tour-ring { position: fixed; border: 2px solid var(--accent); border-radius: 10px; box-shadow: 0 0 0 200vmax #0009; } /* shade around the outlined element */
 .toast.error { border-color: #6b3029; color: #ffb4aa; }
 
 @media (max-width: 900px) {

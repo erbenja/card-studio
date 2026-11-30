@@ -34,6 +34,9 @@
       <button id="btnMore" class="btn ghost icon more" popovertarget="moreMenu" title="Settings and more" aria-label="Settings and more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2.6h3.4l.5 2.6a7.6 7.6 0 0 1 1.9 1.1l2.5-.9 1.7 2.9-2 1.7a7.7 7.7 0 0 1 0 2.2l2 1.7-1.7 2.9-2.5-.9a7.6 7.6 0 0 1-1.9 1.1l-.5 2.6h-3.4l-.5-2.6a7.6 7.6 0 0 1-1.9-1.1l-2.5.9-1.7-2.9 2-1.7a7.7 7.7 0 0 1 0-2.2l-2-1.7 1.7-2.9 2.5.9a7.6 7.6 0 0 1 1.9-1.1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></button>
       <div class="menu" id="moreMenu" popover>
         <label class="menu-item menu-check"><input type="checkbox" id="optRandomNew" checked><b>Random values for new cards</b><span>Random name, cost, type and text. Off: new cards start blank</span></label>
+        <label class="menu-item menu-check"><input type="checkbox" id="optTips" checked><b>Show tips</b><span>A short tip the first time you meet a feature</span></label>
+        <button type="button" class="menu-item" id="menuTour"><b>Take the tour</b><span>A one-minute walk through the editor</span></button>
+        <button type="button" class="menu-item" id="menuTipsReset"><b>Show all tips again</b><span>Tips you've closed come back as you meet each feature</span></button>
         <div class="menu-sep"></div>
         <button type="button" class="menu-item" id="menuExportAll"><b>Export everything</b><span>One ZIP: settings, all cards, the art library, uploaded images and rendered cards</span></button>
         <button type="button" class="menu-item" id="menuExportSettings"><b>Export settings</b><span>Preferences, table columns, your card types and subtypes, as a JSON file</span></button>
@@ -537,15 +540,6 @@
   </dialog>
 
   <div class="toast" id="toast" role="status"></div>
-  <div class="tip" id="randomTip" role="status" hidden>
-    <button type="button" class="tip-close" id="randomTipClose" aria-label="Close" title="Close">✕</button>
-    <b>Filled with random values</b>
-    <p>Change this in the <b>settings</b> menu.</p>
-    <div class="row gap">
-      <button type="button" class="btn small" id="randomTipOff">Turn off now</button>
-      <button type="button" class="btn small ghost" id="randomTipHide">Don't show again</button>
-    </div>
-  </div>
   <script type="module" src="/ui/app.js"></script>
 </body>
 </html>

@@ -19,6 +19,9 @@
   kept. After **New card** with random values, a short note says where to turn them off, with **Turn off now** and
   **Don't show again**.
 - Card library, Art library and the other library windows: clicking outside the window closes it, like Esc.
+- Tips for new users: on first launch a welcome offers a one-minute **tour** of the editor, and the first time you meet
+  a feature (table view, Art library, set symbols, batch import, selecting cards, edit history, holo stamp, comparing with
+  the original) a short tip points at it, once. Settings menu: **Show tips**, **Take the tour**, **Show all tips again**.
 - Card library, table view: the select checkbox and the open (eye) button stay at the left edge while the table
   scrolls sideways, and **+ New card** sits above the column headers, where it stays while the rows scroll.
   **Columns**: **Hide all** hides every column except the name, which can't be hidden.

@@ -2,9 +2,11 @@
 // pair hi-res art, save to the library, download the PNG.
 import { randomCard } from './random-card.js';
 import { textHelpHtml, textHelpText, TEXT_HELP_EXAMPLE } from './text-help.js';
+import { createTips } from './tips.js';
 
 const $ = (s) => document.querySelector(s);
 const form = $('#editor');
+const tips = createTips({ save: (k, v) => saveSetting(k, v) }); // first-time tips and the tour (ui/tips.js)
 
 const BLANK = () => ({
   name: '', mana: '', type: '', oracle: '', flavor: '', pt: '', template: 'regular',
@@ -187,6 +189,7 @@ function updateHistoryUI() {
   const { steps, at } = editHistory;
   $('#btnHistory').disabled = steps.length < 2;
   const n = steps.length - 1; // edits since the card was opened
+  if (n === 1) tips.hint('history', '#btnHistory', 'Every change is kept', 'Click here to see this card\'s edits and step back to any of them. Ctrl+Z works too, outside text fields.', { delay: 1200 });
   $('#historyCount').textContent = n > 99 ? '99+' : n;
   $('#historyCount').hidden = n < 1;
   $('#btnHistory').setAttribute('aria-label', n ? `Edit history, ${n} step${n === 1 ? '' : 's'}` : 'Edit history');
@@ -604,6 +607,7 @@ async function setDefaultSymbol(id) {
 function updateFooterUI() {
   const c = state.card;
   $('#footerFields').classList.toggle('disabled', !c.footerOn);
+  if (/^[RM]$/.test(c.footer?.rarity || '') && c.footerOn !== false) tips.hint('holo-stamp', '#holoStampField', 'Holo stamp', 'Rare and mythic cards get a foil stamp under the text box: blank, or with the foil design.');
   $('#holoStampField').classList.toggle('off', !/^[RM]$/.test(c.footer?.rarity || '')); // only rare and mythic cards have the stamp; its place stays, so the fields don't jump
   const v = symbolView({ preset: c.setSymbolPreset, id: c.setSymbolId }, c.footer?.rarity);
   $('#symbolThumb').hidden = !v.url;
@@ -632,6 +636,7 @@ async function pickSymbol(current, rarity = 'R') {
   renderSymGrid(current);
   $('#symUpload').hidden = true;
   symDlg.showModal();
+  tips.hint('symbol-picker', '#symGrid .sym-opt', 'Set symbols', 'Each card shows the design in its own rarity color. Hover a design to make it the default or download it; <b>Upload set</b> adds your own.');
   ($('#symGrid .sym-opt.current') || $('#symGrid .sym-opt'))?.focus();
   return new Promise((resolve) => {
     const done = (v) => { symDlg.close(); cleanup(); resolve(v); };
@@ -706,6 +711,7 @@ $('#fileSymbolSet').addEventListener('change', async (e) => {
 function updateSourceUI() {
   const has = !!state.card.sourceId;
   $('#viewSeg').hidden = !has; $('#btnUnlink').hidden = !has;
+  if (has) tips.hint('compare', '#viewSeg', 'Compare with the original', 'Switch between the new card, both side by side, and the original image. <b>Unlink from original</b> keeps only the new card.');
   if (!has) view = 'new';
   if (has) $('#imgOriginal').src = `/api/file/${state.card.sourceId}`;
   setSeg('#viewSeg', view);
@@ -844,25 +850,12 @@ async function newCard() {
   if (!(await confirmLeave('starting a new card'))) return false;
   state = starterState(); markClean();
   view = 'new'; fillForm(); showNotes(); saveDraft(); render();
-  if (randomNew) showRandomTip();
+  // after New card with random values: where to turn them off (once; older settings said so with hideRandomTip)
+  if (randomNew && !hideRandomTip) tips.hint('random-values', '#btnNew', 'Filled with random values', 'Change this in the <b>settings</b> menu (gear, top right).',
+    { actions: [{ label: 'Got it', primary: true }, { label: 'Turn off now', run: () => { $('#optRandomNew').checked = false; $('#optRandomNew').dispatchEvent(new Event('change')); } }] });
   return true;
 }
-// After New card with random values: say where to turn them off, until "Don't show again" (settings.json hideRandomTip)
 let hideRandomTip = false;
-function showRandomTip() {
-  if (hideRandomTip) return;
-  const tip = $('#randomTip'), r = $('#btnNew').getBoundingClientRect();
-  tip.hidden = false;
-  tip.style.left = `${Math.max(8, Math.min(r.left, innerWidth - tip.offsetWidth - 8))}px`; // under New card
-  tip.style.top = `${r.bottom + 8}px`;
-}
-const closeRandomTip = () => { $('#randomTip').hidden = true; };
-$('#randomTipClose').addEventListener('click', closeRandomTip);
-$('#randomTipHide').addEventListener('click', () => { hideRandomTip = true; saveSetting('hideRandomTip', true); closeRandomTip(); });
-$('#randomTipOff').addEventListener('click', () => {
-  $('#optRandomNew').checked = false; $('#optRandomNew').dispatchEvent(new Event('change')); // as if unticked in the menu
-  closeRandomTip();
-});
 $('#btnNew').addEventListener('click', newCard);
 /** Save the card in the editor to the library. → true when saved. */
 async function saveEditorCard() {
@@ -920,6 +913,7 @@ function applySettings(s) {
   defaultSymbol = typeof s.defaultSetSymbol === 'string' ? s.defaultSetSymbol : null;
   randomNew = s.randomNewCard !== false;
   hideRandomTip = s.hideRandomTip === true;
+  tips.apply(s); $('#optTips').checked = !tips.off;
   $('#optRandomNew').checked = randomNew;
 }
 $('#menuExportAll').addEventListener('click', () => { $('#moreMenu').hidePopover(); saveAs('/api/backup/download'); toast('Preparing the backup ZIP…'); });
@@ -984,6 +978,7 @@ const libSelected = new Set();
 function updateLibSel() {
   $('#libGrid').classList.toggle('selecting', libSelecting);
   $('#libSel').hidden = !libSelecting;
+  if (libSelecting) selectTip();
   $('#btnLibSelect').hidden = libSelecting || libView === 'table'; // the table has its own checkboxes
   const n = libSelected.size, shown = shownCards();
   $('#libSelCount').textContent = `${n} selected`;
@@ -1032,6 +1027,7 @@ function renderLib() {
   const table = libView === 'table', cards = shownCards();
   setSeg('#libView', libView);
   $('#libSortSel').hidden = table; // the table sorts by its column headers
+  if (table) tips.hint('table-view', '#libTable thead th.c-name', 'Edit cards in place', 'Click a cell to change it; Enter saves and re-renders the card. <b>Columns</b> picks what is shown, <b>Export CSV</b> and <b>Import CSV</b> work with spreadsheets.');
   const sortVal = `${libSort.key}:${libSort.dir}`;
   if ([...$('#libSortSel').options].some((o) => o.value === sortVal)) $('#libSortSel').value = sortVal;
   $('#libGrid').hidden = table; $('#libTableWrap').hidden = $('#libTableNew').hidden = !table;
@@ -1136,6 +1132,7 @@ $('#libGrid').addEventListener('click', async (e) => {
 });
 $('#libGrid').addEventListener('keydown', (e) => { const item = e.target.closest('.lib-item'); if (item && (e.key === 'Enter' || (libSelecting && e.key === ' '))) { e.preventDefault(); item.click(); } });
 $('#btnLibSelect').addEventListener('click', () => { libSelecting = true; updateLibSel(); });
+const selectTip = () => tips.hint('select', '#btnLibSelEdit', 'Work on many cards', '<b>Shift</b>+click selects a range. <b>Edit</b> changes the set, symbol, frame, numbering… of all selected cards at once.');
 $('#btnLibSelDone').addEventListener('click', () => { libSelecting = false; libSelected.clear(); libAnchor.id = null; updateLibSel(); });
 const selectShown = (on) => { for (const c of shownCards()) libSelected[on ? 'add' : 'delete'](c.id); };
 $('#btnLibSelAll').addEventListener('click', () => { const shown = shownCards(); selectShown(!shown.every((c) => libSelected.has(c.id))); updateLibSel(); });
@@ -1466,6 +1463,7 @@ function updateArtSel() {
 }
 async function openArtLibrary() {
   if (!artLib.open) { artSelecting = false; artSelected.clear(); $('#artSearch').value = ''; artLib.showModal(); }
+  tips.hint('art-library', '#btnArtAdd', 'Your original art', 'Add the full-resolution art your cards were made from (or drop images here). Imported card images are paired with matching art automatically.');
   $('#artGrid').innerHTML = '<div class="lib-empty">Loading…</div>';
   try {
     let items = await (await api('/api/art')).json();
@@ -1825,6 +1823,7 @@ function addBatchFiles(files) {
   if (!config.ocr) return toast('Text recognition is not available (OCR helper not built).', 'error');
   files = [...files].filter((f) => /^image\//.test(f.type) || /\.(png|jpe?g|webp|avif|gif)$/i.test(f.name));
   if (!batchDlg.open) batchDlg.showModal();
+  batchTip();
   if (!files.length) return;
   if (!batch.length) $('#batchList').innerHTML = '';
   for (const file of files) {
@@ -1856,6 +1855,7 @@ async function repairArt() {
   toast(paired ? `Paired art for ${paired} of ${missing.length} card${missing.length === 1 ? '' : 's'}` : 'Still no matching art — add the originals to the art library first', paired ? '' : 'error');
 }
 $('#btnBatch').addEventListener('click', () => { if (!batchDlg.open) batchDlg.showModal(); updateBatchUI(); });
+function batchTip() { tips.hint('batch', '#btnBatchAdd', 'Import many cards at once', 'Drop dozens of card images here. Each one is read, paired with art and saved to the card library; open any to check it.'); }
 $('#btnBatchClose').addEventListener('click', () => batchDlg.close());
 $('#btnBatchAdd').addEventListener('click', () => $('#fileBatch').click());
 $('#fileBatch').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; addBatchFiles(f); });
@@ -1912,6 +1912,28 @@ $('#optRandomNew').addEventListener('change', (e) => {
   toast(randomNew ? 'New cards start with random values' : 'New cards start blank');
 });
 
+// ---------- tips and the tour (ui/tips.js) ----------
+const TOUR = [
+  { anchor: '#templateSeg', title: 'Pick a frame', text: 'Regular, Borderless or Token. The card on the right follows every change.' },
+  { anchor: '[name=name]', title: 'Write the card', text: 'Name, mana cost, type line, rules and flavor text: the preview updates as you type.' },
+  { anchor: '#manaPalette', title: 'Symbols', text: 'Click a symbol to add it; <b>All symbols</b> shows every one. The rules text has its own row and <b>Text codes…</b>.' },
+  { anchor: '#figNew', title: 'Live preview', text: 'The card at print size. Drop a card image here to turn it into an editable card.' },
+  { anchor: '#btnNew', title: 'New card', text: 'Start a fresh card, with random values unless you turn them off in the settings.' },
+  { anchor: '#btnOpen', title: 'Import card image', text: 'Make editable cards from images of existing ones: the text is read and the art paired from your art library.' },
+  { anchor: '.btn-group[aria-label="Libraries"]', title: 'Your libraries', text: '<b>Cards</b> keeps your saved cards (grid or table, bulk edit, CSV). <b>Art library</b> keeps original art to pair with cards.' },
+  { anchor: '#btnSave', title: 'Save and download', text: '<b>Save</b> (Ctrl+S) keeps the card in the card library; the badge by its name tells if it is saved. <b>Download PNG</b> exports it.' },
+  { anchor: '#btnHistory', title: 'Edit history', text: 'Every change to the card is kept: click to step back to any of them, or press Ctrl+Z.' },
+  { anchor: '#btnMore', title: 'Settings', text: 'Preferences, export and import, the text codes, tips on or off, and this tour again.' },
+];
+function startTour() {
+  for (const d of document.querySelectorAll('dialog[open]')) d.close(); // the tour shows the editor
+  if ($('#moreMenu').matches(':popover-open')) $('#moreMenu').hidePopover();
+  setTimeout(() => tips.tour(TOUR), 150);
+}
+$('#menuTour').addEventListener('click', startTour);
+$('#optTips').addEventListener('change', (e) => { tips.setOff(!e.target.checked); toast(e.target.checked ? 'Tips are on' : 'Tips are off'); });
+$('#menuTipsReset').addEventListener('click', () => { $('#moreMenu').hidePopover(); tips.reset(); tips.setOff(false); $('#optTips').checked = true; toast('Tips will show again as you meet each feature'); });
+
 // ---------- library windows: a click outside closes them, like Esc ----------
 // Only when the press also started outside (a text selection dragged out of the window doesn't close it). Goes through
 // the dialog's cancel event, so a window that is busy (or resolves a choice on cancel) handles it as it does Esc.
@@ -1941,5 +1963,8 @@ window.addEventListener('beforeunload', saveDraft);
   try { const d = JSON.parse(localStorage.getItem('card-studio-draft') || 'null'); if (d?.card) state = { warnings: [], renderNotes: [], ...d, card: { ...BLANK(), ...d.card } }; else state = starterState(); } catch {} // no draft: a new card, now that the settings say random or blank
   view = state.card.sourceId ? 'split' : 'new';
   fillForm(); showNotes(); render();
+  // first launch: the welcome comes first (scheduled before the library's own tips)
+  tips.hint('welcome', '#library h2', 'Welcome to Card Studio', 'Make your own Magic cards. Take a one-minute tour of the editor?',
+    { delay: 300, actions: [{ label: 'Take the tour', primary: true, run: startTour }, { label: 'Not now' }] });
   openLibrary(); // the app opens on the card library; its first tile starts a new card
 })();
