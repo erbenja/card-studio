@@ -1,5 +1,48 @@
 # Changelog
 
+## v1.2.0 — 2026-12-01
+
+- **Print cards**: real-size A4 print sheets (PDF) at full resolution, with gap, copies, crop marks and print order.
+- **Re-render after updates**: cards made with an older version can be re-rendered in the background, with a summary of what changed.
+- **What's new**: the changelog in the app, from the settings menu.
+- **Database**: look into saved cards and art with SQL queries, from the settings menu.
+
+Plus a progress dock at the bottom right, the app version in the settings menu, and a cleaner preview when opening a card.
+
+### Added
+- **Print** in the top bar (and **Print** for the selected cards in the Card library): pick saved cards and get a PDF
+  of A4 pages with them at their real size (63.5 × 88.9 mm) and full resolution (~800 DPI). The cards can be filtered
+  by text and by **Set**. Options: a gap between cards (0–10 mm; edge to edge fits 9 per page, wider gaps 6), copies
+  of each card and crop marks, with a preview of every page (scrolling). The list of selected cards on the right sets
+  the print order: drag a card to move it (or Alt+↑/↓). Its progress (cards done, about how long is left) shows at the
+  bottom right. Print the PDF at 100% / Actual size.
+- Re-render after updates: every saved card remembers the version that rendered it. When an update changes how cards
+  are drawn, the app says what changed and offers to re-render the older cards in the background (progress at the
+  bottom right, with **Stop**; your own previews and saves go first). Settings menu: **Re-render cards after updates**
+  does it without asking, and **Re-render old cards** does it any time. **Print** and the ZIP downloads say when some
+  of the cards are older renders: the print window has **Re-render them before printing** (on by default, remembered;
+  they are re-rendered when you click **Download PDF**), and a ZIP download asks whether to **Re-render first** or
+  **Download as they are**. Opening such a card in the editor updates its saved image by itself once the preview has
+  rendered (as long as it has no unsaved changes; nothing to click, and it doesn't count as an edit). In the Card
+  library's table view, such cards carry a small tag with the version that rendered them. Cards waiting to be
+  re-rendered form a queue: the ones you print or download go to the front, even while a background re-render runs.
+- Settings menu: **Database** opens a window for SQL queries on the saved cards and art library, with example
+  queries, a results table (click a value to see all of it; card data shows as readable JSON) and **Copy results** for
+  a spreadsheet. It only reads, unless **Allow changes** is on; then every change is confirmed first.
+- Progress of long jobs (print sheets, re-rendering) and the update note stack at the bottom right, over any open
+  window. **Hide** turns a job's progress into a small row (what it is and how far along) with **Show** to bring it
+  back; the job carries on either way.
+- Settings menu: **What's new** shows the changelog, version by version, with your version marked and a menu to jump
+  to any version.
+- Settings menu: the app version is shown at the bottom. If the app was updated while a browser tab stayed open, a
+  note offers to reload it.
+
+### Fixed
+- Editor: opening a card no longer shows the previous card's image while the new one renders. A saved card shows its
+  saved image until the fresh render is in; a new card, a token or an imported card image starts from a blank card.
+  A spinner over the preview says so ("Rendering the preview…") and also shows while a slow
+  render is under way.
+
 ## v1.1.0 — 2026-11-30
 
 - **Edit history**: step back and forward through every change to a card (Ctrl+Z / Ctrl+Shift+Z).
