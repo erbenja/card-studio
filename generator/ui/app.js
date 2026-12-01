@@ -2048,6 +2048,19 @@ for (const dlg of document.querySelectorAll('dialog.library')) {
 // While a modal dialog is open everything outside it is inert, so the dock lives inside the topmost open dialog (it
 // still shows at the bottom right of the window: a popover is in the top layer, outside the dialog's box).
 const modalStack = []; // open modal dialogs, last opened last
+// While a window is open the jobs' cards would cover its buttons: they collapse to their one-line rows (side by side)
+// and come back when the last window closes. Show opens a card anyway, until then (dockOpened).
+const dockOpened = new Set(); // 'print' | 'rerender': shown on purpose although a window is open
+const dockCollapsed = (job) => modalStack.length > 0 && !dockOpened.has(job);
+let updateNoteWanted = false; // the update note waits while a window is open
+function refreshDock() { // a window opened or closed: every part redraws with the collapse state
+  if (!modalStack.length) dockOpened.clear();
+  $('#dock').classList.toggle('in-window', modalStack.length > 0);
+  $('#updateNote').hidden = !updateNoteWanted || modalStack.length > 0;
+  if (printJob?.last) showPrintBanner(printJob.last);
+  if (rerenderLastJob?.running) showRerenderPill(rerenderLastJob);
+  syncDock();
+}
 function syncDock() {
   const dock = $('#dock'), any = [...dock.children].some((c) => !c.hidden);
   if (!any) { if (dock.matches(':popover-open')) dock.hidePopover(); return; }
@@ -2063,7 +2076,7 @@ new MutationObserver((records) => { // a dialog opened or closed: the dock follo
     if (d.open && d.matches(':modal')) { if (i < 0) { modalStack.push(d); changed = true; } }
     else if (i >= 0) { modalStack.splice(i, 1); changed = true; }
   }
-  if (changed) syncDock();
+  if (changed) refreshDock();
 }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
 
 // ---------- version ----------
@@ -2076,14 +2089,14 @@ function checkVersion(server) {
   if (!server || CLIENT_VERSION === 'dev' || server === CLIENT_VERSION || server === updateDismissed) return;
   updateOffered = server;
   $('#updateNoteText').textContent = `to v${server}. This page is still v${CLIENT_VERSION}: reload to use the new version.`;
-  $('#updateNote').hidden = false; syncDock();
+  updateNoteWanted = true; refreshDock();
 }
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible') return;
   try { checkVersion((await (await fetch('/api/config')).json()).version); } catch {} // server gone: nothing to compare
 });
 $('#btnUpdateReload').addEventListener('click', async () => { if (await confirmLeave('reloading the page')) location.reload(); });
-$('#btnUpdateLater').addEventListener('click', () => { updateDismissed = updateOffered; $('#updateNote').hidden = true; syncDock(); });
+$('#btnUpdateLater').addEventListener('click', () => { updateDismissed = updateOffered; updateNoteWanted = false; refreshDock(); });
 
 // ---------- re-render cards after an update ----------
 // Each saved card keeps the version that rendered its image. When this page is a newer version than the one used last
@@ -2092,6 +2105,7 @@ $('#btnUpdateLater').addEventListener('click', () => { updateDismissed = updateO
 // background, one card at a time, waiting while the user renders; its progress shows in the dock (bottom right).
 let dbLastQuery = '';
 let lastVersion = null, autoRerender = false, rerenderTimer = null, rerenderShown = null, rerenderHiddenRun = null; // the run whose pill was hidden
+let rerenderLastJob = null; // the latest progress, to redraw it when a window opens or closes
 function compareVersions(a, b) { // same as src/util/version.js: part by part as numbers; a missing version is older
   if (!a || !b) return (a ? 1 : 0) - (b ? 1 : 0);
   const pa = a.split('.').map((n) => parseInt(n, 10) || 0), pb = b.split('.').map((n) => parseInt(n, 10) || 0);
@@ -2101,16 +2115,20 @@ function compareVersions(a, b) { // same as src/util/version.js: part by part as
 const rerenderStatus = async () => (await api('/api/rerender')).json();
 /** Cards (library summaries) whose image a different, older version rendered: they print and download that look. */
 const staleCards = (cards) => (config.version ? cards.filter((c) => c.renderVersion !== config.version) : []);
-let rerenderWaits = 0; // print/download flows waiting for their cards: they tell the user themselves
+let rerenderWaits = 0, rerenderQuiet = null; // rerenderQuiet: {id, total} of a run made only of a print's cards // print/download flows waiting for their cards: they tell the user themselves
 const rerenderPost = async (body) => (await api('/api/rerender', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
 /**
  * Re-render these cards (those still old) and wait for them. They go to the front of the queue, even while a
  * background re-render of other cards runs, which carries on afterwards. → the fresh card list
  */
-async function rerenderAndWait(ids, onProgress = () => {}) { // onProgress(done, total) for the cards asked
+async function rerenderAndWait(ids, onProgress = () => {}, { quiet = false } = {}) { // onProgress(done, total) for the cards asked
   rerenderWaits++;
   try {
+    // quiet: the caller shows this progress itself (print). Only when the run is just these cards: a background run of
+    // other cards (going already, or added later) keeps its own bar.
+    const before = quiet ? await rerenderStatus() : null;
     let st = await rerenderPost({ action: 'start', ids, urgent: true });
+    if (quiet && !before.job?.running && st.job?.running) rerenderQuiet = { id: st.job.id, total: st.job.total };
     const total = st.pending || 0;
     while (st.pending) {
       onProgress(total - st.pending, total);
@@ -2118,9 +2136,12 @@ async function rerenderAndWait(ids, onProgress = () => {}) { // onProgress(done,
       await new Promise((r) => setTimeout(r, 600));
       st = await rerenderPost({ action: 'status', ids });
     }
-    watchRerender(st);
+    await watchRerender(); // while still waiting: an ended run isn't announced on its own; one that goes on shows at its next poll
     return await (await api('/api/cards')).json();
-  } finally { rerenderWaits--; }
+  } finally {
+    rerenderWaits--;
+    if (quiet) rerenderQuiet = null;
+  }
 }
 /** Before downloading cards: if some are old renders, ask. → the card list to use, or null (cancelled). */
 function askAboutStale(cards) {
@@ -2173,13 +2194,15 @@ async function startRerender() {
 function showRerenderPill(job) {
   $('#rerenderPillText').textContent = `· ${job.done} of ${job.total}${job.urgent ? ` · ${job.urgent} needed now first` : ''}`;
   $('#rerenderPillBar').style.width = `${Math.round((job.done / Math.max(1, job.total)) * 100)}%`;
-  const hidden = rerenderHiddenRun === job.id; // hidden: a small row with the progress and Show instead
+  rerenderLastJob = job;
+  const hidden = rerenderHiddenRun === job.id || dockCollapsed('rerender'); // hidden (or a window is open): a small row with Show instead
   $('#rerenderMiniText').textContent = `Re-rendering cards · ${job.done} of ${job.total}`;
-  $('#rerenderPill').hidden = hidden; $('#rerenderMini').hidden = !hidden;
+  const quiet = rerenderQuiet && job.id === rerenderQuiet.id && job.total <= rerenderQuiet.total; // only a print's cards: the print shows it
+  $('#rerenderPill').hidden = hidden || quiet; $('#rerenderMini').hidden = !hidden || quiet;
   syncDock();
 }
 async function showRerenderAgain() {
-  rerenderHiddenRun = null;
+  rerenderHiddenRun = null; if (modalStack.length) dockOpened.add('rerender');
   try { const st = await rerenderStatus(); if (st.job?.running) showRerenderPill(st.job); } catch {}
 }
 async function watchRerender(st) {
@@ -2187,7 +2210,7 @@ async function watchRerender(st) {
   try { st ??= await rerenderStatus(); } catch { rerenderTimer = setTimeout(() => watchRerender(), 5000); return; }
   const job = st.job;
   if (job?.running) { showRerenderPill(job); rerenderTimer = setTimeout(() => watchRerender(), 2000); return; }
-  $('#rerenderPill').hidden = $('#rerenderMini').hidden = true; syncDock();
+  rerenderLastJob = null; $('#rerenderPill').hidden = $('#rerenderMini').hidden = true; syncDock();
   if (!job || rerenderShown === job.id) return; // this run's end was told already
   rerenderShown = job.id;
   if (lib.open) openLibrary(); // new thumbnails
@@ -2488,11 +2511,12 @@ function showPrintBanner({ done, total, phase = null }) {
   $('#printBannerText').textContent = phase ? `· ${phase}: ${done} of ${plural(total, 'card')} done` : `· ${done} of ${plural(total, 'card')} done · ${left} to go · ${eta}`;
   $('#printBannerBar').style.width = `${pct}%`;
   $('#printMiniText').textContent = phase ? `Print sheets · re-rendering ${done} of ${total} first` : `Print sheets · ${pct}%`;
-  $('#printBanner').hidden = !!printJob.hidden; $('#printMini').hidden = !printJob.hidden; // hidden: the small row instead
+  const collapsed = !!printJob.hidden || dockCollapsed('print'); // hidden (or a window is open): the small row instead
+  $('#printBanner').hidden = collapsed; $('#printMini').hidden = !collapsed;
   syncDock();
 }
 $('#btnPrintBannerHide').addEventListener('click', () => { if (printJob?.last) { printJob.hidden = true; showPrintBanner(printJob.last); } });
-$('#printMini').addEventListener('click', () => { if (printJob?.last) { printJob.hidden = false; showPrintBanner(printJob.last); } });
+$('#printMini').addEventListener('click', () => { if (printJob?.last) { printJob.hidden = false; if (modalStack.length) dockOpened.add('print'); showPrintBanner(printJob.last); } });
 async function startPrint() {
   const cards = printOrder();
   if (!cards.length || printJob) return;
@@ -2502,7 +2526,7 @@ async function startPrint() {
     const stale = printRerender ? staleCards(cards) : [];
     if (stale.length) { // old renders first, at the front of the re-render queue; the banner says so
       showPrintBanner({ phase: `re-rendering old cards first`, done: 0, total: stale.length });
-      libCards = await rerenderAndWait(stale.map((c) => c.id), (done, total) => showPrintBanner({ phase: 're-rendering old cards first', done, total }));
+      libCards = await rerenderAndWait(stale.map((c) => c.id), (done, total) => showPrintBanner({ phase: 're-rendering old cards first', done, total }), { quiet: true });
       printJob.t0 = performance.now(); // the estimate is for the PDF part
     }
     const { id, total } = await (await api('/api/cards/print', { method: 'POST', headers: { 'Content-Type': 'application/json' },

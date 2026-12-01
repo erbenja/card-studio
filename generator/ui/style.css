@@ -704,3 +704,5 @@ button, input, select, textarea { font: inherit; color: inherit; }
   font-size: 13px; line-height: 1.3; color: var(--text); white-space: nowrap; pointer-events: none; }
 .render-overlay[hidden] { display: none; }
 .render-overlay .spin { width: 16px; height: 16px; border: 2px solid #555; border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; flex: none; }
+/* A window is open: the jobs' rows sit side by side in the corner, below the window's edge */
+.dock.in-window { flex-direction: row; align-items: flex-end; }
