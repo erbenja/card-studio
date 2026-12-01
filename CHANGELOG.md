@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.2.1 — 2026-12-01
+
+Fixes for the progress shown at the bottom right: it no longer covers the buttons of open windows, and printing with re-render shows one bar.
+
+### Fixed
+- Print with **Re-render them before printing**: when only the print's cards need re-rendering, its progress is one bar
+  at the bottom right (the re-render is its first step). A background re-render of other cards that is going on keeps
+  its own bar next to the print's.
+- Progress at the bottom right no longer covers buttons of the Card library, Print and other windows: while one is
+  open, each job shows as a one-line row (with **Show**) below the window's edge, and the full progress comes back when
+  the window closes. The update note waits until no window is open.
+
 ## v1.2.0 — 2026-12-01
 
 - **Print cards**: real-size A4 print sheets (PDF) at full resolution, with gap, copies, crop marks and print order.
