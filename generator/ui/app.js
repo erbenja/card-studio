@@ -938,7 +938,9 @@ async function saveEditorCard() {
     const { cropInfo, artInfo, ...card } = state.card, sent = snap(state.card);
     const r = await (await api('/api/cards', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: state.id, card: { ...card, artInfo, cropInfo } }) })).json();
-    state.id = r.id; state.clean = sent; state.dirty = isDirty(); state.oldRender = null; // saving rendered it with this version updateTitle(); updateHistoryUI(); saveDraft(); // edits made while saving stay unsaved
+    state.id = r.id; state.clean = sent; state.dirty = isDirty(); // edits made while saving stay unsaved
+    state.oldRender = null; // saving rendered it with this version
+    updateTitle(); updateHistoryUI(); saveDraft();
     toast('Saved to the card library');
     return true;
   } catch (e) { toast(`Save failed: ${e.message}`, 'error'); return false; }
