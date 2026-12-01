@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.2.2 — 2026-12-01
+
+Fixes the badge by the card name, which still said "Unsaved changes" after saving.
+
+### Fixed
+- Save (and Ctrl+S / Cmd+S): the badge by the card name says **Saved** again after saving, instead of still showing
+  **Unsaved changes**; the edit history marks the saved step again too (broken in v1.2.0).
+
 ## v1.2.1 — 2026-12-01
 
 Fixes for the progress shown at the bottom right: it no longer covers the buttons of open windows, and printing with re-render shows one bar.
