@@ -18,7 +18,7 @@ export class LogService {
   /** An error from the web UI: {level: 'warn'|'error', message, stack?, url?}. */
   client(e = {}) {
     const level = e.level === 'warn' ? 'warn' : 'error';
-    ui[level](clip(e.message, 2000) || 'unknown error', { stack: clip(e.stack, 4000), page: clip(e.url, 300) });
+    ui[level](clip(e.message, 2000) || 'unknown error', { stack: clip(e.stack, 4000), page: clip(e.url, 300), version: clip(e.version, 40) });
     return { ok: true };
   }
 

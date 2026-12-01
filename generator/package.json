@@ -13,6 +13,7 @@
     "generate": "node cli/generate.js",
     "extract": "node cli/extract.js",
     "render": "node cli/render.js",
+    "db": "node cli/db.js",
     "eval": "node cli/eval.js",
     "examples": "node cli/examples.js",
     "compact-cc": "node tools/compact-cardconjurer.js",

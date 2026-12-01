@@ -18,7 +18,7 @@ test('sqlite store', async (t) => {
     assert.equal(await store.cards.get('aaaaaaaaaaaaaaaa'), null);
     await store.cards.put('aaaaaaaaaaaaaaaa', { name: 'Old', artId: null }, '2026-01-01T00:00:00.000Z');
     await store.cards.put('bbbbbbbbbbbbbbbb', { name: 'New', sourceId: 'x', footer: { set: 'ABC' } }, '2026-02-01T00:00:00.000Z');
-    assert.deepEqual(await store.cards.get('bbbbbbbbbbbbbbbb'), { card: { name: 'New', sourceId: 'x', footer: { set: 'ABC' } }, updated: '2026-02-01T00:00:00.000Z' });
+    assert.deepEqual(await store.cards.get('bbbbbbbbbbbbbbbb'), { card: { name: 'New', sourceId: 'x', footer: { set: 'ABC' } }, updated: '2026-02-01T00:00:00.000Z', renderVersion: null });
     assert.deepEqual((await store.cards.list()).map((c) => c.id), ['bbbbbbbbbbbbbbbb', 'aaaaaaaaaaaaaaaa']);
     const updated = await store.cards.put('aaaaaaaaaaaaaaaa', { name: 'Old, edited' });
     assert.match(updated, /^\d{4}-\d\d-\d\dT/);

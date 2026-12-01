@@ -562,3 +562,145 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .token-opts .token-color { margin-bottom: 8px; }
 .token-opts .token-color > span { flex: 1; } /* a label that wraps pushes its dropdown down: keep side-by-side dropdowns level */
 .token-opts .token-color:last-child { grid-column: 1 / -1; }
+
+/* Print cards: pick cards on the left, page preview and options on the right */
+#printDlg { width: 96vw; max-width: none; height: 86vh; }
+#printDlg[open] { display: flex; flex-direction: column; overflow: hidden; }
+#printDlg > .lib-head { flex: none; position: static; }
+.print-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr minmax(240px, 300px) 300px; }
+.print-preview { border-left: 1px solid var(--line); padding: 18px; display: flex; flex-direction: column; gap: 18px; min-height: 0; overflow: auto; } /* every page, scrolling */
+.print-sheet { margin: 0; flex: none; }
+.print-sheet figcaption { margin-top: 6px; font-size: 12px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+.print-list-head { display: flex; align-items: baseline; justify-content: space-between; font-size: 13px; margin-top: 4px; }
+.print-list-head .muted { font-size: 12px; }
+.print-list { flex: 1; min-height: 80px; overflow: auto; margin: 0; padding: 4px 0; list-style: none; border: 1px solid var(--line); border-radius: 8px; background: #15161a; counter-reset: pl; }
+.print-list li { display: flex; align-items: center; gap: 8px; padding: 3px 6px 3px 6px; font-size: 13px; counter-increment: pl; cursor: grab;
+  border-top: 2px solid transparent; border-bottom: 2px solid transparent; } /* the borders show where a dragged row lands */
+.print-list li:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.print-list li.dragging { opacity: .4; }
+.print-list li.drop-before { border-top-color: var(--accent); }
+.print-list li.drop-after { border-bottom-color: var(--accent); }
+.print-list .pl-grip { color: var(--muted); font-size: 11px; letter-spacing: -2px; }
+.print-list li::before { content: counter(pl) "."; color: var(--muted); font-size: 11.5px; min-width: 20px; font-variant-numeric: tabular-nums; }
+.print-list li:hover { background: var(--panel-2); }
+.print-list .pl-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.print-list .pl-copies { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.print-list .pl-del { border: 0; background: none; color: var(--muted); cursor: pointer; width: 22px; height: 22px; border-radius: 50%; }
+.print-list .pl-del:hover, .print-list .pl-del:focus-visible { color: var(--text); background: #0006; }
+.print-list .pl-empty { color: var(--muted); }
+.print-list .pl-empty::before { content: none; }
+.print-body > .lib-grid { overflow: auto; align-content: start; }
+.print-side { border-left: 1px solid var(--line); padding: 18px; display: flex; flex-direction: column; gap: 10px; min-height: 0; } /* only the card list scrolls */
+.print-page { position: relative; width: 100%; aspect-ratio: 210 / 297; background: #fff; border-radius: 3px; box-shadow: 0 6px 16px #0008; flex: none; }
+.print-page .pp-card { position: absolute; background: #c9c6bd center / cover; border-radius: 2px; }
+.print-page .pp-mark { position: absolute; background: #000; }
+.print-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13.5px; }
+.print-row input.short { width: 70px; background: #15161a; border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; color: inherit; font: inherit; }
+.print-check { justify-content: flex-start; cursor: pointer; }
+.print-note { font-size: 12px; line-height: 1.4; min-height: 2.8em; } /* two lines kept, so the options below don't move */
+.print-side > .print-note:last-child { min-height: 0; }
+.print-summary { font-weight: 600; font-size: 13.5px; margin-top: 4px; }
+.print-side .btn.primary { justify-content: center; flex: none; }
+.btn.two-labels { display: inline-grid; } /* both labels in one cell: the button keeps the longer one's width */
+.btn.two-labels > span { grid-area: 1 / 1; }
+.btn.two-labels > span.off { visibility: hidden; }
+
+
+/* Version: shown at the bottom of the settings menu */
+.menu-version { padding: 8px 10px 4px; border-top: 1px solid var(--line); margin-top: 6px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Re-render after an update: the question */
+.confirm.rerender { max-width: 540px; }
+.rerender .confirm-body p { margin: 0 0 10px; line-height: 1.45; }
+.rr-changes { max-height: 38vh; overflow: auto; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #15161a; font-size: 13px; }
+.rr-changes h3 { margin: 0 0 6px; font-size: 13px; }
+.rr-changes .rr-ver { margin-top: 6px; font-size: 11.5px; font-weight: 600; color: var(--accent); }
+.rr-changes ul { margin: 2px 0 0; padding-left: 18px; line-height: 1.45; }
+.rr-changes p { margin: 0; }
+.rr-auto { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; margin-bottom: 14px; }
+
+/* Print: some selected cards are old renders */
+.print-stale { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid #6b5520; border-radius: 8px; background: #2a2416; font-size: 12.5px; line-height: 1.4; flex: none; }
+.print-stale[hidden] { display: none; }
+.print-stale label { display: flex; align-items: center; gap: 7px; font-weight: 600; cursor: pointer; }
+.confirm.stale { max-width: 520px; }
+.stale .confirm-body p { margin: 0 0 8px; line-height: 1.45; }
+
+/* Database window: SQL box, results, the full value of the clicked cell */
+#dbDlg { width: 96vw; max-width: none; height: 86vh; }
+#dbDlg[open] { display: flex; flex-direction: column; overflow: hidden; }
+#dbDlg > .lib-head { flex: none; position: static; }
+.db-write { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.db-write:has(input:checked) { color: var(--accent); font-weight: 600; }
+.db-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 18px 18px; }
+#dbSql { flex: none; height: 130px; resize: vertical; min-height: 60px; max-height: 40vh; background: #15161a; border: 1px solid var(--line); border-radius: 8px;
+  padding: 10px 12px; color: inherit; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; tab-size: 2; }
+#dbSql:focus { outline: none; border-color: var(--accent); }
+.db-bar { flex: none; display: flex; align-items: center; gap: 12px; }
+.db-bar .grow { flex: 1; }
+.db-status { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.db-status b { color: var(--text); font-weight: 600; }
+.db-result { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #15161a; } /* only the rows scroll; headers stick */
+.db-table { border-collapse: separate; border-spacing: 0; font-size: 12.5px; width: max-content; min-width: 100%; }
+.db-table th { position: sticky; top: 0; background: var(--panel-2); text-align: left; font-weight: 600; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.db-table td { padding: 4px 10px; border-bottom: 1px solid #23242a; white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; cursor: pointer; }
+.db-table td > span { display: block; max-width: 380px; overflow: hidden; text-overflow: ellipsis; } /* long values cut; click shows all */
+.db-table tr:hover td { background: #1d1e24; }
+.db-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.db-table td.null { color: var(--muted); font-style: italic; }
+.db-table td.picked { outline: 1px solid var(--accent); outline-offset: -1px; }
+.db-error { padding: 14px 16px; color: #ffb4aa; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; }
+.db-cell { flex: none; height: 120px; overflow: auto; margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: #15161a;
+  font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--muted); white-space: pre-wrap; word-break: break-word; }
+
+
+/* Dock: progress and notes stacked at the bottom right (print sheets, re-rendering, update note); a hidden one leaves
+   a small row with its progress and Show. Over the page and dialogs (a popover), only as big as what it shows. */
+.dock { position: fixed; inset: auto 20px 20px auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible;
+  flex-direction: column; align-items: flex-end; gap: 8px; color: var(--text); }
+.dock:popover-open { display: flex; }
+.dock-card { width: 380px; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: #2d2e36; box-shadow: 0 10px 30px #000a; font-size: 12.5px; line-height: 1.4; }
+.dock-card[hidden], .dock-mini[hidden] { display: none; }
+#printBanner { border-color: var(--accent); }
+#updateNote { border-color: var(--accent); }
+.dc-text { font-variant-numeric: tabular-nums; }
+.dc-text .ico { width: 14px; height: 14px; color: var(--accent); vertical-align: -2px; margin-right: 6px; }
+.dc-row { display: flex; align-items: center; gap: 8px; }
+.dc-row .grow { flex: 1; }
+.dock-card .bar { flex: 1; height: 6px; background: #15161a; border-radius: 99px; overflow: hidden; }
+.dock-card .bar > span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.dock-mini { display: inline-flex; align-items: center; gap: 8px; padding: 5px 6px 5px 10px; border: 1px solid var(--line); border-radius: 99px;
+  background: #2d2e36; color: var(--text); box-shadow: 0 6px 18px #0009; font: inherit; font-size: 12px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.dock-mini:hover { border-color: var(--accent); }
+.dock-mini .ico { width: 13px; height: 13px; color: var(--accent); }
+.dock-mini .mini-show { padding: 1px 8px; border-radius: 99px; background: #3a3b44; font-weight: 600; }
+.dock-mini:hover .mini-show { background: var(--accent); color: var(--accent-ink); }
+
+/* What's new: the changelog, one section per version; the title row stays, the text scrolls */
+#changelogDlg { width: min(860px, 94vw); height: 86vh; }
+#changelogDlg[open] { display: flex; flex-direction: column; overflow: hidden; }
+#changelogDlg > .lib-head { flex: none; position: static; }
+.changelog { flex: 1; min-height: 0; overflow: auto; padding: 4px 24px 24px; position: relative; font-size: 13.5px; line-height: 1.55; }
+.cl-ver { padding: 14px 0 8px; border-bottom: 1px solid var(--line); }
+.cl-ver:last-child { border-bottom: 0; }
+.cl-ver h3 { margin: 6px 0 8px; font-size: 16px; display: flex; align-items: center; gap: 10px; }
+.cl-ver h4 { margin: 14px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.cl-ver p { margin: 6px 0; }
+.cl-ver ul { margin: 4px 0 8px; padding-left: 20px; }
+.cl-ver li { margin: 3px 0; }
+.cl-ver code { font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #15161a; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.cl-ver.current h3 { color: var(--accent); }
+.cl-yours { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #18803f; color: #fff; letter-spacing: .02em; }
+
+/* Cards table: a tag on cards rendered with an older version */
+.old-tag { margin-left: 8px; padding: 1px 7px; border-radius: 99px; background: #2a2416; border: 1px solid #6b5520;
+  color: var(--accent); font-size: 10.5px; font-weight: 700; line-height: 16px; font-variant-numeric: tabular-nums; cursor: help; }
+
+/* Preview: a spinner over the card while it renders (pointer passes through, so art can still be dragged) */
+.render-overlay { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 10px;
+  padding: 9px 14px; border-radius: 99px; background: #16171bdd; border: 1px solid var(--line); box-shadow: 0 8px 24px #000a;
+  font-size: 13px; line-height: 1.3; color: var(--text); white-space: nowrap; pointer-events: none; }
+.render-overlay[hidden] { display: none; }
+.render-overlay .spin { width: 16px; height: 16px; border: 2px solid #555; border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; flex: none; }

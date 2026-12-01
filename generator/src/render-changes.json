@@ -1,0 +1,13 @@
+{
+  "_about": "What changed in how saved cards are rendered (engine, frames, text and rules layout), by version. Shown when the app offers to re-render cards made with an older version. New lines go under \"unreleased\"; the release renames it to the version.",
+  "unreleased": [],
+  "1.1.0": [
+    "Set symbols: special-rarity cards with a ready-made design show its purple special variant instead of the mythic one."
+  ],
+  "1.0.11": [
+    "Land frames: a basic land name (Plains, Island, …) in the flavor text no longer adds that color to the frame."
+  ],
+  "1.0.10": [
+    "Turkish letters ğ ş İ Ğ Ş are drawn in every card font (before, blank in the rules and flavor text)."
+  ]
+}

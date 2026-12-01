@@ -20,10 +20,10 @@ export async function startStudio({ config, engine, ocr = null, ccRoot = CC_ROOT
   const server = http.createServer(createRouter(endpoints, services));
   try {
     await new Promise((resolve, reject) => { server.once('error', reject); server.listen(config.port, '127.0.0.1', resolve); });
-  } catch (e) { store.close(); throw e; }
+  } catch (e) { services.dbQuery.close(); store.close(); throw e; }
   const { port } = server.address();
   return {
     url: `http://127.0.0.1:${port}`, port, store,
-    close: () => new Promise((resolve) => { server.close(() => resolve()); server.closeAllConnections(); store.close(); }),
+    close: () => new Promise((resolve) => { server.close(() => resolve()); server.closeAllConnections(); services.dbQuery.close(); store.close(); }),
   };
 }

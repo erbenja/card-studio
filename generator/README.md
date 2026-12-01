@@ -20,6 +20,7 @@ On other systems `npm install` skips the OCR helper; on macOS without `swiftc` i
 ```
 npm run studio          # or: node server/main.js [--port 4300] [--jobs 2] [--workspace dir]
 npm run dev             # same, restarts when server code changes (server/, src/); for UI changes just reload the page
+npm run db -- help      # look into / change studio.db: cards, art, raw SQL (dev tool; WORKSPACE=dir or --workspace dir)
                         #  ->  http://127.0.0.1:4300
 ```
 - **Create** a card: frame (regular/borderless), name, mana cost, type, rules, flavor, P/T, art, collector info

@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Card Studio</title>
-  <link rel="stylesheet" href="/ui/style.css">
+  <meta name="app-version" content="%VERSION%"><!-- stamped by the server: the version this page belongs to -->
+  <link rel="stylesheet" href="/ui/style.css?v=%VERSION%">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 28%22%3E%3Crect width=%2220%22 height=%2228%22 rx=%223%22 fill=%22%23d9a441%22/%3E%3C/svg%3E">
 </head>
 <body>
@@ -14,6 +15,7 @@
     <symbol id="i-export" viewBox="0 0 16 16"><path d="M5.5 6.5H4.2a1 1 0 0 0-1 1v5.3a1 1 0 0 0 1 1h7.6a1 1 0 0 0 1-1V7.5a1 1 0 0 0-1-1h-1.3M8 10V2.4M5.4 5 8 2.4 10.6 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-import" viewBox="0 0 16 16"><path d="M5.5 6.5H4.2a1 1 0 0 0-1 1v5.3a1 1 0 0 0 1 1h7.6a1 1 0 0 0 1-1V7.5a1 1 0 0 0-1-1h-1.3M8 2.4V10M5.4 7.4 8 10l2.6-2.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-print" viewBox="0 0 16 16"><path d="M4.5 6V2.5h7V6M4.5 11.5H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v3.5a1 1 0 0 1-1 1h-1.5M4.5 9.5h7v4h-7Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
     <symbol id="i-rename" viewBox="0 0 16 16"><path d="M10.6 2.6 13.4 5.4 6 12.8H3.2V10ZM9 4.2 11.8 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
   <header class="topbar">
@@ -31,6 +33,7 @@
         <button id="btnLibrary" class="btn ghost" title="Card library: your saved cards">Cards</button>
         <button id="btnArtLibrary" class="btn ghost" title="Original art you can pair with cards">Art library</button>
       </div>
+      <button id="btnPrint" class="btn ghost" title="Print cards: pick saved cards and lay them out at real size on A4 pages (PDF)"><svg class="ico" aria-hidden="true"><use href="#i-print"/></svg>Print</button>
       <span class="sep"></span>
       <button id="btnHistory" class="btn ghost icon" popovertarget="historyMenu" title="History of this card's edits: click a step to go back to it (Ctrl+Z / Ctrl+Shift+Z outside text fields)" aria-label="Edit history" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 8a5.4 5.4 0 1 0 1.6-3.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M1.8 2.4v3.1h3.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 5v3.2l2.2 1.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="history-count" id="historyCount" aria-hidden="true" hidden></span></button>
       <div class="menu history-menu" id="historyMenu" popover>
@@ -43,16 +46,21 @@
       <div class="menu" id="moreMenu" popover>
         <label class="menu-item menu-check"><input type="checkbox" id="optRandomNew" checked><b>Random values for new cards</b><span>Random name, cost, type and text. Off: new cards start blank</span></label>
         <label class="menu-item menu-check"><input type="checkbox" id="optTips" checked><b>Show tips</b><span>A short tip the first time you meet a feature</span></label>
+        <label class="menu-item menu-check"><input type="checkbox" id="optAutoRerender"><b>Re-render cards after updates</b><span>When an update changes how cards are drawn, re-render saved cards in the background without asking</span></label>
+        <button type="button" class="menu-item" id="menuRerender"><b>Re-render old cards</b><span id="menuRerenderNote">Cards rendered with an older version, drawn again with this one</span></button>
         <button type="button" class="menu-item" id="menuTour"><b>Take the tour</b><span>A one-minute walk through the editor</span></button>
         <button type="button" class="menu-item" id="menuTipsReset"><b>Show all tips again</b><span>Tips you've closed come back as you meet each feature</span></button>
         <div class="menu-sep"></div>
         <button type="button" class="menu-item" id="menuExportAll"><b>Export everything</b><span>One ZIP: settings, all cards, the art library, uploaded images and rendered cards</span></button>
         <button type="button" class="menu-item" id="menuExportSettings"><b>Export settings</b><span>Preferences, table columns, your card types and subtypes, as a JSON file</span></button>
         <button type="button" class="menu-item" id="menuImportSettings"><b>Import settings…</b><span>Load a settings file exported from Card Studio</span></button>
+        <button type="button" class="menu-item" id="menuChangelog"><b>What's new</b><span>The changelog: what changed in each version</span></button>
         <button type="button" class="menu-item" id="menuTextHelp"><b>Text codes</b><span>How to write card text: symbols, italics, colors, alignment</span></button>
         <input type="file" id="fileImportSettings" accept=".json,application/json" hidden>
         <div class="menu-sep"></div>
+        <button type="button" class="menu-item" id="menuDb"><b>Database</b><span>Look into the saved cards and art library with SQL queries</span></button>
         <button type="button" class="menu-item" id="menuLogs"><b>Download logs</b><span>Log files and a system summary as a ZIP, for finding problems</span></button>
+        <div class="menu-version" id="menuVersion"></div>
       </div>
     </nav>
     <input type="file" id="fileCard" accept="image/*" multiple hidden>
@@ -247,6 +255,7 @@
         <figure class="card-fig" id="figNew">
           <div class="card-wrap">
             <img id="imgNew" alt="Rendered card">
+            <div class="render-overlay" id="renderOverlay" role="status" aria-live="polite" hidden><span class="spin" aria-hidden="true"></span><span id="renderOverlayText">Rendering…</span></div>
             <div class="paused-overlay" id="pausedOverlay" hidden>
               <strong>Rendering paused</strong>
               <span id="pausedNote">Your changes are kept and shown when you resume.</span>
@@ -322,6 +331,30 @@
   </dialog>
 
   <!-- ================= confirm ================= -->
+  <dialog class="confirm rerender" id="rerenderDlg" aria-labelledby="rerenderTitle">
+    <h2 id="rerenderTitle">Card Studio was updated</h2>
+    <div class="confirm-body">
+      <p id="rerenderBody"></p>
+      <div class="rr-changes" id="rerenderChanges"></div>
+      <p class="muted">It runs in the background, one card at a time, and waits while you work. Card text and settings stay as they are; only the images are drawn again.</p>
+      <label class="rr-auto"><input type="checkbox" id="rerenderAuto"> Re-render automatically after future updates</label>
+    </div>
+    <div class="row gap end">
+      <button class="btn ghost" id="rerenderLater">Not now</button>
+      <button class="btn primary" id="rerenderGo">Re-render</button>
+    </div>
+  </dialog>
+
+  <dialog class="confirm stale" id="staleDlg" aria-labelledby="staleTitle">
+    <h2 id="staleTitle">Some cards were rendered with an older version</h2>
+    <div class="confirm-body" id="staleBody"></div>
+    <div class="row gap end">
+      <button class="btn ghost" id="staleCancel">Cancel</button>
+      <button class="btn" id="staleAsIs">Download as they are</button>
+      <button class="btn primary" id="staleRerender">Re-render first</button>
+    </div>
+  </dialog>
+
   <dialog class="confirm" id="confirmDlg">
     <h2 id="confirmTitle"></h2>
     <div class="confirm-body" id="confirmBody"></div>
@@ -456,6 +489,7 @@
       <span class="grow"></span>
       <button class="btn small" id="btnLibSelEdit" disabled title="Change set, symbol, frame, numbering… on all selected cards">Edit</button>
       <button class="btn small" id="btnLibSelZip" disabled><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Download (ZIP)</button>
+      <button class="btn small" id="btnLibSelPrint" disabled title="Print the selected cards: set the gap, crop marks and copies, then download a PDF of A4 pages"><svg class="ico" aria-hidden="true"><use href="#i-print"/></svg>Print</button>
       <button class="btn small danger" id="btnLibSelDel" disabled>Delete</button>
       <button class="btn small ghost" id="btnLibSelDone">Done</button>
     </div>
@@ -524,6 +558,67 @@
   </dialog>
 
   <!-- ================= batch ================= -->
+  <dialog class="library" id="printDlg" aria-labelledby="printTitle">
+    <div class="lib-head">
+      <h2 id="printTitle">Print cards</h2>
+      <input type="search" class="lib-search" id="printSearch" placeholder="Filter cards…" aria-label="Filter cards">
+      <select class="lib-sort" id="printSet" aria-label="Set" title="Show only the cards of one set"><option value="*">All sets</option></select>
+      <button type="button" class="btn small ghost two-labels" id="btnPrintAll"><span>Select all</span><span>Select none</span></button>
+      <span class="grow"></span>
+      <button class="btn ghost" id="btnPrintClose">Close</button>
+    </div>
+    <div class="print-body">
+      <div class="lib-grid selecting" id="printGrid"></div>
+      <div class="print-preview" id="printPages" aria-label="Page preview"></div>
+      <aside class="print-side">
+        <label class="print-row">Gap between cards <span><input type="number" id="printGap" min="0" max="10" step="0.5" value="0" class="short"> mm</span></label>
+        <div class="print-note muted" id="printGapNote"></div>
+        <label class="print-row">Copies of each card <input type="number" id="printCopies" min="1" max="20" value="1" class="short"></label>
+        <label class="print-row print-check"><input type="checkbox" id="printMarks" checked> Crop marks</label>
+        <div class="print-list-head"><b>Selected cards</b><span class="muted">drag to reorder</span></div>
+        <ol class="print-list" id="printList"></ol>
+        <div class="print-stale" id="printStale" hidden>
+          <span id="printStaleText"></span>
+          <label class="print-check" title="Draw these cards again with this version when you click Download PDF, then make the PDF. Off: they print with the older look."><input type="checkbox" id="printRerender" checked> Re-render them before printing</label>
+        </div>
+        <div class="print-summary" id="printSummary"></div>
+        <button class="btn primary" id="btnPrintGo" disabled><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Download PDF</button>
+        <div class="print-note muted">Real card size (63.5 × 88.9 mm), full resolution. Print at <b>100% / Actual size</b>, not “Fit to page”.</div>
+      </aside>
+    </div>
+  </dialog>
+
+  <dialog class="library" id="changelogDlg" aria-labelledby="changelogTitle">
+    <div class="lib-head">
+      <h2 id="changelogTitle">What's new</h2>
+      <select class="lib-sort" id="changelogJump" aria-label="Jump to version" title="Jump to a version"></select>
+      <span class="grow"></span>
+      <button class="btn ghost" id="btnChangelogClose">Close</button>
+    </div>
+    <div class="changelog" id="changelogBody"></div>
+  </dialog>
+
+  <dialog class="library" id="dbDlg" aria-labelledby="dbTitle">
+    <div class="lib-head">
+      <h2 id="dbTitle">Database</h2>
+      <select class="lib-sort" id="dbExamples" aria-label="Example queries" title="Put an example query in the box"><option value="">Examples</option></select>
+      <label class="db-write" title="Off: queries can only read. On: statements may change the saved cards and art library, after you confirm"><input type="checkbox" id="dbWrite"> Allow changes</label>
+      <span class="grow"></span>
+      <button class="btn ghost" id="btnDbClose">Close</button>
+    </div>
+    <div class="db-body">
+      <textarea id="dbSql" spellcheck="false" autocomplete="off" aria-label="SQL statement" placeholder="SELECT id, name, updated FROM cards ORDER BY updated DESC LIMIT 20"></textarea>
+      <div class="db-bar">
+        <button class="btn primary" id="btnDbRun" title="Run the statement (Ctrl+Enter)">Run</button>
+        <span class="db-status" id="dbStatus">Cards are in <b>cards</b> (their fields in the JSON column <b>data</b>), art in <b>art</b>.</span>
+        <span class="grow"></span>
+        <button class="btn small ghost" id="btnDbCopy" disabled title="Copy the results as tab-separated text, for a spreadsheet">Copy results</button>
+      </div>
+      <div class="db-result" id="dbResult"></div>
+      <pre class="db-cell" id="dbCell" aria-live="polite">Click a value to see all of it here.</pre>
+    </div>
+  </dialog>
+
   <dialog class="library" id="batch">
     <div class="lib-head">
       <div>
@@ -547,7 +642,33 @@
     </div>
   </dialog>
 
+  <!-- Progress and notes, stacked at the bottom right over the page and any dialog. A hidden job leaves a small row
+       (its progress and Show) in the same place. -->
+  <div class="dock" id="dock" popover="manual">
+    <div class="dock-card" id="updateNote" role="status" hidden>
+      <div class="dc-text"><b>Card Studio was updated</b> <span id="updateNoteText"></span></div>
+      <div class="dc-row"><span class="grow"></span>
+        <button type="button" class="btn small ghost" id="btnUpdateLater">Later</button>
+        <button type="button" class="btn small primary" id="btnUpdateReload">Reload</button>
+      </div>
+    </div>
+    <div class="dock-card" id="printBanner" role="status" aria-live="polite" hidden>
+      <div class="dc-text"><svg class="ico" aria-hidden="true"><use href="#i-print"/></svg><b>Making print sheets</b> <span id="printBannerText"></span></div>
+      <div class="dc-row"><span class="bar"><span id="printBannerBar"></span></span>
+        <button type="button" class="btn small ghost" id="btnPrintBannerHide" title="Hide this. The print sheets keep being made; a small row here shows how far along they are, with Show to bring this back.">Hide</button>
+      </div>
+    </div>
+    <div class="dock-card" id="rerenderPill" role="status" aria-live="polite" hidden>
+      <div class="dc-text"><b>Re-rendering cards</b> <span id="rerenderPillText"></span></div>
+      <div class="dc-row"><span class="bar"><span id="rerenderPillBar"></span></span>
+        <button type="button" class="btn small ghost" id="btnRerenderHide" title="Hide this. Re-rendering goes on; a small row here shows how far along it is, with Show to bring this back.">Hide</button>
+        <button type="button" class="btn small ghost" id="btnRerenderStop" title="Stop re-rendering (the rest can be re-rendered later from the settings menu)">Stop</button>
+      </div>
+    </div>
+    <button type="button" class="dock-mini" id="printMini" hidden title="Show the progress of the print sheets"><svg class="ico" aria-hidden="true"><use href="#i-print"/></svg><span id="printMiniText"></span><span class="mini-show">Show</span></button>
+    <button type="button" class="dock-mini" id="rerenderMini" hidden title="Show the progress of the re-rendering"><span id="rerenderMiniText"></span><span class="mini-show">Show</span></button>
+  </div>
   <div class="toast" id="toast" role="status"></div>
-  <script type="module" src="/ui/app.js"></script>
+  <script type="module" src="/ui/app.js?v=%VERSION%"></script>
 </body>
 </html>

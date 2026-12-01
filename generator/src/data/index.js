@@ -2,6 +2,7 @@
 //   cards: CardRepository  list() get(id) put(id, card[, updated]) delete(id)
 //   art:   ArtRepository   list() get(id) findByHash(hash) add(item) remove(id) rename(id, name)
 //   blobs: images as files (uploads, card renders, art thumbnails)
+//   db:    the node:sqlite handle itself (only the dev tool cli/db.js uses it)
 import { BlobStore, KEYS } from './blobs.js';
 
 export function createBlobs(config) {
@@ -20,5 +21,6 @@ export async function createStore(config) {
     import('./sqlite/db.js'), import('./sqlite/card-repo.js'), import('./sqlite/art-repo.js')]);
   const db = openDb(config.files.sqlite);
   let closed = false; // closing twice would throw "database is not open"
-  return { cards: new SqliteCardRepo(db), art: new SqliteArtRepo(db), blobs: createBlobs(config), close: () => { if (!closed) { closed = true; db.close(); } } };
+  return { cards: new SqliteCardRepo(db), art: new SqliteArtRepo(db), blobs: createBlobs(config), db, // db: raw handle, for the dev tool (cli/db.js)
+    close: () => { if (!closed) { closed = true; db.close(); } } };
 }

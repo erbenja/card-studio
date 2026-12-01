@@ -7,10 +7,28 @@ import { adjustPlacement, adjustmentFor } from '../engines/art-window.js';
 
 export class RenderService {
   /** @param {{engine: {render(c, opts)}, placement: import('./art-placement-service.js').ArtPlacementService, uploads: import('./upload-service.js').UploadService}} deps */
-  constructor({ engine, placement, uploads, symbols = null, settings = null }) { Object.assign(this, { engine, placement, uploads, symbols, settings }); }
+  constructor({ engine, placement, uploads, symbols = null, settings = null }) {
+    Object.assign(this, { engine, placement, uploads, symbols, settings });
+    this.active = 0; this.lastActive = 0; // renders the user is waiting for, and when the last one ended
+  }
 
-  /** @returns {{png: Buffer, notes: string[], ms: number}} */
-  async render(card) {
+  /**
+   * background: a render nobody is waiting for (re-rendering old cards). It starts only when no other render has run
+   * for a moment, so the user's own renders (preview, save, import) never queue behind it; being one at a time,
+   * it leaves the other renderer pages free.
+   * @returns {{png: Buffer, notes: string[], ms: number}}
+   */
+  async render(card, { background = false, until = null } = {}) {
+    if (background) { // until() → true: stop waiting (something more urgent is queued behind this render)
+      while ((this.active > 0 || performance.now() - this.lastActive < BACKGROUND_QUIET_MS) && !until?.()) await new Promise((r) => setTimeout(r, 250));
+      return this.renderNow(card);
+    }
+    this.active++;
+    try { return await this.renderNow(card); }
+    finally { this.active--; this.lastActive = performance.now(); }
+  }
+
+  async renderNow(card) {
     const template = templateOr(card.template);
     const c = toRenderText(card);
     let art = { artPath: null, artPlacement: null, notes: [], cleanup: () => {} };
@@ -37,6 +55,9 @@ export class RenderService {
     } finally { art.cleanup(); }
   }
 }
+
+/** A background render waits until no render the user is waiting for has run for this long. */
+const BACKGROUND_QUIET_MS = 1500;
 
 /** Below this the name is noticeably smaller than on other cards: tell the user (editor notes, batch warnings). */
 export const NAME_FIT_WARN = 0.75;

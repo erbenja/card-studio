@@ -17,6 +17,8 @@ extraResources:
   - from: ../cardconjurer-compact
     to: cardconjurer
     filter: ["**/*", "!README.md"]
+  - from: ../CHANGELOG.md # shown in the app: settings menu → What's new
+    to: CHANGELOG.md
 
 # sharp's native libraries must be real files; so must Tesseract's worker thread script with everything it requires,
 # its WebAssembly core and the English model (OCR fallback, see src/engines/ocr-tesseract.js). Modules outside the

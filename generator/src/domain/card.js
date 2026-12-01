@@ -54,11 +54,11 @@ export function toRenderText(card) {
 export const needsArt = (card) => !!card.sourceId && (!card.artId || card.artId === card.cropId);
 
 /** Library listing entry: what the Cards grid and table show (no art or source details). */
-export const summary = (id, card, updated) => ({
+export const summary = (id, card, updated, renderVersion = null) => ({
   id, name: card.name, type: card.type, mana: card.mana, oracle: card.oracle || '', flavor: card.flavor || '', pt: card.pt || '',
   template: card.template || 'regular', holoStamp: card.holoStamp === 'design' ? 'design' : 'blank', footerOn: card.footerOn !== false,
   footer: Object.fromEntries(FOOTER_FIELDS.map((k) => [k, card.footer?.[k] ?? ''])),
-  updated, needsArt: needsArt(card), artId: card.artId || null, thumb: `/api/cards/${id}/thumb`,
+  updated, renderVersion, needsArt: needsArt(card), artId: card.artId || null, thumb: `/api/cards/${id}/thumb`,
 });
 
 export const TEXT_FIELDS = ['name', 'mana', 'type', 'oracle', 'flavor', 'pt'];

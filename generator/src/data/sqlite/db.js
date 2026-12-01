@@ -21,6 +21,8 @@ const MIGRATIONS = [
      hash   TEXT NOT NULL UNIQUE,      -- sha1 of the file, for de-duplication
      added  TEXT NOT NULL
    );`,
+  // the app version that rendered the card's stored image (NULL: rendered before versions were kept)
+  `ALTER TABLE cards ADD COLUMN render_version TEXT;`,
 ];
 
 export function openDb(file) {

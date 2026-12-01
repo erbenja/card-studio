@@ -1,0 +1,138 @@
+// Re-rendering cards after an update: render versions in the store, what counts as outdated, the changes shown, the
+// background run, and that a save during a re-render wins.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import sharp from 'sharp';
+import { loadConfig } from '../src/config.js';
+import { createStore } from '../src/data/index.js';
+import { CardService } from '../src/services/card-service.js';
+import { RerenderService } from '../src/services/rerender-service.js';
+import { RenderService } from '../src/services/render-service.js';
+import { compareVersions } from '../src/util/version.js';
+
+const A = 'aaaaaaaaaaaaaaaa', B = 'bbbbbbbbbbbbbbbb', C = 'cccccccccccccccc';
+
+test('compareVersions', () => {
+  assert.ok(compareVersions('1.10.0', '1.9.3') > 0);
+  assert.equal(compareVersions('1.1.0', '1.1.0'), 0);
+  assert.ok(compareVersions(null, '0.0.1') < 0);
+  assert.ok(compareVersions('1.0', '1.0.1') < 0);
+});
+
+test('re-render cards made with an older version', async (t) => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'rerender-'));
+  const config = loadConfig([], { WORKSPACE: ws });
+  for (const d of Object.values(config.dirs)) fs.mkdirSync(d, { recursive: true });
+  const store = await createStore(config);
+  t.after(() => { store.close(); fs.rmSync(ws, { recursive: true, force: true }); });
+
+  const png = await sharp({ create: { width: 20, height: 28, channels: 4, background: '#fff' } }).png().toBuffer();
+  let renders = 0, gate = null;
+  const renderer = { render: async () => { renders++; if (gate) await gate; return { png, notes: [] }; } };
+  const cards = new CardService({ cards: store.cards, cardImages: store.blobs.cardImages, renderer, version: '1.2.0' });
+  const changesFile = path.join(ws, 'changes.json');
+  fs.writeFileSync(changesFile, JSON.stringify({ unreleased: ['not yet'], '1.3.0': ['future'], '1.2.0': ['new frames'], '1.1.0': ['set symbols'], '1.0.0': ['first'] }));
+  const rr = new RerenderService({ cards, version: '1.2.0', changesFile });
+
+  await store.cards.put(A, { name: 'Never versioned' }, '2026-01-01T00:00:00.000Z');          // before versions were kept
+  await store.cards.put(B, { name: 'Old' }, '2026-01-02T00:00:00.000Z', '1.0.0');
+  await cards.save(C, { name: 'Current' });                                                   // saved now: 1.2.0
+  assert.equal((await store.cards.get(C)).renderVersion, '1.2.0');
+  await store.cards.put(B, { name: 'Old, art renamed' }, '2026-01-02T00:00:00.000Z');          // a data-only put keeps the version
+  assert.equal((await store.cards.get(B)).renderVersion, '1.0.0');
+
+  let st = await rr.status();
+  assert.equal(st.outdated, 2);
+  assert.equal(st.since, null); // one card has no version: every listed change up to this version
+  assert.deepEqual(st.changes.map((g) => g.version), ['1.2.0', '1.1.0', '1.0.0']);
+  assert.deepEqual(rr.changesSince('1.0.0').map((g) => g.version), ['1.2.0', '1.1.0']);
+
+  // a save while its re-render is under way wins: the re-render leaves that card alone
+  let open; gate = new Promise((r) => { open = r; });
+  await rr.start();
+  await new Promise((r) => setTimeout(r, 20));
+  const saving = cards.save(B, { name: 'Edited meanwhile' });
+  open(); gate = null;
+  await saving;
+  while ((await rr.status()).job.running) await new Promise((r) => setTimeout(r, 20));
+  st = await rr.status();
+  assert.equal(st.outdated, 0);
+  assert.equal(st.job.done, 2);
+  assert.equal((await store.cards.get(A)).updated, '2026-01-01T00:00:00.000Z'); // re-rendering is not an edit
+  assert.equal((await store.cards.get(B)).card.name, 'Edited meanwhile');
+  assert.ok(store.blobs.cardImages.exists(`${A}.png`) && store.blobs.cardImages.exists(`${A}.webp`));
+  assert.ok(renders >= 4);
+
+  // only some cards: the others stay old
+  await store.cards.setRenderVersion(A, '1.0.0'); await store.cards.setRenderVersion(C, '1.0.0');
+  await rr.start([A, 'ffffffffffffffff']);
+  while ((await rr.status()).job.running) await new Promise((r) => setTimeout(r, 20));
+  assert.equal((await rr.status()).job.total, 1);
+  assert.equal((await store.cards.get(A)).renderVersion, '1.2.0');
+  assert.equal((await store.cards.get(C)).renderVersion, '1.0.0');
+});
+
+test('cards someone waits for jump the queue', async (t) => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'rerender-q-'));
+  const config = loadConfig([], { WORKSPACE: ws });
+  for (const d of Object.values(config.dirs)) fs.mkdirSync(d, { recursive: true });
+  const store = await createStore(config);
+  t.after(() => { store.close(); fs.rmSync(ws, { recursive: true, force: true }); });
+  const png = await sharp({ create: { width: 20, height: 28, channels: 4, background: '#fff' } }).png().toBuffer();
+  const order = [];
+  const renderer = { render: async (card, { background } = {}) => { order.push(`${card.name}${background ? '' : '!'}`); await new Promise((r) => setTimeout(r, 30)); return { png, notes: [] }; } };
+  const cards = new CardService({ cards: store.cards, cardImages: store.blobs.cardImages, renderer, version: '2.0.0' });
+  const rr = new RerenderService({ cards, version: '2.0.0', changesFile: path.join(ws, 'none.json') });
+  const ids = Array.from({ length: 8 }, (_, i) => String(i).repeat(16));
+  for (const [i, id] of ids.entries()) await store.cards.put(id, { name: `c${i}` }, `2026-01-0${i + 1}T00:00:00.000Z`, '1.0.0');
+
+  await rr.start();                                    // newest first: c7, c6, … c0
+  await new Promise((r) => setTimeout(r, 10));         // c7 is being rendered
+  const st = await rr.start([ids[0], ids[1]], { urgent: true });
+  assert.equal(st.pending, 2);
+  assert.equal(st.job.total, 8);                       // already queued: not counted twice
+  while ((await rr.status()).job.running) await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(order.slice(0, 3), ['c7', 'c0!', 'c1!']); // the waited-for cards come right after the current one
+  assert.equal(order.length, 8);
+  assert.equal((await rr.status(ids)).pending, 0);
+  assert.equal((await rr.status()).outdated, 0);
+});
+
+test('a render the editor made of an old card becomes its image', async (t) => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'store-render-'));
+  const config = loadConfig([], { WORKSPACE: ws });
+  for (const d of Object.values(config.dirs)) fs.mkdirSync(d, { recursive: true });
+  const store = await createStore(config);
+  t.after(() => { store.close(); fs.rmSync(ws, { recursive: true, force: true }); });
+  const cards = new CardService({ cards: store.cards, cardImages: store.blobs.cardImages, renderer: null, version: '2.0.0' });
+  const full = await sharp({ create: { width: 2010, height: 2814, channels: 3, background: '#123' } }).png().toBuffer();
+  const small = await sharp({ create: { width: 20, height: 28, channels: 3, background: '#123' } }).png().toBuffer();
+  await store.cards.put(A, { name: 'Old' }, '2026-01-01T00:00:00.000Z', '1.0.0');
+
+  await assert.rejects(cards.storeRender(A, small, '2026-01-01T00:00:00.000Z'), /full-size/);
+  await assert.rejects(cards.storeRender(A, Buffer.from('nope'), '2026-01-01T00:00:00.000Z'), /not an image/);
+  assert.equal(await cards.storeRender(A, full, '2025-12-31T00:00:00.000Z'), 'changed'); // saved since it was opened
+  assert.equal((await store.cards.get(A)).renderVersion, '1.0.0');
+  assert.equal(await cards.storeRender(A, full, '2026-01-01T00:00:00.000Z'), 'ok');
+  const rec = await store.cards.get(A);
+  assert.equal(rec.renderVersion, '2.0.0');
+  assert.equal(rec.updated, '2026-01-01T00:00:00.000Z'); // not an edit
+  assert.ok(store.blobs.cardImages.exists(`${A}.png`) && store.blobs.cardImages.exists(`${A}.webp`));
+  assert.equal(await cards.storeRender(A, full, '2026-01-01T00:00:00.000Z'), 'current');
+});
+
+test('background renders wait while the user renders', async () => {
+  const order = [];
+  let release;
+  const engine = { render: async (c) => { order.push(c.name); if (c.name === 'user') await new Promise((r) => { release = r; }); return Object.assign(Buffer.alloc(1), { nameFit: 1 }); } };
+  const r = new RenderService({ engine, placement: null, uploads: null });
+  const user = r.render({ name: 'user', template: 'regular' });
+  const bg = r.render({ name: 'background', template: 'regular' }, { background: true });
+  await new Promise((res) => setTimeout(res, 300));
+  assert.deepEqual(order, ['user']); // the background one waits for the user's render
+  release(); await user; await bg;
+  assert.deepEqual(order, ['user', 'background']);
+});

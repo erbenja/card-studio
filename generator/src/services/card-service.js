@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import { applyPatch, summary } from '../domain/card.js';
 import { cardsToCsv, planImport } from '../domain/card-table.js';
 import { badRequest, notFound } from '../domain/errors.js';
+import { CARD_SIZE } from '../domain/templates.js';
 
 const CARD_ID = /^[a-f0-9]{16}$/;
 export const isCardId = (id) => CARD_ID.test(id || '');
@@ -11,10 +12,20 @@ const assertId = (id) => { if (!isCardId(id)) throw badRequest('bad card id'); r
 const newId = () => crypto.randomBytes(8).toString('hex');
 
 export class CardService {
-  /** @param {{cards, cardImages, renderer: import('./render-service.js').RenderService}} deps */
-  constructor({ cards, cardImages, renderer }) { Object.assign(this, { cards, cardImages, renderer }); }
+  /** @param {{cards, cardImages, renderer: import('./render-service.js').RenderService, version: string}} deps */
+  constructor({ cards, cardImages, renderer, version = null }) { Object.assign(this, { cards, cardImages, renderer, version }); this.locks = new Map(); }
 
-  async list() { return (await this.cards.list()).map(({ id, card, updated }) => summary(id, card, updated)); }
+  /** Run fn with the card's writes serialized: a save and a background re-render of one card never interleave. */
+  async locked(id, fn) {
+    const prev = this.locks.get(id) || Promise.resolve();
+    const run = prev.then(fn, fn);
+    const tail = run.catch(() => {});
+    this.locks.set(id, tail);
+    tail.then(() => { if (this.locks.get(id) === tail) this.locks.delete(id); });
+    return run;
+  }
+
+  async list() { return (await this.cards.list()).map(({ id, card, updated, renderVersion }) => summary(id, card, updated, renderVersion)); }
 
   /** {card, updated}; 404 when missing. */
   async get(id) {
@@ -27,10 +38,56 @@ export class CardService {
   async save(id, card) {
     id = isCardId(id) ? id : newId();
     const { png, notes } = await this.renderer.render(card);
+    await this.locked(id, async () => {
+      await this.writeImages(id, png);
+      await this.cards.put(id, card, undefined, this.version);
+    });
+    return { id, notes };
+  }
+
+  async writeImages(id, png) {
     await this.cardImages.write(`${id}.png`, png);
     await this.cardImages.write(`${id}.webp`, await sharp(png).resize(300).webp({ quality: 80 }).toBuffer());
-    await this.cards.put(id, card);
-    return { id, notes };
+  }
+
+  /**
+   * Keep a render the editor made of a saved card, unchanged, with this version (the card was opened and its stored
+   * image came from an older version): it becomes the stored image, without rendering again. `updated` is the card's
+   * as the editor opened it; if it was saved since, nothing changes. → 'ok' | 'current' (already this version) | 'changed'
+   */
+  async storeRender(id, png, updated) {
+    assertId(id);
+    let meta;
+    try { meta = await sharp(png).metadata(); } catch { throw badRequest('not an image'); }
+    if (meta.format !== 'png' || meta.width !== CARD_SIZE[0] || meta.height !== CARD_SIZE[1]) throw badRequest('not a full-size card render');
+    return this.locked(id, async () => {
+      const rec = await this.cards.get(id);
+      if (!rec) throw notFound();
+      if (rec.updated !== updated) return 'changed';
+      if (rec.renderVersion === this.version) return 'current';
+      await this.writeImages(id, png);
+      await this.cards.setRenderVersion(id, this.version);
+      return 'ok';
+    });
+  }
+
+  /**
+   * Render a saved card again with this version's engine; background: it waits while the user renders (until() → true
+   * ends the wait early).
+   * Its data and `updated` stay as they are. → 'ok' | 'gone' (deleted) | 'changed' (saved meanwhile: already new)
+   */
+  async rerender(id, { background = true, until = null } = {}) {
+    const rec = await this.cards.get(assertId(id));
+    if (!rec) return 'gone';
+    const { png } = await this.renderer.render(rec.card, { background, until });
+    return this.locked(id, async () => {
+      const now = await this.cards.get(id);
+      if (!now) return 'gone';
+      if (now.updated !== rec.updated) return 'changed';
+      await this.writeImages(id, png);
+      await this.cards.setRenderVersion(id, this.version);
+      return 'ok';
+    });
   }
 
   /** Bulk edit / Cards table (text, template, set symbol, collector fields), re-rendered. */

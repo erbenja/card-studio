@@ -15,6 +15,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 if (app.isPackaged) {
   process.env.CC_ROOT = path.join(process.resourcesPath, 'cardconjurer');
   process.env.OCR_BIN = path.join(process.resourcesPath, process.platform === 'win32' ? 'ocr.ps1' : 'ocr');
+  process.env.CHANGELOG_FILE = path.join(process.resourcesPath, 'CHANGELOG.md');
 }
 const workspace = process.env.WORKSPACE || path.join(app.getPath('userData'), 'workspace');
 

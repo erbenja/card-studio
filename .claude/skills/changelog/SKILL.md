@@ -42,4 +42,10 @@ description: Add a line to the "Unreleased" section of CHANGELOG.md for a user-v
    - Merge with an existing Unreleased line when it's the same change (e.g. a follow-up fix to a feature that hasn't
      been released yet: update the Added line rather than adding a Fixed one).
 
-4. **Commit it with the change** it describes (same commit), unless the user asked to keep them apart.
+4. **If the change alters how saved cards look when rendered** (renderer, frames, text layout, symbols, card rules
+   such as frame colors — anything that makes the same card data render differently), also add a short line to
+   `"unreleased"` in `generator/src/render-changes.json`. After an update, the app shows these lines when it offers to
+   re-render cards made with an older version, and it offers only when there are some, so a missing line means users
+   aren't asked. One plain sentence from the user's side, no bold or code. Editor-only changes don't go there.
+
+5. **Commit it with the change** it describes (same commit), unless the user asked to keep them apart.

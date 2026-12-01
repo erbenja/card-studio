@@ -47,9 +47,11 @@ async function api(path, opts = {}) {
 }
 // Errors in the page go to the Studio's log files (Download logs), where they can be analyzed with the server side.
 let reported = 0;
+// The version this page belongs to, stamped in by the server ('dev' when the page wasn't served by the Studio).
+const CLIENT_VERSION = /^\d/.test(document.querySelector('meta[name=app-version]')?.content || '') ? document.querySelector('meta[name=app-version]').content : 'dev';
 function reportError(level, message, stack) {
   if (++reported > 50) return; // a broken loop must not flood the log
-  fetch('/api/logs/client', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ level, message, stack, url: location.href }) }).catch(() => {});
+  fetch('/api/logs/client', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ level, message, stack, url: location.href, version: CLIENT_VERSION }) }).catch(() => {});
 }
 window.addEventListener('error', (e) => reportError('error', e.message || 'page error', e.error?.stack || `${e.filename}:${e.lineno}:${e.colno}`));
 window.addEventListener('unhandledrejection', (e) => reportError('error', `unhandled rejection: ${e.reason?.message || e.reason}`, e.reason?.stack));
@@ -273,7 +275,7 @@ $('#tokenMake').addEventListener('click', async (e) => {
     template: tokenTemplate, tokenText: '', tokenColor: t.tokenColor, footerOn: from.footerOn !== false, footer: { ...BLANK().footer, ...keep, rarity: 'C' },
     setSymbolPreset: from.setSymbolPreset || null, setSymbolId: from.setSymbolId || null } };
   markClean(); view = 'new';
-  fillForm(); showNotes(); saveDraft(); render();
+  resetPreview(); fillForm(); showNotes(); saveDraft(); render();
   toast(`Token started from “${source}”. Add art and save it to keep it.`);
 });
 
@@ -806,30 +808,54 @@ $('#btnPause').addEventListener('click', () => {
   if (!previewPaused && renderPending) { renderPending = false; updatePauseUI(); render(); } else updatePauseUI();
   if (!previewPaused && !rendering) status('');
 });
+// The editor got another card: the preview must not show the previous one meanwhile. A saved card shows its stored image
+// until the fresh render arrives; other cards a blank card. Renders still running for the previous card are dropped.
+let previewGen = 0, previewPlaceholder = null; // 'saved' | 'blank' while the preview isn't this card's render yet
+let overlayTimer = 0;
+/** The spinner over the preview: at once over a placeholder (it may differ from the render), else only for slow renders. */
+function showRenderOverlay(on) {
+  clearTimeout(overlayTimer);
+  const el = $('#renderOverlay');
+  if (!on) { el.hidden = true; return; }
+  $('#renderOverlayText').textContent = previewPlaceholder === 'saved' ? 'Rendering the preview…'
+    : previewPlaceholder === 'blank' ? 'Rendering the preview…' : 'Rendering…';
+  if (previewPlaceholder) el.hidden = false;
+  else overlayTimer = setTimeout(() => { el.hidden = false; }, 250);
+}
+const BLANK_PREVIEW = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2010 2814"><rect width="2010" height="2814" rx="72" fill="#26272e"/></svg>')}`;
+function resetPreview(src = BLANK_PREVIEW) {
+  previewGen++; previewPlaceholder = src === BLANK_PREVIEW ? 'blank' : 'saved';
+  const img = $('#imgNew'), old = img.src;
+  img.src = src; img.classList.add('stale');
+  if (old.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 1000);
+  lastPng = null; // Download PNG waits for this card's render
+}
 async function render({ force = false } = {}) {
   if (previewPaused && !force) { renderPending = true; return updatePauseUI(); }
   renderPending = false;
   // one request in flight; changes made meanwhile trigger exactly one follow-up render with the latest state
   if (rendering) { renderAgain = true; return; }
   rendering = true;
-  $('#imgNew').classList.add('stale');
+  $('#imgNew').classList.add('stale'); showRenderOverlay(true);
   status('<span class="spin"></span>Rendering…');
   try {
-    const { cropInfo, artInfo, ...card } = state.card;
+    const { cropInfo, artInfo, ...card } = state.card, forId = state.id, sent = snap(state.card), gen = previewGen;
     const res = await api('/api/render', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ card }) });
     const blob = await res.blob();
-    lastPng = blob;
+    if (gen !== previewGen) return; // rendered for the card the editor had before: the follow-up render shows this one
+    lastPng = blob; previewPlaceholder = null;
     const old = $('#imgNew').src;
     $('#imgNew').src = URL.createObjectURL(blob);
     if (old.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 1000);
     state.renderNotes = JSON.parse(decodeURIComponent(res.headers.get('X-Render-Notes') || '%5B%5D'));
     showNotes();
     status(`Rendered in ${res.headers.get('X-Render-Ms')} ms${previewPaused ? ' · preview paused' : ''}`);
+    if (state.oldRender && forId === state.id && sent === state.clean) storeOldRender(forId, blob); // the saved card, as saved
   } catch (e) {
     status(esc(`Render failed: ${e.message}`), 'error');
   } finally {
     rendering = false;
-    if (renderAgain) { renderAgain = false; render(); } else $('#imgNew').classList.remove('stale');
+    if (renderAgain) { renderAgain = false; render(); } else { $('#imgNew').classList.remove('stale'); showRenderOverlay(false); }
   }
 }
 
@@ -856,7 +882,7 @@ async function openCardImage(file) {
     const r = await extract(up.id);
     const { card, artNote } = cardFromExtract(r);
     state = { id: null, dirty: false, warnings: r.warnings, renderNotes: [], artNote, card }; markClean();
-    view = 'split';
+    view = 'split'; resetPreview();
     fillForm(); showNotes(); saveDraft();
     toast(`Read “${state.card.name || 'card'}” in ${(r.ms / 1000).toFixed(1)} s${r.art ? ' and paired its art' : ''}${r.warnings.length ? ` — ${r.warnings.length} warning(s)` : ''}`);
     render();
@@ -888,7 +914,7 @@ window.addEventListener('drop', (e) => e.preventDefault());
 async function newCard() {
   if (!(await confirmLeave('starting a new card'))) return false;
   state = starterState(); markClean();
-  view = 'new'; fillForm(); showNotes(); saveDraft(); render();
+  view = 'new'; resetPreview(); fillForm(); showNotes(); saveDraft(); render();
   // after New card with random values: where to turn them off (once; older settings said so with hideRandomTip)
   if (randomNew && !hideRandomTip) tips.hint('random-values', '#btnNew', 'Filled with random values', 'Change this in the <b>settings</b> menu (gear, top right).',
     { actions: [{ label: 'Got it', primary: true }, { label: 'Turn off now', run: () => { $('#optRandomNew').checked = false; $('#optRandomNew').dispatchEvent(new Event('change')); } }] });
@@ -897,13 +923,22 @@ async function newCard() {
 let hideRandomTip = false;
 $('#btnNew').addEventListener('click', newCard);
 /** Save the card in the editor to the library. → true when saved. */
+/** A saved card opened from an older version's render, unchanged: its new preview render becomes the stored image. */
+async function storeOldRender(id, png) {
+  const { updated } = state.oldRender;
+  state.oldRender = null; // once per opening
+  try {
+    const { result } = await (await api(`/api/cards/${id}/render?updated=${encodeURIComponent(updated)}`, { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: png })).json();
+    if (result === 'ok') status(`${$('#status').innerHTML} · saved image updated to v${esc(config.version)}`);
+  } catch (e) { reportError('warn', `storing the new render failed: ${e.message}`); }
+}
 async function saveEditorCard() {
   const btn = $('#btnSave'); btn.disabled = true;
   try {
     const { cropInfo, artInfo, ...card } = state.card, sent = snap(state.card);
     const r = await (await api('/api/cards', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: state.id, card: { ...card, artInfo, cropInfo } }) })).json();
-    state.id = r.id; state.clean = sent; state.dirty = isDirty(); updateTitle(); updateHistoryUI(); saveDraft(); // edits made while saving stay unsaved
+    state.id = r.id; state.clean = sent; state.dirty = isDirty(); state.oldRender = null; // saving rendered it with this version updateTitle(); updateHistoryUI(); saveDraft(); // edits made while saving stay unsaved
     toast('Saved to the card library');
     return true;
   } catch (e) { toast(`Save failed: ${e.message}`, 'error'); return false; }
@@ -950,6 +985,12 @@ function applySettings(s) {
   if (Array.isArray(s.customSubtypes)) customSubs = s.customSubtypes.filter((t) => typeof t === 'string');
   if (isToken(s.tokenTemplate)) tokenTemplate = s.tokenTemplate;
   defaultSymbol = typeof s.defaultSetSymbol === 'string' ? s.defaultSetSymbol : null;
+  if (typeof s.printGap === 'number' && s.printGap >= 0 && s.printGap <= 10) printGap = s.printGap;
+  printMarks = s.printMarks !== false;
+  printRerender = s.printRerender !== false;
+  lastVersion = typeof s.lastVersion === 'string' ? s.lastVersion : null;
+  dbLastQuery = typeof s.dbLastQuery === 'string' ? s.dbLastQuery : '';
+  autoRerender = s.autoRerender === true; $('#optAutoRerender').checked = autoRerender;
   randomNew = s.randomNewCard !== false;
   hideRandomTip = s.hideRandomTip === true;
   tips.apply(s); $('#optTips').checked = !tips.off;
@@ -1009,6 +1050,11 @@ function clickSelect(e, grid, selected, anchorRef, sel) {
   if (e.shiftKey) getSelection()?.removeAllRanges();
 }
 const libAnchor = { id: null }, artAnchor = { id: null };
+// a card's thumbnail URL: changes when the card is edited or re-rendered, so the browser never shows an old one
+/** A small tag (Cards table) on cards whose image an older version rendered (they print and download with the older look). */
+const oldTag = (c) => (config.version && c.renderVersion !== config.version
+  ? `<span class="old-tag" title="Rendered with ${c.renderVersion ? `v${esc(c.renderVersion)}` : 'an older version'}, this is v${esc(config.version)}: its image may look different from how this version draws it. Settings menu → Re-render old cards">${c.renderVersion ? `v${esc(c.renderVersion)}` : 'old'}</span>` : '');
+const thumbSrc = (c) => `${c.thumb}?v=${encodeURIComponent(`${c.updated}-${c.renderVersion || ''}`)}`;
 
 // ---------- library ----------
 const lib = $('#library');
@@ -1021,7 +1067,7 @@ function updateLibSel() {
   $('#btnLibSelect').hidden = libSelecting || libView === 'table'; // the table has its own checkboxes
   const n = libSelected.size, shown = shownCards();
   $('#libSelCount').textContent = `${n} selected`;
-  $('#btnLibSelZip').disabled = $('#btnLibSelDel').disabled = $('#btnLibSelEdit').disabled = !n;
+  $('#btnLibSelZip').disabled = $('#btnLibSelPrint').disabled = $('#btnLibSelDel').disabled = $('#btnLibSelEdit').disabled = !n;
   const allShown = shown.length > 0 && shown.every((c) => libSelected.has(c.id));
   $('#btnLibSelAll').textContent = allShown ? 'Select none' : 'Select all';
   for (const el of $('#libGrid').querySelectorAll('.lib-item')) {
@@ -1052,8 +1098,8 @@ const artState = (c) => (c.needsArt ? 'missing' : c.artId ? 'yes' : 'none');
 const cellValue = (c, key) => (key === 'template' ? c.template || 'regular' : key === 'footer.rarity' ? c.footer?.rarity || 'C'
   : key === 'holoStamp' ? (c.holoStamp === 'design' ? 'design' : 'blank')
   : key === 'art' ? artState(c) : String(getPath(c, key) ?? ''));
-function shownCards() {
-  const q = $('#libSearch').value.trim().toLowerCase();
+function shownCards(search = $('#libSearch').value) { // filtered by the search text, in the library's sort order
+  const q = search.trim().toLowerCase();
   const list = q ? libCards.filter((c) => [c.name, c.mana, c.type, c.oracle, c.flavor, c.pt, ...Object.values(c.footer || {})].join('\n').toLowerCase().includes(q)) : [...libCards];
   const { key, dir } = libSort; // one order for grid and table (Sort menu, or a table column header)
   return list.sort((a, b) => {
@@ -1085,7 +1131,7 @@ function renderLib() {
       + (draft ? `<div class="lib-new draft" role="button" tabindex="0" data-continue><span class="blank"><span class="plus">✎</span></span><span class="name">${esc(draft)}</span><span class="when">Not saved · continue editing</span></div>` : '')
       + (cards.length ? cards.map((c) => `
       <div class="lib-item" role="button" tabindex="0" data-id="${c.id}">
-        <img src="${c.thumb}?v=${encodeURIComponent(c.updated)}" alt="" loading="lazy">
+        <img src="${thumbSrc(c)}" alt="" loading="lazy">
         <span class="check" aria-hidden="true">✓</span>
         <span class="name">${esc(c.name || 'Untitled')}</span>
         <span class="when">${new Date(c.updated).toLocaleString()}</span>
@@ -1111,7 +1157,7 @@ const tableRow = (c) => `
     <td class="c-open"><button class="row-open" data-open aria-label="Open ${esc(c.name || 'Untitled')} in the editor" title="Open in the editor"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="8" r="2.1" fill="currentColor"/></svg></button></td>
     ${TABLE_KEYS.map((key) => `<td class="c-${key.replace('footer.', '')}"${key.startsWith('footer.') && !c.footerOn ? ' title="Collector info is off for this card: editing a collector field turns it on"' : ''}>${tableCell(c, key)}</td>`).join('')}
     <td class="c-art">${ART_BADGE[artState(c)]}</td>
-    <td class="c-when">${new Date(c.updated).toLocaleString()}</td>
+    <td class="c-when">${new Date(c.updated).toLocaleString()}${oldTag(c)}</td>
     <td class="c-act"><span class="row-state"></span><button class="row-del" data-del="${c.id}" aria-label="Delete ${esc(c.name || 'card')}" title="Delete">✕</button></td>
   </tr>`;
 async function openLibrary() {
@@ -1138,8 +1184,11 @@ async function deleteCards(ids) {
 }
 async function loadCard(id, { warnings = [], artNote = '' } = {}) {
   if (!(await confirmLeave('opening this card'))) return;
-  const { card } = await (await api(`/api/cards/${id}`)).json();
+  const { card, updated, renderVersion } = await (await api(`/api/cards/${id}`)).json();
   state = { id, card: { ...BLANK(), ...card, footer: { ...BLANK().footer, ...card.footer } }, warnings, artNote, renderNotes: [], dirty: false }; markClean();
+  // rendered with an older version: the preview's render (this version) replaces the stored image, see render()
+  state.oldRender = config.version && renderVersion !== config.version ? { updated } : null;
+  resetPreview(`/api/cards/${id}/png?v=${encodeURIComponent(`${updated}-${renderVersion || ''}`)}`); // its saved image until the render is in
   view = card.sourceId ? 'split' : 'new';
   lib.close(); batchDlg.close(); fillForm(); showNotes(); saveDraft(); render();
 }
@@ -1148,7 +1197,7 @@ function saveAs(href, filename = '') {
   a.href = href; a.download = filename; // empty: the server's file name (Content-Disposition)
   document.body.appendChild(a); a.click(); a.remove();
 }
-async function downloadZip(ids, filename, endpoint = '/api/cards/zip') {
+async function downloadZip(ids, filename, endpoint = '/api/cards/zip') { // also other POST {ids} downloads (print PDF)
   const blob = await (await api(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) })).blob();
   const href = URL.createObjectURL(blob);
   saveAs(href, filename);
@@ -1177,12 +1226,17 @@ const selectShown = (on) => { for (const c of shownCards()) libSelected[on ? 'ad
 $('#btnLibSelAll').addEventListener('click', () => { const shown = shownCards(); selectShown(!shown.every((c) => libSelected.has(c.id))); updateLibSel(); });
 $('#btnLibSelDel').addEventListener('click', () => deleteCards([...libSelected]).catch((err) => toast(err.message, 'error')));
 $('#btnLibSelZip').addEventListener('click', async (e) => {
-  const btn = e.currentTarget, ids = libCards.filter((c) => libSelected.has(c.id)).map((c) => c.id);
+  const btn = e.currentTarget;
   btn.disabled = true;
-  try { await downloadZip(ids, `cards-${stamp()}.zip`); toast(`Downloading ${plural(ids.length, 'card')}`); }
+  try {
+    const cards = await askAboutStale(libCards.filter((c) => libSelected.has(c.id)));
+    if (!cards) return;
+    await downloadZip(cards.map((c) => c.id), `cards-${stamp()}.zip`); toast(`Downloading ${plural(cards.length, 'card')}`);
+  }
   catch (err) { toast(`Download failed: ${err.message}`, 'error'); }
   finally { btn.disabled = !libSelected.size; }
 });
+$('#btnLibSelPrint').addEventListener('click', () => openPrint([...libSelected]));
 $('#btnLibrary').addEventListener('click', openLibrary);
 $('#libView').addEventListener('click', (e) => {
   const v = e.target.closest('button[data-value]')?.dataset.value;
@@ -1377,8 +1431,10 @@ $('#btnLibClose').addEventListener('click', () => lib.close());
 $('#btnLibZip').addEventListener('click', async (e) => {
   const btn = e.currentTarget; btn.disabled = true;
   try {
-    const cards = await (await api('/api/cards')).json();
-    if (!cards.length) return toast('No saved cards yet', 'error');
+    const all = await (await api('/api/cards')).json();
+    if (!all.length) return toast('No saved cards yet', 'error');
+    const cards = await askAboutStale(all);
+    if (!cards) return;
     await downloadZip(cards.map((c) => c.id), `cards-${stamp()}.zip`);
   } catch (err) { toast(`Download failed: ${err.message}`, 'error'); }
   finally { btn.disabled = false; }
@@ -1986,6 +2042,544 @@ for (const dlg of document.querySelectorAll('dialog.library')) {
   });
 }
 
+// ---------- dock: progress and notes at the bottom right ----------
+// One stack (#dock) for the update note, the print sheets' progress and the re-rendering; each part is shown by its own
+// code (hidden attribute), then syncDock() shows the dock when anything in it is visible, over any open dialog.
+// While a modal dialog is open everything outside it is inert, so the dock lives inside the topmost open dialog (it
+// still shows at the bottom right of the window: a popover is in the top layer, outside the dialog's box).
+const modalStack = []; // open modal dialogs, last opened last
+function syncDock() {
+  const dock = $('#dock'), any = [...dock.children].some((c) => !c.hidden);
+  if (!any) { if (dock.matches(':popover-open')) dock.hidePopover(); return; }
+  const home = modalStack.at(-1) || document.body;
+  if (dock.parentElement !== home) { if (dock.matches(':popover-open')) dock.hidePopover(); home.append(dock); }
+  if (!dock.matches(':popover-open')) dock.showPopover(); // shown after the dialog: on top of it
+}
+new MutationObserver((records) => { // a dialog opened or closed: the dock follows
+  let changed = false;
+  for (const { target: d } of records) {
+    if (d.tagName !== 'DIALOG') continue;
+    const i = modalStack.indexOf(d);
+    if (d.open && d.matches(':modal')) { if (i < 0) { modalStack.push(d); changed = true; } }
+    else if (i >= 0) { modalStack.splice(i, 1); changed = true; }
+  }
+  if (changed) syncDock();
+}).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+
+// ---------- version ----------
+// The page knows its version (CLIENT_VERSION); the server tells its own in /api/config. They differ when the app was
+// updated while this page stayed open (a browser tab): then a note offers to reload. Checked at start and whenever
+// the window comes back into view.
+let updateDismissed = null, updateOffered = null; // server versions the user said "Later" to / was offered
+$('#menuVersion').textContent = `Card Studio ${CLIENT_VERSION === 'dev' ? 'development version' : `v${CLIENT_VERSION}`}`;
+function checkVersion(server) {
+  if (!server || CLIENT_VERSION === 'dev' || server === CLIENT_VERSION || server === updateDismissed) return;
+  updateOffered = server;
+  $('#updateNoteText').textContent = `to v${server}. This page is still v${CLIENT_VERSION}: reload to use the new version.`;
+  $('#updateNote').hidden = false; syncDock();
+}
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible') return;
+  try { checkVersion((await (await fetch('/api/config')).json()).version); } catch {} // server gone: nothing to compare
+});
+$('#btnUpdateReload').addEventListener('click', async () => { if (await confirmLeave('reloading the page')) location.reload(); });
+$('#btnUpdateLater').addEventListener('click', () => { updateDismissed = updateOffered; $('#updateNote').hidden = true; syncDock(); });
+
+// ---------- re-render cards after an update ----------
+// Each saved card keeps the version that rendered its image. When this page is a newer version than the one used last
+// time (settings lastVersion) and the update changed how cards are drawn (src/render-changes.json), the user is asked
+// to re-render the older cards, or it starts by itself with the automatic setting. The server re-renders in the
+// background, one card at a time, waiting while the user renders; its progress shows in the dock (bottom right).
+let dbLastQuery = '';
+let lastVersion = null, autoRerender = false, rerenderTimer = null, rerenderShown = null, rerenderHiddenRun = null; // the run whose pill was hidden
+function compareVersions(a, b) { // same as src/util/version.js: part by part as numbers; a missing version is older
+  if (!a || !b) return (a ? 1 : 0) - (b ? 1 : 0);
+  const pa = a.split('.').map((n) => parseInt(n, 10) || 0), pb = b.split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+  return 0;
+}
+const rerenderStatus = async () => (await api('/api/rerender')).json();
+/** Cards (library summaries) whose image a different, older version rendered: they print and download that look. */
+const staleCards = (cards) => (config.version ? cards.filter((c) => c.renderVersion !== config.version) : []);
+let rerenderWaits = 0; // print/download flows waiting for their cards: they tell the user themselves
+const rerenderPost = async (body) => (await api('/api/rerender', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+/**
+ * Re-render these cards (those still old) and wait for them. They go to the front of the queue, even while a
+ * background re-render of other cards runs, which carries on afterwards. → the fresh card list
+ */
+async function rerenderAndWait(ids, onProgress = () => {}) { // onProgress(done, total) for the cards asked
+  rerenderWaits++;
+  try {
+    let st = await rerenderPost({ action: 'start', ids, urgent: true });
+    const total = st.pending || 0;
+    while (st.pending) {
+      onProgress(total - st.pending, total);
+      watchRerender(st);
+      await new Promise((r) => setTimeout(r, 600));
+      st = await rerenderPost({ action: 'status', ids });
+    }
+    watchRerender(st);
+    return await (await api('/api/cards')).json();
+  } finally { rerenderWaits--; }
+}
+/** Before downloading cards: if some are old renders, ask. → the card list to use, or null (cancelled). */
+function askAboutStale(cards) {
+  const old = staleCards(cards);
+  if (!old.length) return Promise.resolve(cards);
+  $('#staleBody').innerHTML = `<p>${old.length === cards.length ? (old.length === 1 ? 'This card was' : `All ${old.length} cards were`) : `${old.length} of these ${cards.length} cards were`} rendered with an older version, so ${old.length === 1 ? 'its image shows' : 'their images show'} the older look. Re-render ${old.length === 1 ? 'it' : 'them'} with v${esc(config.version)} first?</p>${nameList(old.map((c) => c.name || 'Untitled'), 8)}`;
+  const dlg = $('#staleDlg');
+  dlg.showModal(); $('#staleRerender').focus();
+  return new Promise((resolve) => {
+    const done = async (choice) => {
+      dlg.close(); cleanup();
+      if (choice === 'cancel') return resolve(null);
+      if (choice === 'asis') return resolve(cards);
+      try { const fresh = await rerenderAndWait(old.map((c) => c.id)), byId = new Map(fresh.map((c) => [c.id, c])); resolve(cards.map((c) => byId.get(c.id) || c)); }
+      catch (e) { toast(`Re-render failed: ${e.message}`, 'error'); resolve(null); }
+    };
+    const asIs = () => done('asis'), rer = () => done('rerender'), no = () => done('cancel'), esc_ = (e) => { e.preventDefault(); done('cancel'); };
+    const cleanup = () => { $('#staleAsIs').removeEventListener('click', asIs); $('#staleRerender').removeEventListener('click', rer); $('#staleCancel').removeEventListener('click', no); dlg.removeEventListener('cancel', esc_); };
+    $('#staleAsIs').addEventListener('click', asIs); $('#staleRerender').addEventListener('click', rer); $('#staleCancel').addEventListener('click', no); dlg.addEventListener('cancel', esc_);
+  });
+}
+async function rerenderOnStart() {
+  if (CLIENT_VERSION === 'dev') return;
+  const newer = compareVersions(CLIENT_VERSION, lastVersion) > 0;
+  if (lastVersion !== CLIENT_VERSION) { lastVersion = CLIENT_VERSION; saveSetting('lastVersion', CLIENT_VERSION); }
+  const st = await rerenderStatus();
+  if (st.job?.running) return watchRerender(); // already going (the page was reloaded)
+  if (!newer || !st.outdated || !st.changes.length) return; // nothing new in how cards are drawn: don't bother
+  if (autoRerender) return startRerender();
+  showRerenderDialog(st);
+}
+function changesHtml(changes) {
+  return changes.length ? `<h3>What changed in how cards are drawn</h3>${changes.map((g) => `<div class="rr-ver">v${esc(g.version)}</div><ul>${g.changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`).join('')}`
+    : '<p class="muted">No changes to how cards are drawn are listed for these versions, so re-rendering is optional.</p>';
+}
+function showRerenderDialog(st, { afterUpdate = true } = {}) {
+  $('#rerenderTitle').textContent = afterUpdate ? `Card Studio was updated to v${st.version}` : 'Re-render old cards';
+  $('#rerenderBody').textContent = `${plural(st.outdated, 'saved card')} ${st.outdated === 1 ? 'was' : 'were'} rendered with an older version`
+    + `${st.since ? ` (v${st.since} or later)` : ''}. Re-render ${st.outdated === 1 ? 'it' : 'them'} so ${st.outdated === 1 ? 'it looks' : 'they look'} the way v${st.version} draws cards?`;
+  $('#rerenderChanges').innerHTML = changesHtml(st.changes);
+  $('#rerenderAuto').checked = autoRerender;
+  $('#rerenderGo').textContent = `Re-render ${plural(st.outdated, 'card')}`;
+  $('#rerenderDlg').showModal();
+}
+function setAutoRerender(on) { autoRerender = on; $('#optAutoRerender').checked = on; saveSetting('autoRerender', on); }
+async function startRerender() {
+  const st = await (await api('/api/rerender', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'start' }) })).json();
+  if (st.job?.running) watchRerender(st);
+}
+function showRerenderPill(job) {
+  $('#rerenderPillText').textContent = `· ${job.done} of ${job.total}${job.urgent ? ` · ${job.urgent} needed now first` : ''}`;
+  $('#rerenderPillBar').style.width = `${Math.round((job.done / Math.max(1, job.total)) * 100)}%`;
+  const hidden = rerenderHiddenRun === job.id; // hidden: a small row with the progress and Show instead
+  $('#rerenderMiniText').textContent = `Re-rendering cards · ${job.done} of ${job.total}`;
+  $('#rerenderPill').hidden = hidden; $('#rerenderMini').hidden = !hidden;
+  syncDock();
+}
+async function showRerenderAgain() {
+  rerenderHiddenRun = null;
+  try { const st = await rerenderStatus(); if (st.job?.running) showRerenderPill(st.job); } catch {}
+}
+async function watchRerender(st) {
+  clearTimeout(rerenderTimer);
+  try { st ??= await rerenderStatus(); } catch { rerenderTimer = setTimeout(() => watchRerender(), 5000); return; }
+  const job = st.job;
+  if (job?.running) { showRerenderPill(job); rerenderTimer = setTimeout(() => watchRerender(), 2000); return; }
+  $('#rerenderPill').hidden = $('#rerenderMini').hidden = true; syncDock();
+  if (!job || rerenderShown === job.id) return; // this run's end was told already
+  rerenderShown = job.id;
+  if (lib.open) openLibrary(); // new thumbnails
+  if (rerenderWaits && !job.failed && !job.stopped) return; // whoever waited tells the user
+  const ok = job.done - job.failed;
+  toast(job.stopped ? `Re-rendering stopped: ${plural(ok, 'card')} done, the rest can be re-rendered from the settings menu`
+    : job.failed ? `Re-rendered ${plural(ok, 'card')}; ${job.failed} failed (see Download logs)` : `Re-rendered ${plural(ok, 'card')} with v${st.version}`, job.failed ? 'error' : '');
+}
+$('#rerenderGo').addEventListener('click', () => {
+  if ($('#rerenderAuto').checked !== autoRerender) setAutoRerender($('#rerenderAuto').checked);
+  $('#rerenderDlg').close();
+  startRerender().catch((e) => toast(`Re-render failed: ${e.message}`, 'error'));
+});
+$('#rerenderLater').addEventListener('click', () => {
+  if ($('#rerenderAuto').checked !== autoRerender) setAutoRerender($('#rerenderAuto').checked);
+  $('#rerenderDlg').close();
+  tips.hint('rerender-later', '#btnMore', 'Re-render later', 'The settings menu has <b>Re-render old cards</b> whenever you want to do it.');
+});
+$('#btnRerenderHide').addEventListener('click', async () => {
+  try { const st = await rerenderStatus(); if (st.job?.running) { rerenderHiddenRun = st.job.id; showRerenderPill(st.job); } } catch {}
+});
+$('#rerenderMini').addEventListener('click', showRerenderAgain);
+$('#btnRerenderStop').addEventListener('click', async () => {
+  await api('/api/rerender', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'stop' }) }).catch(() => {});
+  $('#rerenderPillText').textContent = '· stopping after this card';
+});
+$('#optAutoRerender').addEventListener('change', (e) => setAutoRerender(e.target.checked));
+$('#menuRerender').addEventListener('click', async () => {
+  $('#moreMenu').hidePopover();
+  try {
+    const st = await rerenderStatus();
+    if (st.job?.running) return showRerenderAgain(); // running: show its progress again
+    if (!st.outdated) return toast(`Every saved card is rendered with v${st.version}`);
+    showRerenderDialog(st, { afterUpdate: false });
+  } catch (e) { toast(e.message, 'error'); }
+});
+$('#moreMenu').addEventListener('toggle', async (e) => { // how many cards are old, under the menu item
+  if (e.newState !== 'open') return;
+  try {
+    const st = await rerenderStatus();
+    $('#menuRerenderNote').textContent = st.job?.running ? `Re-rendering now: ${st.job.done} of ${st.job.total}`
+      : st.outdated ? `${plural(st.outdated, 'card')} rendered with an older version` : `Every saved card is rendered with v${st.version}`;
+  } catch {}
+});
+
+// ---------- what's new: the changelog ----------
+// CHANGELOG.md as the server has it (the repo's, or the copy next to the packaged app), in a small Markdown subset:
+// ## version headings, ### sections, - bullets (wrapped lines indented), paragraphs, **bold** and `code`.
+const changelogDlg = $('#changelogDlg');
+const mdInline = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+function changelogHtml(text, version) {
+  const out = [], sections = [];
+  let list = null, para = null;
+  const flush = () => {
+    if (para) { out.push(`<p>${mdInline(para.join(' '))}</p>`); para = null; }
+    if (list) { out.push(`<ul>${list.map((li) => `<li>${mdInline(li)}</li>`).join('')}</ul>`); list = null; }
+  };
+  for (const line of text.split(/\r?\n/)) {
+    let m;
+    if (/^# /.test(line)) { flush(); continue; } // the file's own title
+    if ((m = line.match(/^## (.+)/))) {
+      flush();
+      const head = m[1].trim(), ver = head.match(/^v?(\d+(?:\.\d+)+)/)?.[1] || null, id = `cl-${sections.length}`;
+      const label = /^unreleased/i.test(head) ? 'Unreleased (in development)' : head;
+      sections.push({ id, label, ver });
+      out.push(`${sections.length > 1 ? '</section>' : ''}<section class="cl-ver${ver === version ? ' current' : ''}" id="${id}"><h3>${esc(label)}${ver === version ? ' <span class="cl-yours">Your version</span>' : ''}</h3>`);
+      continue;
+    }
+    if ((m = line.match(/^### (.+)/))) { flush(); out.push(`<h4>${mdInline(m[1])}</h4>`); continue; }
+    if ((m = line.match(/^[-*] (.*)/))) { if (para) flush(); (list ??= []).push(m[1]); continue; }
+    if (list && /^\s{2,}\S/.test(line)) { list[list.length - 1] += ` ${line.trim()}`; continue; } // a wrapped bullet
+    if (!line.trim()) { flush(); continue; }
+    if (list) flush();
+    (para ??= []).push(line.trim());
+  }
+  flush();
+  if (sections.length) out.push('</section>');
+  return { html: out.join(''), sections };
+}
+async function openChangelog() {
+  $('#moreMenu').hidePopover();
+  changelogDlg.showModal();
+  $('#changelogBody').innerHTML = '<div class="lib-empty">Loading…</div>';
+  try {
+    const { text, version } = await (await api('/api/changelog')).json();
+    const { html, sections } = changelogHtml(text, version);
+    $('#changelogBody').innerHTML = html || '<div class="lib-empty">The changelog is empty.</div>';
+    $('#changelogJump').innerHTML = sections.map((s) => `<option value="${s.id}">${esc(s.ver ? `v${s.ver}${s.ver === version ? ' (yours)' : ''}` : s.label)}</option>`).join('');
+    $('#changelogBody').scrollTop = 0;
+  } catch (e) { $('#changelogBody').innerHTML = `<div class="lib-empty">${esc(e.message)}</div>`; $('#changelogJump').innerHTML = ''; }
+}
+$('#menuChangelog').addEventListener('click', openChangelog);
+$('#btnChangelogClose').addEventListener('click', () => changelogDlg.close());
+$('#changelogJump').addEventListener('change', (e) => { const sec = document.getElementById(e.target.value); if (sec) $('#changelogBody').scrollTop = sec.offsetTop - $('#changelogBody').offsetTop; });
+$('#changelogBody').addEventListener('scroll', () => { // the menu follows the version in view
+  const body = $('#changelogBody'), top = body.scrollTop + body.offsetTop + 8;
+  const secs = [...body.querySelectorAll('section.cl-ver')];
+  const atEnd = body.scrollTop + body.clientHeight >= body.scrollHeight - 4; // short last sections never reach the top
+  const cur = atEnd ? secs.at(-1) : secs.filter((s) => s.offsetTop <= top).at(-1) || secs[0];
+  if (cur && $('#changelogJump').value !== cur.id) $('#changelogJump').value = cur.id;
+}, { passive: true });
+
+// ---------- database: SQL queries on studio.db ----------
+// For looking into the saved cards and art library. Read-only unless "Allow changes" is on (never remembered), and then
+// every statement that isn't a plain query is confirmed first. Up to 1000 rows come back.
+const dbDlg = $('#dbDlg');
+let dbLast = null; // the last result, for Copy results and the value strip
+const DB_EXAMPLES = () => [
+  ['Cards, last edited first', "SELECT id, name, json_extract(data, '$.type') AS type, json_extract(data, '$.template') AS frame, render_version, updated\nFROM cards\nORDER BY updated DESC"],
+  ['Cards rendered with an older version', `SELECT id, name, render_version, updated\nFROM cards\nWHERE render_version IS NULL OR render_version <> '${config.version || ''}'`],
+  ['Cards per set', "SELECT json_extract(data, '$.footer.set') AS set_code, COUNT(*) AS cards\nFROM cards\nGROUP BY set_code\nORDER BY cards DESC"],
+  ['Cards per rarity', "SELECT COALESCE(json_extract(data, '$.footer.rarity'), 'C') AS rarity, COUNT(*) AS cards\nFROM cards\nGROUP BY rarity\nORDER BY cards DESC"],
+  ['Cards without art', "SELECT id, name, json_extract(data, '$.type') AS type\nFROM cards\nWHERE art_id IS NULL\nORDER BY name"],
+  ['Cards whose text mentions…', "SELECT id, name, json_extract(data, '$.oracle') AS rules\nFROM cards\nWHERE json_extract(data, '$.oracle') LIKE '%flying%'\nORDER BY name"],
+  ['Art not used by any card', 'SELECT a.id, a.name, a.width, a.height, a.added\nFROM art a\nWHERE NOT EXISTS (SELECT 1 FROM cards c WHERE c.art_id = a.id)\nORDER BY a.added DESC'],
+  ['Art and how many cards use it', 'SELECT a.name, a.width, a.height, COUNT(c.id) AS cards\nFROM art a LEFT JOIN cards c ON c.art_id = a.id\nGROUP BY a.id\nORDER BY cards DESC, a.name'],
+  ['Tables and columns', "SELECT m.name AS table_name, p.name AS column_name, p.type\nFROM sqlite_master m JOIN pragma_table_info(m.name) p\nWHERE m.type = 'table' AND m.name NOT LIKE 'sqlite_%'\nORDER BY m.name, p.cid"],
+];
+const READ_ONLY_SQL = /^\s*(SELECT|WITH|EXPLAIN|VALUES|PRAGMA\s+(table_info|table_list|index_list|index_info|foreign_key_list|database_list)\b)/i;
+const dbText = (v) => (v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+function openDb() {
+  $('#moreMenu').hidePopover();
+  $('#dbExamples').innerHTML = '<option value="">Examples</option>' + DB_EXAMPLES().map(([label], i) => `<option value="${i}">${esc(label)}</option>`).join('');
+  $('#dbWrite').checked = false; // changes are allowed for one visit at most
+  if (!$('#dbSql').value) $('#dbSql').value = dbLastQuery || DB_EXAMPLES()[0][1];
+  dbDlg.showModal(); $('#dbSql').focus();
+  tips.hint('database', '#dbSql', 'Database', 'Write a SQL query and press <b>Ctrl+Enter</b>. <b>Examples</b> has some to start from; nothing can change unless you turn on <b>Allow changes</b>.');
+}
+async function runDb() {
+  const sql = $('#dbSql').value.trim(), allowWrite = $('#dbWrite').checked;
+  if (!sql) return;
+  if (allowWrite && !READ_ONLY_SQL.test(sql)) {
+    const ok = await confirmModal({ title: 'Change the database?', ok: 'Run',
+      body: '<p>This statement runs directly on the saved cards and art library, and can\'t be undone. Card images are not re-rendered: use <b>Re-render old cards</b> afterwards if card data changed.</p><p>For a backup first: settings menu → <b>Export everything</b>.</p>' });
+    if (!ok) return;
+  }
+  dbLastQuery = sql; saveSetting('dbLastQuery', sql);
+  $('#btnDbRun').disabled = true; $('#dbStatus').textContent = 'Running…';
+  try {
+    const r = await (await api('/api/db/query', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sql, allowWrite }) })).json();
+    dbLast = r;
+    if (r.columns) {
+      $('#dbStatus').textContent = `${plural(r.rowCount, 'row')}${r.truncated ? `, first ${r.rows.length} shown` : ''} · ${r.ms} ms`;
+      $('#dbResult').innerHTML = r.rows.length ? `<table class="db-table"><thead><tr>${r.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${r.rows.map((row, i) => `<tr>${row.map((v, j) => `<td data-r="${i}" data-c="${j}" class="${v === null ? 'null' : typeof v === 'number' ? 'num' : ''}"><span>${v === null ? 'NULL' : esc(dbText(v).slice(0, 300))}</span></td>`).join('')}</tr>`).join('')}</tbody></table>`
+        : '<div class="lib-empty">No rows.</div>';
+    } else {
+      $('#dbStatus').textContent = `${plural(r.changes, 'row')} changed · ${r.ms} ms`;
+      $('#dbResult').innerHTML = `<div class="lib-empty">${plural(r.changes, 'row')} changed. Reopen the Card library or Art library to see it there.</div>`;
+    }
+    $('#btnDbCopy').disabled = !r.rows?.length;
+    $('#dbCell').textContent = 'Click a value to see all of it here.';
+  } catch (e) {
+    dbLast = null; $('#btnDbCopy').disabled = true;
+    $('#dbStatus').textContent = 'Error';
+    $('#dbResult').innerHTML = `<div class="db-error">${esc(e.message)}</div>`;
+  } finally { $('#btnDbRun').disabled = false; }
+}
+$('#menuDb').addEventListener('click', openDb);
+$('#btnDbClose').addEventListener('click', () => dbDlg.close());
+$('#btnDbRun').addEventListener('click', runDb);
+$('#dbSql').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runDb(); } });
+$('#dbExamples').addEventListener('change', (e) => {
+  const ex = DB_EXAMPLES()[e.target.value];
+  if (ex) { $('#dbSql').value = ex[1]; $('#dbSql').focus(); }
+  e.target.value = '';
+});
+$('#dbResult').addEventListener('click', (e) => {
+  const td = e.target.closest('td[data-r]'); if (!td || !dbLast?.rows) return;
+  const v = dbLast.rows[td.dataset.r][td.dataset.c], text = dbText(v);
+  let shown = v === null ? 'NULL' : text;
+  if (typeof v === 'string' && /^[[{]/.test(v)) { try { shown = JSON.stringify(JSON.parse(v), null, 2); } catch {} } // JSON (card data): readable
+  $('#dbCell').textContent = `${dbLast.columns[td.dataset.c]}:\n${shown}`;
+  $('#dbResult').querySelector('td.picked')?.classList.remove('picked'); td.classList.add('picked');
+});
+$('#btnDbCopy').addEventListener('click', async () => {
+  if (!dbLast?.rows) return;
+  const clean = (v) => dbText(v).replace(/[\t\n\r]+/g, ' ');
+  await navigator.clipboard.writeText([dbLast.columns, ...dbLast.rows].map((r) => r.map(clean).join('\t')).join('\n'));
+  toast(`Copied ${plural(dbLast.rows.length, 'row')}`);
+});
+
+// ---------- print cards: A4 sheets as a PDF ----------
+// Pick saved cards (top bar Print, or Print on the Card library's selection), set the gap, copies and crop marks, and
+// the server makes a PDF with the cards at real size. That takes a while, so its progress shows at the bottom right (the dock).
+const printDlg = $('#printDlg'), printSel = new Set(), printAnchor = { id: null };
+let printGap = 0, printMarks = true, printJob = null;
+let printIds = []; // the selected cards in print order: new picks go last, the list on the right reorders them by dragging
+let printRerender = true; // re-render old cards before making the PDF (remembered)
+// Same geometry as src/util/pdf.js, in mm: A4 page, a Magic card (2.5 x 3.5 in), the smallest margin.
+const PAGE = { w: 210, h: 297 }, CARD_MM = { w: 63.5, h: 88.9 }, PAGE_MARGIN = 5;
+function sheetLayout(gap) {
+  const fit = (page, card) => Math.max(1, Math.floor((page - 2 * PAGE_MARGIN + gap) / (card + gap)));
+  const cols = fit(PAGE.w, CARD_MM.w), rows = fit(PAGE.h, CARD_MM.h);
+  return { cols, rows, perPage: cols * rows, x0: (PAGE.w - cols * CARD_MM.w - (cols - 1) * gap) / 2, y0: (PAGE.h - rows * CARD_MM.h - (rows - 1) * gap) / 2 };
+}
+const printGapValue = () => Math.min(10, Math.max(0, Math.round((Number($('#printGap').value) || 0) * 2) / 2));
+const printCopies = () => Math.min(20, Math.max(1, Math.round(Number($('#printCopies').value) || 1)));
+function printOrder() { // the selected cards in print order (printIds follows printSel: new ones last, in library order)
+    const sorted = shownCards(''), byId = new Map(sorted.map((c) => [c.id, c]));
+    printIds = printIds.filter((id) => printSel.has(id) && byId.has(id));
+    const have = new Set(printIds);
+    for (const c of sorted) if (printSel.has(c.id) && !have.has(c.id)) printIds.push(c.id);
+    return printIds.map((id) => byId.get(id));
+  }
+const cardSet = (c) => (c.footer?.set || '').trim().toUpperCase();
+/** The cards the print window lists: the search text and the chosen set ('*' all, '' cards without a set). */
+function printShown() {
+  const set = $('#printSet').value;
+  return shownCards($('#printSearch').value).filter((c) => set === '*' || cardSet(c) === set);
+}
+function fillPrintSets() { // every set the saved cards use, with how many cards; keeps the choice when it still exists
+  const counts = new Map();
+  for (const c of libCards) counts.set(cardSet(c), (counts.get(cardSet(c)) || 0) + 1);
+  const sets = [...counts.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const sel = $('#printSet'), keep = sel.value;
+  sel.innerHTML = `<option value="*">All sets (${libCards.length})</option>` + sets.map((k) => `<option value="${esc(k)}">${esc(k)} (${counts.get(k)})</option>`).join('')
+    + (counts.get('') ? `<option value="">No set (${counts.get('')})</option>` : '');
+  sel.value = [...sel.options].some((o) => o.value === keep) ? keep : '*';
+}
+function renderPrintGrid() {
+  const cards = printShown();
+  $('#printGrid').innerHTML = cards.length ? cards.map((c) => `
+    <div class="lib-item" role="button" tabindex="0" data-id="${c.id}" aria-label="${esc(c.name || 'Untitled')}">
+      <img src="${thumbSrc(c)}" alt="" loading="lazy">
+      <span class="check" aria-hidden="true">✓</span>
+      <span class="name">${esc(c.name || 'Untitled')}</span>
+    </div>`).join('') : `<div class="lib-empty">${libCards.length ? 'No cards match the filter.' : 'No saved cards yet: save a card to print it.'}</div>`;
+  updatePrint();
+}
+/** One page of the preview: its cards (thumbnails) and crop marks, positioned in % of the page. */
+function pageHtml(first, L, gap, pct) {
+  let html = '';
+  for (let i = 0; i < L.perPage; i++) {
+    const c = first[i], x = L.x0 + (i % L.cols) * (CARD_MM.w + gap), y = L.y0 + Math.floor(i / L.cols) * (CARD_MM.h + gap);
+    html += `<span class="pp-card" style="left:${pct(x, PAGE.w)};top:${pct(y, PAGE.h)};width:${pct(CARD_MM.w, PAGE.w)};height:${pct(CARD_MM.h, PAGE.h)};${c ? `background-image:url('${thumbSrc(c)}')` : 'opacity:.35'}"></span>`;
+  }
+  if (printMarks && first.length) { // crop marks in the margin, in line with the card edges
+    const cols = Math.min(first.length, L.cols), rows = Math.ceil(first.length / L.cols), mark = 4;
+    const xs = new Set(), ys = new Set();
+    for (let c = 0; c < cols; c++) { const x = L.x0 + c * (CARD_MM.w + gap); xs.add(x.toFixed(2)); xs.add((x + CARD_MM.w).toFixed(2)); }
+    for (let r = 0; r < rows; r++) { const y = L.y0 + r * (CARD_MM.h + gap); ys.add(y.toFixed(2)); ys.add((y + CARD_MM.h).toFixed(2)); }
+    const top = L.y0, bottom = L.y0 + rows * CARD_MM.h + (rows - 1) * gap, left = L.x0, right = L.x0 + cols * CARD_MM.w + (cols - 1) * gap;
+    for (const x of xs) for (const y of [top - 1 - mark, bottom + 1]) html += `<span class="pp-mark" style="left:${pct(x, PAGE.w)};top:${pct(y, PAGE.h)};width:1px;height:${pct(mark, PAGE.h)}"></span>`;
+    for (const y of ys) for (const x of [left - 1 - mark, right + 1]) html += `<span class="pp-mark" style="left:${pct(x, PAGE.w)};top:${pct(y, PAGE.h)};height:1px;width:${pct(mark, PAGE.w)}"></span>`;
+  }
+  return html;
+}
+function updatePrint() {
+  const gap = printGapValue(), L = sheetLayout(gap), copies = printCopies(), cards = printOrder();
+  const n = cards.length * copies, pages = Math.ceil(n / L.perPage);
+  for (const el of $('#printGrid').querySelectorAll('.lib-item')) {
+    const on = printSel.has(el.dataset.id);
+    el.classList.toggle('selected', on); el.setAttribute('aria-pressed', String(on));
+  }
+  const shown = printShown(), all = shown.length > 0 && shown.every((c) => printSel.has(c.id));
+  const [selAll, selNone] = $('#btnPrintAll').children;
+  selAll.classList.toggle('off', all); selNone.classList.toggle('off', !all);
+  // every page, scrolling; positions in % of the page
+  const placed = cards.flatMap((c) => Array(copies).fill(c)), pct = (v, of) => `${(v / of) * 100}%`;
+  const pagesBox = $('#printPages'), pagesScroll = pagesBox.scrollTop;
+  let pagesHtml = '';
+  for (let p = 0; p < Math.max(1, pages); p++) pagesHtml += `<figure class="print-sheet"><div class="print-page">${pageHtml(placed.slice(p * L.perPage, (p + 1) * L.perPage), L, gap, pct)}</div><figcaption>Page ${p + 1} of ${Math.max(1, pages)}</figcaption></figure>`;
+  pagesBox.innerHTML = pagesHtml; pagesBox.scrollTop = pagesScroll;
+
+  const list = $('#printList'), scroll = list.scrollTop;
+  list.innerHTML = cards.length ? cards.map((c) => `<li draggable="true" tabindex="0" data-id="${c.id}" title="Drag to move; Alt+↑/↓ with the keyboard"><span class="pl-grip" aria-hidden="true">⋮⋮</span><span class="pl-name" title="${esc(c.name || 'Untitled')}">${esc(c.name || 'Untitled')}</span>`
+    + `${copies > 1 ? `<span class="pl-copies">× ${copies}</span>` : ''}<button type="button" class="pl-del" data-id="${c.id}" aria-label="Remove ${esc(c.name || 'Untitled')}" title="Remove from the print">✕</button></li>`).join('')
+    : '<li class="pl-empty">Click cards on the left to add them.</li>';
+  list.scrollTop = scroll;
+  $('#printGapNote').textContent = gap ? `${L.perPage} cards per page, ${gap} mm apart: cut each card on its own.`
+    : `${L.perPage} cards per page, edge to edge: one cut between neighbouring cards.`;
+  const stale = staleCards(cards);
+  $('#printStale').hidden = !stale.length;
+  $('#printStaleText').textContent = `${stale.length === cards.length && stale.length > 1 ? `All ${stale.length}` : stale.length === 1 && cards.length === 1 ? 'This card' : `${stale.length} of these`} ${stale.length === 1 && cards.length === 1 ? 'was' : stale.length === 1 ? 'card was' : 'cards were'} rendered with an older version.`;
+  $('#printRerender').checked = printRerender;
+  $('#printSummary').textContent = n ? `${plural(n, 'card')} on ${plural(pages, 'page')}` : 'No cards selected';
+  $('#btnPrintGo').disabled = !n || !!printJob;
+  $('#btnPrintGo').title = printJob ? 'Print sheets are being made (see the progress at the bottom right)' : '';
+}
+async function openPrint(preselect = []) {
+  printSel.clear(); for (const id of preselect) printSel.add(id);
+  printAnchor.id = null; printIds = []; $('#printSearch').value = ''; $('#printSet').value = '*';
+  $('#printGap').value = printGap; $('#printMarks').checked = printMarks; $('#printCopies').value = 1;
+  printDlg.showModal();
+  if (!libCards.length) $('#printGrid').innerHTML = '<div class="lib-empty">Loading…</div>';
+  try { libCards = await (await api('/api/cards')).json(); }
+  catch (e) { $('#printGrid').innerHTML = `<div class="lib-empty">${esc(e.message)}</div>`; return; }
+  for (const id of [...printSel]) if (!libCards.some((c) => c.id === id)) printSel.delete(id);
+  fillPrintSets();
+  renderPrintGrid();
+  tips.hint('print', '#btnPrintGo', 'Print cards', 'Pick cards on the left. The PDF has them at real size: print it at <b>100% / Actual size</b>.');
+}
+const fmtLeft = (s) => (s < 60 ? `${Math.max(1, Math.round(s))} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`);
+function showPrintBanner({ done, total, phase = null }) {
+  printJob.last = { done, total, phase };
+  const left = total - done, t = (performance.now() - printJob.t0) / 1000, pct = Math.round((done / Math.max(1, total)) * 100);
+  const eta = phase ? phase : done >= total ? 'finishing the PDF' : done ? `about ${fmtLeft((t / done) * left)} left` : 'estimating time';
+  $('#printBannerText').textContent = phase ? `· ${phase}: ${done} of ${plural(total, 'card')} done` : `· ${done} of ${plural(total, 'card')} done · ${left} to go · ${eta}`;
+  $('#printBannerBar').style.width = `${pct}%`;
+  $('#printMiniText').textContent = phase ? `Print sheets · re-rendering ${done} of ${total} first` : `Print sheets · ${pct}%`;
+  $('#printBanner').hidden = !!printJob.hidden; $('#printMini').hidden = !printJob.hidden; // hidden: the small row instead
+  syncDock();
+}
+$('#btnPrintBannerHide').addEventListener('click', () => { if (printJob?.last) { printJob.hidden = true; showPrintBanner(printJob.last); } });
+$('#printMini').addEventListener('click', () => { if (printJob?.last) { printJob.hidden = false; showPrintBanner(printJob.last); } });
+async function startPrint() {
+  const cards = printOrder();
+  if (!cards.length || printJob) return;
+  const gap = printGapValue(), copies = printCopies(), pages = Math.ceil(cards.length * copies / sheetLayout(gap).perPage);
+  printJob = { t0: performance.now() }; updatePrint();
+  try {
+    const stale = printRerender ? staleCards(cards) : [];
+    if (stale.length) { // old renders first, at the front of the re-render queue; the banner says so
+      showPrintBanner({ phase: `re-rendering old cards first`, done: 0, total: stale.length });
+      libCards = await rerenderAndWait(stale.map((c) => c.id), (done, total) => showPrintBanner({ phase: 're-rendering old cards first', done, total }));
+      printJob.t0 = performance.now(); // the estimate is for the PDF part
+    }
+    const { id, total } = await (await api('/api/cards/print', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: cards.map((c) => c.id), gap, cropMarks: printMarks, copies }) })).json();
+    showPrintBanner({ done: 0, total });
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 400));
+      const p = await (await api(`/api/print-jobs/${id}`)).json();
+      if (p.error) throw new Error(p.error);
+      showPrintBanner(p);
+      if (p.ready) break;
+    }
+    saveAs(`/api/print-jobs/${id}/pdf`); // named by the server
+    toast(`Print sheets ready: ${plural(pages, 'page')}. Print at 100% / Actual size.`);
+  } catch (err) { toast(`Print sheets failed: ${err.message}`, 'error'); }
+  finally {
+    printJob = null;
+    $('#printBanner').hidden = $('#printMini').hidden = true; syncDock();
+    if (printDlg.open) renderPrintGrid(); else updatePrint();
+  }
+}
+$('#btnPrint').addEventListener('click', () => openPrint());
+$('#btnPrintClose').addEventListener('click', () => printDlg.close());
+$('#printSearch').addEventListener('input', renderPrintGrid);
+$('#printSet').addEventListener('change', renderPrintGrid);
+$('#printGrid').addEventListener('click', (e) => { if (!e.target.closest('.lib-item')) return; clickSelect(e, $('#printGrid'), printSel, printAnchor); updatePrint(); });
+$('#printGrid').addEventListener('keydown', (e) => { const item = e.target.closest('.lib-item'); if (item && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); item.click(); } });
+$('#btnPrintAll').addEventListener('click', () => {
+  const shown = printShown(), on = !shown.every((c) => printSel.has(c.id));
+  for (const c of shown) printSel[on ? 'add' : 'delete'](c.id);
+  updatePrint();
+});
+$('#printGap').addEventListener('input', updatePrint);
+$('#printGap').addEventListener('change', () => { $('#printGap').value = printGap = printGapValue(); saveSetting('printGap', printGap); updatePrint(); });
+$('#printCopies').addEventListener('input', updatePrint);
+$('#printCopies').addEventListener('change', () => { $('#printCopies').value = printCopies(); updatePrint(); });
+$('#printMarks').addEventListener('change', (e) => { printMarks = e.target.checked; saveSetting('printMarks', printMarks); updatePrint(); });
+$('#btnPrintGo').addEventListener('click', startPrint);
+$('#printRerender').addEventListener('change', (e) => { printRerender = e.target.checked; saveSetting('printRerender', printRerender); });
+$('#printList').addEventListener('click', (e) => { const del = e.target.closest('.pl-del'); if (del) { printSel.delete(del.dataset.id); updatePrint(); } });
+// reorder the list: drag a row (a line shows where it lands), or Alt+↑/↓ on a focused row
+let printDragId = null;
+const printDropAt = (e) => { // index in printIds the dragged row would take
+  const rows = [...$('#printList').querySelectorAll('li[data-id]')];
+  const i = rows.findIndex((r) => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
+  return i < 0 ? rows.length : i;
+};
+const clearDropLine = () => $('#printList').querySelectorAll('.drop-before, .drop-after').forEach((r) => r.classList.remove('drop-before', 'drop-after'));
+function movePrintCard(id, to) {
+  const from = printIds.indexOf(id);
+  if (from < 0) return;
+  printIds.splice(from, 1); printIds.splice(to > from ? to - 1 : to, 0, id);
+  updatePrint();
+  $(`#printList li[data-id="${id}"]`)?.focus();
+}
+$('#printList').addEventListener('dragstart', (e) => {
+  const li = e.target.closest('li[data-id]'); if (!li) return;
+  printDragId = li.dataset.id; li.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', li.dataset.id);
+});
+$('#printList').addEventListener('dragover', (e) => {
+  if (!printDragId) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+  const rows = [...$('#printList').querySelectorAll('li[data-id]')], at = printDropAt(e);
+  clearDropLine();
+  if (at < rows.length) rows[at].classList.add('drop-before'); else rows.at(-1)?.classList.add('drop-after');
+});
+$('#printList').addEventListener('drop', (e) => { if (!printDragId) return; e.preventDefault(); const id = printDragId, at = printDropAt(e); clearDropLine(); printDragId = null; movePrintCard(id, at); });
+$('#printList').addEventListener('dragend', () => { printDragId = null; clearDropLine(); $('#printList').querySelector('.dragging')?.classList.remove('dragging'); });
+$('#printList').addEventListener('keydown', (e) => {
+  const li = e.target.closest('li[data-id]');
+  if (!li || !e.altKey || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+  e.preventDefault();
+  const i = printIds.indexOf(li.dataset.id);
+  movePrintCard(li.dataset.id, e.key === 'ArrowUp' ? Math.max(0, i - 1) : Math.min(printIds.length, i + 2));
+});
+
 // ---------- draft persistence + keyboard ----------
 const saveDraft = () => localStorage.setItem('card-studio-draft', JSON.stringify(state));
 window.addEventListener('keydown', (e) => {
@@ -1995,9 +2589,10 @@ window.addEventListener('beforeunload', saveDraft);
 
 // ---------- start ----------
 (async () => {
-  try { config = await (await api('/api/config')).json(); } catch (e) { status(esc(`Server not reachable: ${e.message}`), 'error'); }
+  try { config = await (await api('/api/config')).json(); checkVersion(config.version); } catch (e) { status(esc(`Server not reachable: ${e.message}`), 'error'); }
   await Promise.all([loadSymbols(), loadUsedSubtypes()]);
   try { applySettings(await (await api('/api/settings')).json()); } catch {} // defaults
+  rerenderOnStart().catch((e) => reportError('warn', `re-render check failed: ${e.message}`));
   try { const d = JSON.parse(localStorage.getItem('card-studio-draft') || 'null'); if (d?.card) state = { warnings: [], renderNotes: [], ...d, card: { ...BLANK(), ...d.card } }; else state = starterState(); } catch {} // no draft: a new card, now that the settings say random or blank
   view = state.card.sourceId ? 'split' : 'new';
   fillForm(); showNotes(); render();

@@ -7,13 +7,17 @@ import { IMAGE_TYPES } from './upload-service.js';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', ...IMAGE_TYPES };
 
 export class AssetService {
-  constructor({ uiDir, ccRoot }) { Object.assign(this, { uiDir, ccRoot }); }
+  constructor({ uiDir, ccRoot, version }) { Object.assign(this, { uiDir, ccRoot, version }); }
 
   /** A file of the web UI ('' = index.html). */
   async ui(rel) {
     const file = path.join(this.uiDir, rel || 'index.html');
     if (!file.startsWith(this.uiDir + path.sep) || !fs.existsSync(file)) throw notFound();
-    return { data: await fs.promises.readFile(file), type: TYPES[path.extname(file)] || 'application/octet-stream' };
+    let data = await fs.promises.readFile(file);
+    // The page carries the version it belongs to (%VERSION%: a <meta> the UI reads, and ?v= on its script and styles,
+    // so an updated app never runs with an old cached copy of them).
+    if (path.basename(file) === 'index.html') data = Buffer.from(data.toString('utf8').replaceAll('%VERSION%', this.version));
+    return { data, type: TYPES[path.extname(file)] || 'application/octet-stream' };
   }
 
   /** A mana symbol SVG by name (letters/digits only). */

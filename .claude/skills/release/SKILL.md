@@ -76,10 +76,14 @@ link to the full changelog (`generator/tools/release-notes.js`), so the changelo
    cd generator && npm version <next> --no-git-tag-version
    ```
 
+   In `generator/src/render-changes.json`, move the lines under `"unreleased"` to a new `"<next>"` key (placed right
+   after `"unreleased"`) and leave `"unreleased": []`. Skip the key when there are no lines. The app reads them to
+   explain what changed when it offers to re-render older cards.
+
 6. **Commit and tag** only the release files:
 
    ```sh
-   git add CHANGELOG.md generator/package.json generator/package-lock.json
+   git add CHANGELOG.md generator/package.json generator/package-lock.json generator/src/render-changes.json
    git commit -m "Release v<next>"   # plus the attribution trailer the session asks for
    git tag -a v<next> -m "v<next>"
    ```

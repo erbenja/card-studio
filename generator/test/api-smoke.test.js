@@ -56,7 +56,15 @@ test('studio API', { timeout: 180_000 }, async (t) => {
 
   const config = (await json('/api/config')).body;
   assert.deepEqual(Object.keys(config.templates), ['regular', 'borderless', 'token', 'token-full', 'token-borderless']);
-  assert.equal((await fetch(url('/'))).status, 200);
+  // the version: from package.json, in /api/config and stamped into the page (no placeholder left)
+  const { version } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(config.version, version);
+  const page = await (await fetch(url('/'))).text();
+  assert.ok(page.includes(`<meta name="app-version" content="${version}">`) && page.includes(`/ui/app.js?v=${version}`));
+  assert.ok(!page.includes('%VERSION%'));
+  const changelog = (await json('/api/changelog')).body; // What's new: the repo's CHANGELOG.md
+  assert.equal(changelog.version, version);
+  assert.match(changelog.text, /^# Changelog/);
   assert.equal((await json('/api/nothing')).status, 404);
   // DNS rebinding: a request carrying a foreign Host header is refused
   const hostStatus = (host) => new Promise((resolve, reject) => http.get({ host: '127.0.0.1', port, path: '/api/config', headers: { Host: host } }, (r) => { r.resume(); resolve(r.statusCode); }).on('error', reject));
@@ -235,7 +243,42 @@ test('studio API', { timeout: 180_000 }, async (t) => {
   assert.equal(z.body.subarray(0, 2).toString(), 'PK');
   assert.equal((await json('/api/cards/zip', { method: 'POST', body: { ids: [] } })).status, 400);
 
-  // delete
+  // print sheets: start a job, wait for it, download the PDF
+  const printed = async (body) => {
+    const start = await json('/api/cards/print', { method: 'POST', body });
+    if (start.status !== 200) return start;
+    for (let p; !(p = (await json(`/api/print-jobs/${start.body.id}`)).body).ready;) {
+      assert.equal(p.error, null); await new Promise((r) => setTimeout(r, 50));
+    }
+    return json(`/api/print-jobs/${start.body.id}/pdf`);
+  };
+  const pdf = await printed({ ids: [saved.id, orphan.id, '0000000000000000'] });
+  assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+  assert.equal(pdf.body.subarray(0, 5).toString(), '%PDF-');
+  assert.match(pdf.body.toString('latin1'), /\/Count 1 /);
+  assert.equal((await json('/api/print-jobs/0123456789abcdef')).status, 404);
+  assert.equal((await json('/api/cards/print', { method: 'POST', body: { ids: [] } })).status, 400);
+  assert.equal((await json('/api/cards/print', { method: 'POST', body: { ids: ['0000000000000000'] } })).status, 404);
+  const gapped = await printed({ ids: [saved.id], gap: 6, cropMarks: false, copies: 7 });
+  assert.match(gapped.body.toString('latin1'), /\/Count 2 /); // a 6 mm gap fits 2 x 3 per page: 7 copies -> 2 pages
+  assert.equal(gapped.body.toString('latin1').match(/\/Subtype \/Image/g).length, 1); // one image, drawn 7 times
+  assert.equal((await json('/api/cards/print', { method: 'POST', body: { ids: [saved.id], gap: 11 } })).status, 400);
+  assert.equal((await json('/api/cards/print', { method: 'POST', body: { ids: [saved.id], copies: 0 } })).status, 400);
+
+  // database window: read-only unless allowed
+  const q = (body) => json('/api/db/query', { method: 'POST', body });
+  const sel = (await q({ sql: 'SELECT id, name FROM cards WHERE id = ?', params: [saved.id] })).body;
+  assert.deepEqual(sel.columns, ['id', 'name']);
+  assert.equal(sel.rows[0][0], saved.id);
+  assert.equal(sel.rowCount, 1);
+  const blocked = await q({ sql: "UPDATE cards SET name = 'x' WHERE id = ?", params: [saved.id] });
+  assert.equal(blocked.status, 400);
+  assert.match(blocked.body.error, /Allow changes/);
+  assert.equal((await q({ sql: 'SELEC nonsense' })).status, 400);
+  assert.equal((await q({ sql: '' })).status, 400);
+  const changed = (await q({ sql: "UPDATE cards SET name = name WHERE id = ?", params: [saved.id], allowWrite: true })).body;
+  assert.equal(changed.changes, 1);
+
   assert.deepEqual((await json(`/api/art/${lib.id}`, { method: 'DELETE' })).body, { ok: true });
   assert.equal((await json(`/api/art/${lib.id}`, { method: 'DELETE' })).status, 404);
   assert.equal((await json('/api/art')).body.length, 0);
