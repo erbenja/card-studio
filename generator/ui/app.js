@@ -1191,7 +1191,7 @@ function renderOverview() {
         <div class="ov-col" title="Mana value ${k}: ${plural(n, 'card')} (${pct(n, curveTotal)})"><span class="ov-n">${n}</span>
           <span class="ov-col-track"><span class="ov-col-bar" style="height:${(n / curveMax) * 100}%"></span></span>
           <span class="ov-label">${k}</span><span class="ov-pct">${pct(n, curveTotal)}</span></div>`).join('')}</div>
-      <p class="ov-note">Lands with no mana cost are left out.</p>
+      <p class="ov-note">Cards with no mana cost are left out.</p>
     </section>
     <section class="ov-panel"><h4>Card type</h4>
       ${barList(Object.entries(s.types).map(([k, n]) => [k, k, n]), s.count)}
