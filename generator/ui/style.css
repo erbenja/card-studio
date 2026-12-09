@@ -290,6 +290,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Cards: table view (data only, edited in place) */
 #library, #artLibrary { width: 96vw; max-width: none; height: 86vh; } /* Cards (grid and table view) and Art library: one size, so switching doesn't resize the window */
 .lib-head .grow { flex: 1; }
+/* Card library title row: one row while it fits (Table view from 1280px), wraps as a whole below that, never clips */
+#library .lib-head { flex-wrap: wrap; }
+#library .lib-head h2 { white-space: nowrap; }
+#library .lib-head > .row.gap { flex: none; max-width: 100%; } /* the buttons on the right wrap only when they alone don't fit */
+/* a button that opens a menu: the dropdown chevron after its label */
+.menu-btn { display: inline-flex; align-items: center; gap: 7px; }
+.menu-btn::after { content: ''; width: 12px; height: 8px; background: var(--chevron) no-repeat center / 12px 8px; }
 .lib-search { background: #15161a; border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; color: inherit; font: inherit; width: 200px; }
 .lib-search:focus { outline: none; border-color: var(--accent); }
 .lib-sort { background-color: #15161a; border: 1px solid var(--line); border-radius: 7px; padding: 6px 30px 6px 9px; color: inherit; font: inherit; cursor: pointer; }

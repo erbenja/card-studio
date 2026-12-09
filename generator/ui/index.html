@@ -478,8 +478,11 @@
       </div>
       <span class="grow"></span>
       <div class="row gap">
-        <button class="btn" id="btnLibExport" title="Download every card's data (the table) as a CSV file for a spreadsheet" hidden><svg class="ico" aria-hidden="true"><use href="#i-export"/></svg>Export CSV</button>
-        <button class="btn" id="btnLibImport" title="Update cards from a CSV file: rows are paired with saved cards by id or name" hidden><svg class="ico" aria-hidden="true"><use href="#i-import"/></svg>Import CSV</button>
+        <button class="btn menu-btn" id="btnLibCsv" popovertarget="libCsvMenu" title="Export the table as a CSV file, or update cards from one" hidden>CSV</button>
+        <div class="menu" id="libCsvMenu" popover>
+          <button type="button" class="menu-item" id="menuLibExport"><b>Export CSV…</b><span>Download every card's data (the table) as a CSV file for a spreadsheet</span></button>
+          <button type="button" class="menu-item" id="menuLibImport"><b>Import CSV…</b><span>Update cards from a CSV file: rows are paired with saved cards by id or name</span></button>
+        </div>
         <input type="file" id="fileLibImport" accept=".csv,.tsv,.txt,text/csv,text/plain" hidden>
         <button class="btn" id="btnLibSelect" title="Select cards to download or delete">Select</button>
         <button class="btn" id="btnLibZip" title="Download every saved card as PNGs in one ZIP"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Download all (ZIP)</button>

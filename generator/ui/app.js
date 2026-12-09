@@ -1214,11 +1214,11 @@ function renderLib() {
   updateLibSetSymbol();
   $('#libSortSel').hidden = table || overview; // the table sorts by its column headers; order doesn't matter in the Overview
   if (overview) tips.hint('overview', '#libSet', 'Statistics of your cards', 'Pick a set, filter or select cards: the Overview counts them by card color, mana curve, card type and rarity.');
-  if (table) tips.hint('table-view', '#libTable thead th.c-name', 'Edit cards in place', 'Click a cell to change it; Enter saves and re-renders the card. <b>Columns</b> picks what is shown, <b>Export CSV</b> and <b>Import CSV</b> work with spreadsheets.');
+  if (table) tips.hint('table-view', '#libTable thead th.c-name', 'Edit cards in place', 'Click a cell to change it; Enter saves and re-renders the card. <b>Columns</b> picks what is shown, the <b>CSV</b> menu exports and imports spreadsheets.');
   const sortVal = `${libSort.key}:${libSort.dir}`;
   if ([...$('#libSortSel').options].some((o) => o.value === sortVal)) $('#libSortSel').value = sortVal;
   $('#libGrid').hidden = libView !== 'grid'; $('#libOverview').hidden = !overview; $('#libTableWrap').hidden = $('#libTableNew').hidden = !table;
-  for (const b of ['#btnLibCols', '#btnLibExport', '#btnLibImport']) $(b).hidden = !table;
+  for (const b of ['#btnLibCols', '#btnLibCsv']) $(b).hidden = !table;
   const empty = libEmpty();
   // the library is where the app opens: a blank card to start a new one, and the card left in the editor if unsaved
   const draft = unsaved() && !state.id ? state.card.name || 'Untitled' : null;
@@ -1406,8 +1406,13 @@ $('#libColsMenu').addEventListener('toggle', (e) => { // place it under its butt
 applyCols({ save: false });
 
 // ---------- Cards table: CSV export / import ----------
-$('#btnLibExport').addEventListener('click', () => saveAs('/api/cards/export/csv')); // named by the server
-$('#btnLibImport').addEventListener('click', () => $('#fileLibImport').click());
+$('#libCsvMenu').addEventListener('toggle', (e) => { // under its button, right-aligned
+  if (e.newState !== 'open') return;
+  const r = $('#btnLibCsv').getBoundingClientRect(), m = $('#libCsvMenu');
+  m.style.top = `${r.bottom + 6}px`; m.style.left = `${Math.max(8, r.right - m.offsetWidth)}px`;
+});
+$('#menuLibExport').addEventListener('click', () => { $('#libCsvMenu').hidePopover(); saveAs('/api/cards/export/csv'); }); // named by the server
+$('#menuLibImport').addEventListener('click', () => { $('#libCsvMenu').hidePopover(); $('#fileLibImport').click(); });
 const importDlg = $('#importDlg');
 let importPlan = null, importRunning = false;
 $('#fileLibImport').addEventListener('change', async (e) => {
