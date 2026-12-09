@@ -15,9 +15,10 @@
 - Card library and Print: the **Set** dropdown shows each set's symbol beside its code and card count: the set's own
   default symbol, else the design most of its cards use, else the default symbol. The Overview shows it in its heading
   and in the Sets table.
-- Editor: **Set code**, **Language**, **Artist** and **Copyright** suggest the 10 values your saved cards used most
-  recently, newest first. Typing filters them, and picking one fills the field; any other value can still be typed.
-  Set code and Language turn upper case as you type.
+- Editor, bulk **Edit** and the Card library's Table: **Set code**, **Language**, **Artist** and **Copyright** suggest
+  the 10 values your saved cards used most recently, newest first. Typing filters them, and picking one fills the field
+  (in the Table, it saves the cell); any other value can still be typed. Set code and Language turn upper case as you
+  type.
 
 ### Changed
 - Collector line: the **Set code** and **Language** are saved in upper case, whether a card is saved from the editor,

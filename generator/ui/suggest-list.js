@@ -1,7 +1,8 @@
 // The Studio's own suggestion list under a text field (the browser's datalist didn't scroll with the arrow keys).
 // Focus or typing opens it; typing filters it (matches at the start first, and the first match is ready for Enter);
 // arrows move the highlight, Enter or a click picks it, Esc closes. It floats over the page (a popover beside the field,
-// so it also works inside a modal dialog) and follows the field when the page scrolls or resizes.
+// so it also works inside a modal dialog) and follows the field when the page scrolls or resizes. It listens to the
+// window only while open, so a list on a field that is later removed (a re-rendered table row) leaves nothing behind.
 //
 // Keys it doesn't use (Enter with nothing highlighted, Backspace…) are left to the field's own handlers; a key it used
 // has preventDefault() called, so those handlers can skip it with `if (e.defaultPrevented) return`.
@@ -57,13 +58,19 @@ export function attachSuggestions(input, { values, onPick, anchor = input, menu 
     const r = anchor.getBoundingClientRect();
     Object.assign(menu.style, { left: `${r.left}px`, top: `${r.bottom + 4}px`, width: `${r.width}px`, maxHeight: `${Math.max(120, Math.min(260, innerHeight - r.bottom - 16))}px` });
   }
+  const onResize = () => (input.isConnected ? place() : close()); // a field removed while open: stop listening
+  const onScroll = (e) => { if (e.target !== menu) onResize(); }; // follows the field; its own scrolling is left alone
   function open() {
-    if (!isOpen()) menu.showPopover();
+    if (!isOpen()) { menu.showPopover(); addEventListener('resize', onResize); addEventListener('scroll', onScroll, true); }
     place();
     input.setAttribute('aria-expanded', 'true');
     render();
   }
-  function close() { if (isOpen()) menu.hidePopover(); active = -1; input.setAttribute('aria-expanded', 'false'); }
+  function close() {
+    if (isOpen()) menu.hidePopover();
+    removeEventListener('resize', onResize); removeEventListener('scroll', onScroll, true);
+    active = -1; input.setAttribute('aria-expanded', 'false');
+  }
 
   input.addEventListener('input', open);
   input.addEventListener('focus', open);
@@ -81,8 +88,6 @@ export function attachSuggestions(input, { values, onPick, anchor = input, menu 
   });
   menu.addEventListener('mousedown', (e) => e.preventDefault()); // keep the focus in the field
   menu.addEventListener('click', (e) => { const o = e.target.closest('.sub-opt'); if (o) onPick(o.dataset.v); });
-  addEventListener('resize', () => { if (isOpen()) place(); });
-  addEventListener('scroll', (e) => { if (isOpen() && e.target !== menu) place(); }, true); // follows the field; its own scrolling is left alone
 
   return {
     open, close,

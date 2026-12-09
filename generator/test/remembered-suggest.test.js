@@ -86,3 +86,128 @@ test('Remembered values: suggested in the editor, picked, typed, and up to date 
 
   assert.deepEqual(errors, []);
 });
+
+/** Saved cards with these Set codes and Artists (the earliest first), and the Studio's page with the library open in the Table view. */
+async function libraryWith(t, cards) {
+  const studio = await startStudio();
+  t.after(studio.stop);
+  for (const [name, set, artist] of cards) {
+    const card = { name, mana: '{1}', type: 'Instant', oracle: '', template: 'regular', footerOn: true, footer: { rarity: 'C', set, language: 'en', artist } };
+    assert.equal((await studio.json('/api/cards', { method: 'POST', body: { card } })).status, 200);
+  }
+  await studio.json('/api/settings', { method: 'POST', body: { libView: 'table' } });
+  const { page, errors, close } = await openStudioPage(studio);
+  t.after(close);
+  await page.waitForSelector('#library[open] #libRows tr[data-id]');
+  return { studio, page, errors };
+}
+
+test('Remembered values: suggested in the bulk Edit dialog, picked and typed', { skip: !chrome && 'needs Google Chrome', timeout: 180_000 }, async (t) => {
+  const { page, errors } = await libraryWith(t, [['One', 'abc', 'John Avon'], ['Two', 'XYZ', 'Rebecca Guay']]);
+  await page.check('#libTableAll');
+  await page.click('#btnLibSelEdit');
+  await page.waitForSelector('#bulkDlg[open]');
+  const field = (k) => page.locator(`#bulkForm input[name="${k}"]`);
+  const menuOf = (k) => page.locator(`#bulkForm input[name="${k}"] + .sub-menu`);
+  const options = (k) => menuOf(k).locator('.sub-opt').allTextContents();
+  const ticked = (k) => page.locator(`#bulkForm [data-f="${k}"]`).isChecked();
+
+  // focus shows the values, most recently used first; typing filters and shows upper case
+  await field('set').focus();
+  assert.deepEqual(await options('set'), ['XYZ', 'ABC']);
+  await page.keyboard.type('a');
+  assert.equal(await field('set').inputValue(), 'A');
+  assert.deepEqual(await options('set'), ['ABC']);
+  assert.ok(await ticked('set'), 'typing ticks the field');
+
+  // Enter picks the highlighted one and closes the list; the dialog stays open
+  await page.keyboard.press('Enter');
+  assert.equal(await field('set').inputValue(), 'ABC');
+  assert.ok(!(await menuOf('set').isVisible()));
+  assert.ok(await page.locator('#bulkDlg').evaluate((d) => d.open));
+
+  // a click picks one and ticks its field; Esc closes the list, not the dialog
+  await field('artist').focus();
+  assert.deepEqual(await options('artist'), ['Rebecca Guay', 'John Avon']);
+  await menuOf('artist').locator('.sub-opt', { hasText: 'John Avon' }).click();
+  assert.equal(await field('artist').inputValue(), 'John Avon');
+  assert.ok(await ticked('artist'));
+  await field('language').focus();
+  await page.keyboard.type('de');
+  assert.equal(await field('language').inputValue(), 'DE');
+  await page.keyboard.press('Escape');
+  assert.ok(!(await menuOf('language').isVisible()));
+  assert.ok(await page.locator('#bulkDlg').evaluate((d) => d.open));
+  await field('copyright').focus();
+  assert.equal(await menuOf('copyright').locator('.sub-empty').textContent(), 'No remembered values yet');
+
+  // applied, the new values are suggested in the editor without reloading
+  await field('copyright').fill('© Bulk');
+  await page.keyboard.press('Tab'); // the list closes with the focus
+  await page.click('#bulkApply');
+  await page.waitForSelector('#bulkDlg:not([open])', { state: 'attached' });
+  await page.waitForSelector('#library[open] #libRows tr[data-id]');
+  await page.click('#btnLibClose');
+  await page.click('#btnNew');
+  const copyright = page.locator('#editor input[name="footer.copyright"]');
+  await copyright.fill('');
+  await copyright.focus();
+  await page.waitForFunction(() => document.querySelector('#editor input[name="footer.copyright"] + .sub-menu .sub-opt')?.textContent === '© Bulk');
+  await page.locator('#editor input[name="footer.language"]').fill('');
+  await page.locator('#editor input[name="footer.language"]').focus();
+  assert.equal((await page.locator('#editor input[name="footer.language"] + .sub-menu .sub-opt').allTextContents())[0], 'DE');
+
+  assert.deepEqual(errors, []);
+});
+
+test('Remembered values: suggested in Table cells, and picking one saves the cell', { skip: !chrome && 'needs Google Chrome', timeout: 180_000 }, async (t) => {
+  const { studio, page, errors } = await libraryWith(t, [['One', 'abc', 'John Avon'], ['Two', 'XYZ', 'Rebecca Guay']]);
+  const ids = Object.fromEntries((await studio.json('/api/cards')).body.map((c) => [c.name, c.id]));
+  const cell = (name, k) => page.locator(`#libRows tr[data-id="${ids[name]}"] input[data-k="footer.${k}"]`);
+  const menuOf = (name, k) => page.locator(`#libRows tr[data-id="${ids[name]}"] input[data-k="footer.${k}"] + .sub-menu`);
+  const options = (name, k) => menuOf(name, k).locator('.sub-opt').allTextContents();
+  const saved = async (name) => (await studio.json(`/api/cards/${ids[name]}`)).body.card.footer;
+  const savedState = (name) => page.waitForSelector(`#libRows tr[data-id="${ids[name]}"] .row-state.ok`);
+
+  // focus shows the values; typing filters and shows upper case; Enter picks and saves the cell
+  await cell('One', 'set').fill('');
+  await cell('One', 'set').focus();
+  assert.deepEqual(await options('One', 'set'), ['XYZ', 'ABC']);
+  await page.keyboard.type('x');
+  assert.equal(await cell('One', 'set').inputValue(), 'X');
+  await page.keyboard.press('Enter');
+  assert.equal(await cell('One', 'set').inputValue(), 'XYZ');
+  assert.ok(!(await menuOf('One', 'set').isVisible()));
+  await savedState('One');
+  assert.equal((await saved('One')).set, 'XYZ');
+
+  // Esc closes the list and keeps the typing; a second Esc undoes the cell, and the library stays open
+  await cell('Two', 'language').fill('');
+  await cell('Two', 'language').focus();
+  await page.keyboard.type('fr');
+  assert.equal(await cell('Two', 'language').inputValue(), 'FR');
+  await page.keyboard.press('Escape');
+  assert.ok(!(await menuOf('Two', 'language').isVisible()));
+  assert.equal(await cell('Two', 'language').inputValue(), 'FR');
+  await page.keyboard.press('Escape');
+  assert.equal(await cell('Two', 'language').inputValue(), 'EN');
+  assert.ok(await page.locator('#library').evaluate((d) => d.open));
+
+  // a click picks one and saves the cell; a typed value saved in a cell is suggested in other cells without reloading
+  await cell('Two', 'artist').fill('');
+  await menuOf('Two', 'artist').locator('.sub-opt', { hasText: 'John Avon' }).click();
+  assert.equal(await cell('Two', 'artist').inputValue(), 'John Avon');
+  await savedState('Two');
+  assert.equal((await saved('Two')).artist, 'John Avon');
+  await cell('Two', 'copyright').fill('© Table');
+  await page.keyboard.press('Enter');
+  await savedState('Two');
+  await cell('One', 'copyright').focus();
+  await page.waitForFunction((id) => document.querySelector(`#libRows tr[data-id="${id}"] input[data-k="footer.copyright"] + .sub-menu .sub-opt`)?.textContent === '© Table', ids.One);
+
+  // the list is placed under its cell
+  const [box, menu] = await Promise.all([cell('One', 'copyright').boundingBox(), menuOf('One', 'copyright').boundingBox()]);
+  assert.ok(Math.abs(menu.y - (box.y + box.height + 4)) < 2 && Math.abs(menu.x - box.x) < 2, `list under its cell: ${JSON.stringify({ box, menu })}`);
+
+  assert.deepEqual(errors, []);
+});
