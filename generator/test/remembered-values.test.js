@@ -28,10 +28,10 @@ test('values are trimmed; Set code and Language are upper case and compared igno
   assert.deepEqual(lists, { set: ['ABC', 'XYZ'], language: ['EN', 'DE'], artist: ['john avon', 'John Avon'], copyright: [] });
 });
 
-test('a saved card keeps its Set code and Language in upper case; other fields and the card passed in are unchanged', () => {
-  const c = card({ set: 'abc', language: 'en', artist: 'john avon', rarity: 'R' });
-  assert.deepEqual(withUpperCaseCodes(c), card({ set: 'ABC', language: 'EN', artist: 'john avon', rarity: 'R' }));
-  assert.equal(c.footer.set, 'abc');
+test('a saved card keeps its Set code and Language trimmed and in upper case; other fields and the card passed in are unchanged', () => {
+  const c = card({ set: ' abc ', language: 'en', artist: ' john avon ', rarity: 'R' });
+  assert.deepEqual(withUpperCaseCodes(c), card({ set: 'ABC', language: 'EN', artist: ' john avon ', rarity: 'R' }));
+  assert.equal(c.footer.set, ' abc ');
   assert.deepEqual(withUpperCaseCodes({ name: 'No footer' }), { name: 'No footer' });
 });
 

@@ -5,10 +5,10 @@
 export const REMEMBERED_FIELDS = ['set', 'language', 'artist', 'copyright'];
 export const REMEMBERED_LIMIT = 10;
 
-const UPPER = new Set(['set', 'language']); // codes: upper case, so compared ignoring case
+const CODE_FIELDS = new Set(['set', 'language']); // codes: upper case, so compared ignoring case
 
 /** A field's value as remembered: trimmed, Set code and Language in upper case. */
-const normalize = (k, v) => { const t = String(v ?? '').trim(); return UPPER.has(k) ? t.toUpperCase() : t; };
+const normalize = (field, value) => { const text = String(value ?? '').trim(); return CODE_FIELDS.has(field) ? text.toUpperCase() : text; };
 
 /** The lists with this card's non-empty values moved to the top. */
 export function rememberCard(lists, card) {
@@ -20,11 +20,11 @@ export function rememberCard(lists, card) {
   return next;
 }
 
-/** The card with its Set code and Language in upper case, as every save stores them. */
+/** The card with its Set code and Language trimmed and in upper case, as every save stores them. */
 export function withUpperCaseCodes(card) {
   if (!card.footer) return card;
   const footer = { ...card.footer };
-  for (const k of UPPER) if (typeof footer[k] === 'string') footer[k] = footer[k].toUpperCase();
+  for (const k of CODE_FIELDS) if (typeof footer[k] === 'string') footer[k] = normalize(k, footer[k]);
   return { ...card, footer };
 }
 

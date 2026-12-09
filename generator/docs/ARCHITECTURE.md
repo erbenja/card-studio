@@ -88,7 +88,8 @@ the router turns them into `{ error }` responses.
 | `UploadService` | accept uploaded images (type and decode check), store and serve them |
 | `RenderService` | card record → PNG: text via the domain, art via `ArtPlacementService`, pixels via Card Conjurer |
 | `ArtPlacementService` | where art sits: found on the source card image (cached), fit to the window, user zoom/offset, edges filled from the source. Also used by `cli/render.js` |
-| `CardService` | saved cards: save (render + record + PNG + thumbnail), get, list, patch, delete, images |
+| `CardService` | saved cards: save (render + record + PNG + thumbnail, Set code and Language in upper case, Remembered values), get, list, patch, delete, images |
+| `RememberedValuesService` | Remembered values (`GLOSSARY.md`, `docs/adr/0001`): record a saved card's Set code, Language, Artist and Copyright; fill the lists once from saved cards |
 | `ArtLibraryService` | the art library: add (dedupe by hash, thumbnail), list, remove |
 | `ArtMatchingService` | which library art a card image shows: fast visual ranking, then exact verification |
 | `PairingService` | pair art with an uploaded card image or a saved card, remember placements |
@@ -124,6 +125,8 @@ planned patches through `/api/cards/:id/patch`, so each card is re-rendered exac
 
 UI preferences (library view, table columns) are in `workspace/settings.json` (`SettingsService`, `GET`/`POST /api/settings`),
 not in the browser's localStorage: the desktop app serves the UI on a new port at every start, and localStorage is per port.
+The Remembered values are kept there too (`rememberedValues`, and `rememberedValuesFilled` once the one-time fill from saved
+cards has run), so they come back with the other settings.
 
 SQLite uses Node's built-in `node:sqlite` (Node ≥ 22.13), WAL mode, and versioned migrations in
 `src/data/sqlite/db.js` (`PRAGMA user_version`; append new steps, never edit shipped ones).
