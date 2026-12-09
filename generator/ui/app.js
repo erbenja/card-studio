@@ -599,21 +599,22 @@ async function loadUsedSubtypes() {
 // typing would. Set code and Language are upper case as you type.
 let remembered = {}; // field → values, most recently used first
 const REMEMBERED_FIELDS = ['set', 'language', 'artist', 'copyright'], CODE_FIELDS = ['set', 'language']; // as in src/domain/remembered-values.js
-const rememberedLists = new Map(); // field → its list: every attached one, so an open one shows fresh values after a save
+const rememberedLists = new Map(); // input → its list: every attached one, so an open one shows fresh values after a save
 let rememberedTimer = null;
 /** A card was saved or changed on the server: fetch the lists again (once for a burst of saves). */
 function rememberedChanged() {
   clearTimeout(rememberedTimer);
   rememberedTimer = setTimeout(async () => {
     try { remembered = (await (await api('/api/settings')).json()).rememberedValues || {}; } catch { return; }
-    for (const [input, list] of rememberedLists) if (input.isConnected) list.refresh(); else rememberedLists.delete(input); // a re-rendered table row
+    rememberedLists.forEach((list) => list.refresh()); // refreshes only an open one
   }, 200);
 }
 /**
- * Suggest field `k`'s Remembered values in `input`. `onPick(value)` runs after the value is put in the field; the
- * list closes after it. Set code and Language are upper-cased as you type (listen to `input` after this to see the upper case).
+ * Suggest field `k`'s Remembered values in `input`. `onPick(value)` runs after the value is put in the field (default:
+ * fire its input event, as typing would); the list closes after it. Set code and Language are upper-cased as you type
+ * (listen to `input` after this to see the upper case).
  */
-function suggestRemembered(input, k, onPick) {
+function suggestRemembered(input, k, onPick = () => input.dispatchEvent(new Event('input', { bubbles: true }))) {
   if (CODE_FIELDS.includes(k)) input.addEventListener('input', () => {
     const { selectionStart, selectionEnd } = input, upper = input.value.toUpperCase();
     if (upper !== input.value) { input.value = upper; input.setSelectionRange(selectionStart, selectionEnd); }
@@ -623,12 +624,12 @@ function suggestRemembered(input, k, onPick) {
     emptyText: (typed) => (typed ? 'No remembered values match' : 'No remembered values yet'),
     onPick: (v) => { input.value = v; onPick(v); list.close(); }, // closed last: an input event reopens it
   });
+  for (const el of rememberedLists.keys()) if (!el.isConnected) rememberedLists.delete(el); // removed table rows
   rememberedLists.set(input, list);
   return list;
 }
-const fireInput = (input) => input.dispatchEvent(new Event('input', { bubbles: true }));
 // the editor: before the form's handler, which stores the value
-for (const k of REMEMBERED_FIELDS) { const input = form.querySelector(`input[name="footer.${k}"]`); suggestRemembered(input, k, () => fireInput(input)); }
+for (const k of REMEMBERED_FIELDS) suggestRemembered(form.querySelector(`input[name="footer.${k}"]`), k);
 
 // ---------- footer / set symbol ----------
 // Ready-made designs (set-symbols/ on the server): a card keeps the design and is drawn in its own rarity's variant.
@@ -1626,7 +1627,7 @@ function openBulk() {
   updateBulk(); bulkDlg.showModal();
 }
 // Remembered values: picking one is like typing it (it ticks the field)
-for (const k of REMEMBERED_FIELDS) suggestRemembered(bulkForm[k], k, () => fireInput(bulkForm[k]));
+for (const k of REMEMBERED_FIELDS) suggestRemembered(bulkForm[k], k);
 // typing in a field ticks it
 bulkForm.addEventListener('input', (e) => {
   const t = e.target;
