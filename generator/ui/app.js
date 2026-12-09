@@ -1181,26 +1181,26 @@ function renderOverview() {
   if (!counted.length) { $('#libOverview').innerHTML = `<div class="lib-empty">${libEmpty()}</div>`; return; }
   const s = cardStats(counted), curveTotal = Object.values(s.curve).reduce((a, b) => a + b, 0), curveMax = Math.max(1, ...Object.values(s.curve));
   if (!s.count) { $('#libOverview').innerHTML = `${overviewHeading(s)}<div class="lib-empty">Only tokens here: they are left out of the statistics.</div>`; return; }
-  $('#libOverview').innerHTML = overviewHeading(s) + `<div class="ov-cards">
-    <section class="ov-card"><h4>Card color</h4>
+  $('#libOverview').innerHTML = overviewHeading(s) + `<div class="ov-panels">
+    <section class="ov-panel"><h4>Card color</h4>
       ${donut(Object.entries(s.colors).map(([k, n]) => [k, COLOR_LABEL[k], n]), s.count, 'ov-c')}
       <p class="ov-pips" title="How many symbols of each color the mana costs have; a hybrid symbol counts for each of its colors">Pips: ${COLORS.map((k) => `<span class="ov-pip ov-c-${k}" aria-hidden="true"></span>${k} ${s.pips[k]}`).join(' · ')}</p>
     </section>
-    <section class="ov-card"><h4>Mana curve</h4>
+    <section class="ov-panel"><h4>Mana curve</h4>
       <div class="ov-curve">${Object.entries(s.curve).map(([k, n]) => `
         <div class="ov-col" title="Mana value ${k}: ${plural(n, 'card')} (${pct(n, curveTotal)})"><span class="ov-n">${n}</span>
           <span class="ov-col-track"><span class="ov-col-bar" style="height:${(n / curveMax) * 100}%"></span></span>
           <span class="ov-label">${k}</span><span class="ov-pct">${pct(n, curveTotal)}</span></div>`).join('')}</div>
       <p class="ov-note">Lands with no mana cost are left out.</p>
     </section>
-    <section class="ov-card"><h4>Card type</h4>
+    <section class="ov-panel"><h4>Card type</h4>
       ${barList(Object.entries(s.types).map(([k, n]) => [k, k, n]), s.count)}
       <p class="ov-note">A card with several types (Artifact Creature) counts under each, so these can add up to more than the card count.</p>
     </section>
-    <section class="ov-card"><h4>Rarity</h4>
+    <section class="ov-panel"><h4>Rarity</h4>
       ${barList(Object.entries(s.rarities).map(([k, n]) => [k, RARITY_LABEL[k], n]), s.count, 'ov-r')}
     </section>
-    ${s.sets.length > 1 ? `<section class="ov-card ov-wide"><h4>Sets</h4>
+    ${s.sets.length > 1 ? `<section class="ov-panel ov-wide"><h4>Sets</h4>
       <table class="ov-sets"><thead><tr><th>Set code</th><th>Cards</th>${SET_RARITIES.map(([k, label]) => `<th title="${label}">${k}</th>`).join('')}</tr></thead>
       <tbody>${s.sets.map((r) => `<tr><td>${r.set ? `${setSymbolImg(r.set)}${esc(r.set)}` : '<span class="muted">No set code</span>'}</td><td>${r.count}</td>${SET_RARITIES.map(([k]) => `<td>${r.rarities[k]}</td>`).join('')}</tr>`).join('')}</tbody></table>
     </section>` : ''}

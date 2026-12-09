@@ -44,11 +44,11 @@ The cards the **Card library** is currently showing: the selected cards when the
 _Avoid_: Visible cards, current cards
 
 **Overview**:
-The **Card library** view that summarizes the **Shown cards** with statistics: card count, **Card color**, **Mana curve**, card type and rarity.
+The **Card library** view that summarizes the **Shown cards** with statistics: card count, **Card color**, **Mana curve**, card type and rarity, and a per-**Set** count when the cards come from several Sets.
 _Avoid_: Stats, dashboard, report
 
 **Overview panel**:
-One box of the **Overview**, holding one statistic: **Card color**, **Mana curve**, card type, rarity or Sets.
+One box of the **Overview**, holding one statistic: **Card color**, **Mana curve**, card type, rarity or the per-**Set** count.
 _Avoid_: Subwindow, widget, card (a card is an MTG card)
 
 ### Card statistics

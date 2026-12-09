@@ -324,11 +324,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ov-title { margin: 0 0 14px; font-size: 15px; font-weight: 600; }
 .ov-tokens { color: var(--muted); font-weight: 400; font-size: 13px; }
 /* panels in a row share its height (the tallest one's); the Sets panel takes a full row of its own, so a long Set list stretches nothing else */
-.ov-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; align-items: stretch; }
-.ov-card { display: flex; flex-direction: column; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
-.ov-card.ov-wide { grid-column: 1 / -1; }
-.ov-card > .ov-note { margin-top: auto; padding-top: 10px; } /* notes sit at the bottom: they line up across the row */
-.ov-card h4 { margin: 0 0 10px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
+.ov-panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; align-items: stretch; }
+.ov-panel { display: flex; flex-direction: column; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.ov-panel.ov-wide { grid-column: 1 / -1; }
+.ov-panel > :is(.ov-note, .ov-pips) { margin-top: auto; padding-top: 10px; } /* footer lines sit at the bottom: they line up across the row */
+.ov-panel h4 { margin: 0 0 10px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
 .ov-bars { display: grid; gap: 6px; }
 .ov-row { display: grid; grid-template-columns: 96px 1fr 3.5ch 4.5ch; align-items: center; gap: 8px; font-size: 13px; }
 .ov-track { height: 12px; background: #15161a; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
