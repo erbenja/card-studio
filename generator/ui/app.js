@@ -1126,26 +1126,27 @@ function fillSets(sel) {
 const libBody = () => $(libView === 'table' ? '#libRows' : libView === 'overview' ? '#libOverview' : '#libGrid');
 const libEmpty = () => (libCards.length ? 'No cards match the filter.' : 'No saved cards yet. Start one with <b>New card</b>; <b>Save</b> keeps it here.');
 
-// ---------- Overview: statistics of the selected cards (all of them, hidden ones too), or else of the shown cards ----------
+// ---------- Overview: statistics of the Shown cards: the selected ones (hidden ones too), or else every card the filter and Set show ----------
 const COLOR_LABEL = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green', Multicolor: 'Multicolor', Colorless: 'Colorless' };
-const RARITY_LABEL = Object.fromEntries(RARITIES);
+const RARITY_LABEL = Object.fromEntries(RARITIES), SET_RARITIES = RARITIES.slice(0, 4); // the per-set table splits C/U/R/M
 const pct = (n, total) => (total ? `${Math.round((n / total) * 100)}%` : '0%');
 /** Labelled horizontal bars: [key, label, count] rows, each bar as long as its share of the total. */
 const barList = (rows, total, cls = '') => `<div class="ov-bars">${rows.map(([key, label, n]) => `
   <div class="ov-row"><span class="ov-label">${esc(label)}</span>
     <span class="ov-track"><span class="ov-bar ${cls}${cls ? `-${esc(key)}` : ''}" style="width:${total ? (n / total) * 100 : 0}%"></span></span>
     <span class="ov-n">${n}</span><span class="ov-pct">${pct(n, total)}</span></div>`).join('')}</div>`;
-function overviewHeading(n, s) {
+function overviewHeading(s) {
   const set = $('#libSet').value, q = $('#libSearch').value.trim();
-  const what = libSelected.size ? [`${plural(n, 'selected card')}`]
-    : [set === '*' ? (q ? '' : 'All sets') : set ? `Set ${esc(set)}` : 'No set code', q ? `matching “${esc(q)}”` : '', plural(n, 'card')].filter(Boolean);
+  const what = libSelected.size ? [plural(s.count, 'selected card')]
+    : [set === '*' ? (q ? '' : 'All sets') : set ? `Set ${esc(set)}` : 'No set code', q ? `matching “${esc(q)}”` : '', plural(s.count, 'card')].filter(Boolean);
   return `<h3 class="ov-title">${what.join(' · ')}${s.tokens ? ` <span class="ov-tokens">+ ${plural(s.tokens, 'token')}</span>` : ''}</h3>`;
 }
 function renderOverview() {
   const counted = libSelected.size ? libCards.filter((c) => libSelected.has(c.id)) : shownCards();
   if (!counted.length) { $('#libOverview').innerHTML = `<div class="lib-empty">${libEmpty()}</div>`; return; }
   const s = cardStats(counted), curveTotal = Object.values(s.curve).reduce((a, b) => a + b, 0), curveMax = Math.max(1, ...Object.values(s.curve));
-  $('#libOverview').innerHTML = overviewHeading(s.count, s) + `<div class="ov-cards">
+  if (!s.count) { $('#libOverview').innerHTML = `${overviewHeading(s)}<div class="lib-empty">Only tokens here: they are left out of the statistics.</div>`; return; }
+  $('#libOverview').innerHTML = overviewHeading(s) + `<div class="ov-cards">
     <section class="ov-card"><h4>Card color</h4>
       ${barList(Object.entries(s.colors).map(([k, n]) => [k, COLOR_LABEL[k], n]), s.count, 'ov-c')}
       <p class="ov-pips" title="How many symbols of each color the mana costs have; a hybrid symbol counts for each of its colors">Pips: ${COLORS.map((k) => `<span class="ov-pip ov-c-${k}" aria-hidden="true"></span>${k} ${s.pips[k]}`).join(' · ')}</p>
@@ -1165,8 +1166,8 @@ function renderOverview() {
       ${barList(Object.entries(s.rarities).map(([k, n]) => [k, RARITY_LABEL[k], n]), s.count)}
     </section>
     ${s.sets.length > 1 ? `<section class="ov-card"><h4>Sets</h4>
-      <table class="ov-sets"><thead><tr><th>Set code</th><th>Cards</th>${RARITIES.slice(0, 4).map(([k, label]) => `<th title="${label}">${k}</th>`).join('')}</tr></thead>
-      <tbody>${s.sets.map((r) => `<tr><td>${r.set ? esc(r.set) : '<span class="muted">No set code</span>'}</td><td>${r.count}</td>${RARITIES.slice(0, 4).map(([k]) => `<td>${r.rarities[k]}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      <table class="ov-sets"><thead><tr><th>Set code</th><th>Cards</th>${SET_RARITIES.map(([k, label]) => `<th title="${label}">${k}</th>`).join('')}</tr></thead>
+      <tbody>${s.sets.map((r) => `<tr><td>${r.set ? esc(r.set) : '<span class="muted">No set code</span>'}</td><td>${r.count}</td>${SET_RARITIES.map(([k]) => `<td>${r.rarities[k]}</td>`).join('')}</tr>`).join('')}</tbody></table>
     </section>` : ''}
   </div>`;
 }

@@ -312,7 +312,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ov-bars { display: grid; gap: 6px; }
 .ov-row { display: grid; grid-template-columns: 96px 1fr 3.5ch 4.5ch; align-items: center; gap: 8px; font-size: 13px; }
 .ov-track { height: 12px; background: #15161a; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
-.ov-bar { display: block; height: 100%; background: var(--accent); }
+.ov-bar { display: block; height: 100%; background: #8c98ab; } /* neutral: amber means "needs attention" */
 .ov-n { text-align: right; font-variant-numeric: tabular-nums; }
 .ov-pct { text-align: right; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .ov-note, .ov-pips { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
@@ -325,7 +325,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ov-col { display: grid; justify-items: center; gap: 3px; font-size: 13px; }
 .ov-col .ov-n, .ov-col .ov-pct { text-align: center; }
 .ov-col-track { width: 100%; max-width: 34px; height: 120px; display: flex; align-items: flex-end; background: #15161a; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
-.ov-col-bar { width: 100%; background: var(--accent); }
+.ov-col-bar { width: 100%; background: #8c98ab; }
 .ov-col .ov-label { font-weight: 600; }
 .ov-sets { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 .ov-sets th, .ov-sets td { padding: 4px 8px; text-align: right; border-bottom: 1px solid var(--line); }

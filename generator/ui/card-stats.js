@@ -27,8 +27,7 @@ export function readMana(mana = '') {
     else if (COLORS.includes(sym)) { value += 1; pips.push(sym); }
     else if (sym === 'C' || sym === 'S') value += 1; // colorless mana, snow: not colors
     else if (parts.length === 2 && parts[0] === '2' && COLORS.includes(parts[1])) { value += 2; pips.push(parts[1]); } // {2/W}
-    else if (parts.length === 2 && COLORS.includes(parts[0]) && parts[1] === 'P') { value += 1; pips.push(parts[0]); } // {W/P}
-    else if (parts.length >= 2 && parts.every((p) => COLORS.includes(p) || p === 'P')) { // hybrid {W/U}, {W/U/P}
+    else if (parts.length >= 2 && parts.every((p) => COLORS.includes(p) || p === 'P')) { // hybrid {W/U}, Phyrexian {W/P}, {W/U/P}
       value += 1; pips.push(...parts.filter((p) => p !== 'P'));
     } // X, Y, Z and unknown symbols add nothing
   }
