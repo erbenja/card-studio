@@ -6,7 +6,7 @@
 export const setKey = (code) => String(code ?? '').trim().toUpperCase();
 
 /**
- * → {kind: 'none'} (no collector line, so no symbol) | {kind: 'design', id, assignedTo?} (a Set symbol; assignedTo: the Set code whose Assigned symbol it is)
+ * → {kind: 'none'} (no collector line, so no symbol) | {kind: 'setSymbol', id, assignedTo?} (a Set symbol; assignedTo: the Set code whose Assigned symbol it is)
  *   | {kind: 'upload', id} (the card's own uploaded image) | {kind: 'star'} (the built-in star)
  * Order: the card's Set's Assigned symbol, the card's own Set symbol, its own uploaded image, the Default symbol,
  * the star. A Set symbol that no longer exists (exists(id) false) is skipped.
@@ -17,12 +17,12 @@ export function cardSymbol(card, { assigned = {}, defaultSymbol = null, exists =
   const ok = (id) => typeof id === 'string' && id !== '' && exists(id);
   const set = setKey(card.footer?.set);
   const own = set && assigned && Object.hasOwn(assigned, set) ? assigned[set] : null;
-  if (ok(own)) return { kind: 'design', id: own, assignedTo: set };
-  if (ok(card.setSymbolPreset)) return { kind: 'design', id: card.setSymbolPreset };
+  if (ok(own)) return { kind: 'setSymbol', id: own, assignedTo: set };
+  if (ok(card.setSymbolPreset)) return { kind: 'setSymbol', id: card.setSymbolPreset };
   if (card.setSymbolId && !card.setSymbolPreset) return { kind: 'upload', id: card.setSymbolId };
-  if (ok(defaultSymbol)) return { kind: 'design', id: defaultSymbol };
+  if (ok(defaultSymbol)) return { kind: 'setSymbol', id: defaultSymbol };
   return { kind: 'star' };
 }
 
-/** A cardSymbol result as one string, stored with each saved image: 'design:zesty/wedge', 'upload:abc.png', 'star', 'none'. */
+/** A cardSymbol result as one string, stored with each saved image: 'setSymbol:zesty/wedge', 'upload:abc.png', 'star', 'none'. */
 export const symbolKey = (s) => (s.id ? `${s.kind}:${s.id}` : s.kind);

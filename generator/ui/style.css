@@ -419,7 +419,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 #holoStampField.off { visibility: hidden; } /* keeps its grid cell: the collector fields stay put */ .lib-table .c-holoStamp { min-width: 128px; }
 .lib-table .c-number, .lib-table .c-year { min-width: 66px; } .lib-table .c-set { min-width: 104px; }
 .cell-set { display: flex; align-items: center; gap: 4px; } .cell-set input { flex: 1; min-width: 0; }
-.cell-sym { width: 16px; height: 16px; flex: none; object-fit: contain; } .cell-sym[hidden] { display: block; visibility: hidden; } .lib-table .c-language { min-width: 54px; }
+.cell-sym { width: 16px; height: 16px; flex: none; object-fit: contain; } .cell-sym.off, #btnLibSetSymbol img.off { visibility: hidden; } .lib-table .c-language { min-width: 54px; }
 .lib-table .c-artist { min-width: 130px; } .lib-table .c-note, .lib-table .c-copyright { min-width: 140px; }
 .lib-table tr.footer-off :is(.c-rarity, .c-number, .c-set, .c-language, .c-artist, .c-year, .c-note, .c-copyright) > * { opacity: .45; }
 .lib-table .c-art, .lib-table .c-when { white-space: nowrap; padding: 7px 6px; color: var(--muted); font-size: 12px; }

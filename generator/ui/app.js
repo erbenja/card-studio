@@ -678,6 +678,12 @@ async function assignSymbol(code, id) {
   toast(id ? `Every card of set ${set} now shows ${symbolDesign(id)?.title || 'this symbol'}` : `Set ${set} has no assigned symbol: its cards show their own symbols again`);
   checkOldSymbols();
 }
+/** Open the picker for Set `set`'s Assigned symbol, and assign, change or remove it. */
+async function changeAssignment(set) {
+  const id = await pickSymbol(assignedSymbols[set] || '', 'R', set);
+  refreshSetSymbols(); updateFooterUI(); // also after Cancel: the picker can delete a Theme or change the default
+  if (id !== undefined) await assignSymbol(set, id || null);
+}
 function updateFooterUI() {
   const c = state.card;
   $('#footerFields').classList.toggle('disabled', !c.footerOn);
@@ -694,6 +700,7 @@ function updateFooterUI() {
   $('#symbolAssigned').classList.toggle('off', !locked);
   for (const b of $('#symbolOwn').querySelectorAll('button')) b.disabled = locked;
   for (const b of $('#symbolAssigned').querySelectorAll('button')) b.disabled = !locked;
+  if (locked) tips.hint('assigned-symbol', '#symbolAssigned', 'Assigned symbol', `Every card of set ${esc(shown.assignedTo)} shows this symbol. <b>Change</b> or <b>Remove</b> it for the whole set; the card keeps its own choice for later.`);
   if (locked) { $('#symbolAssigned').dataset.set = shown.assignedTo; $('#btnSymbolAssignedChange').title = `Assign another symbol to set ${shown.assignedTo}`; $('#btnSymbolAssignedRemove').title = `Remove set ${shown.assignedTo}'s assigned symbol: its cards show their own symbols again`; }
   $('#btnSymbolReset').hidden = !c.setSymbolPreset && !c.setSymbolId;
 }
@@ -752,6 +759,7 @@ async function pickSymbol(current, rarity = 'R', forSet = '', { cardSet = '' } =
   $('#symUpload').hidden = true;
   symDlg.showModal();
   tips.hint('symbol-picker', '#symGrid .sym-opt', 'Set symbols', 'Each card shows the Set symbol in its own rarity color. Hover one to make it the default or download it; <b>Upload theme</b> adds your own.');
+  if (assignTo) tips.hint('assign-to-set', '#symAssignLine', 'Assign to the set', `Tick <b>Assign to set ${esc(assignTo)}</b>, then pick a Set symbol: every card of the set shows it, tokens included.`);
   ($('#symGrid .sym-opt.current') || $('#symGrid .sym-opt'))?.focus();
   return new Promise((resolve) => {
     const done = (v) => { symDlg.close(); cleanup(); resolve(v); };
@@ -792,12 +800,7 @@ $('#fileSymbol').addEventListener('change', async (e) => {
 });
 $('#btnSymbolReset').addEventListener('click', () => { Object.assign(state.card, { setSymbolId: null, setSymbolPreset: null }); updateFooterUI(); changed({ now: true }); });
 // the locked field of a card in a Set with an Assigned symbol: change or remove the Set's assignment
-$('#btnSymbolAssignedChange').addEventListener('click', async () => {
-  const set = $('#symbolAssigned').dataset.set;
-  const id = await pickSymbol(assignedSymbols[set] || '', 'R', set);
-  refreshSetSymbols(); updateFooterUI(); // also after Cancel: the picker can delete a Theme or change the default
-  if (id !== undefined) await assignSymbol(set, id || null);
-});
+$('#btnSymbolAssignedChange').addEventListener('click', () => changeAssignment($('#symbolAssigned').dataset.set));
 $('#btnSymbolAssignedRemove').addEventListener('click', () => assignSymbol($('#symbolAssigned').dataset.set, null));
 $('#symDefaultReset').addEventListener('click', async () => { await setDefaultSymbol(null); renderSymGrid(state.card.setSymbolPreset); });
 // Upload a whole Theme: several images (<design>-<rarity>.svg|png|webp|jpg) or a ZIP, into a Theme named in the dialog
@@ -1321,14 +1324,14 @@ function tableCell(c, key) {
   if (key === 'oracle' || key === 'flavor') return `<textarea ${k} rows="1" spellcheck="false">${esc(v)}</textarea>`;
   const ph = { name: 'Untitled', 'footer.language': 'EN', 'footer.year': String(new Date().getFullYear()) }[key] || '';
   const input = `<input ${k} size="1" value="${esc(v)}" placeholder="${ph}" spellcheck="false">`;
-  if (key === 'footer.set') { const u = setIconUrl(v); return `<span class="cell-set"><img class="cell-sym" alt=""${u ? ` src="${esc(u)}"` : ' hidden'}>${input}</span>`; }
+  if (key === 'footer.set') { const u = setIconUrl(v); return `<span class="cell-set"><img class="cell-sym${u ? '' : ' off'}" alt=""${u ? ` src="${esc(u)}"` : ''}>${input}</span>`; }
   return input;
 }
 /** The Set icon before a Table Set code cell: the Assigned symbol of the code it holds (none: an empty slot). */
 function setCellIcon(input) {
   const img = input.parentElement?.querySelector('.cell-sym'), u = setIconUrl(input.value);
   if (!img) return;
-  img.hidden = !u;
+  img.classList.toggle('off', !u);
   if (u) img.src = u;
 }
 const ART_BADGE = { yes: '<span class="badge ok" title="Has art">Art</span>', missing: '<span class="badge" title="Opened from a card image; its original art is not in the art library yet">Missing</span>', none: '<span class="muted">—</span>' };
@@ -1439,18 +1442,12 @@ function updateLibSetSymbol() {
   b.classList.toggle('off', !set); // invisible, not removed: the search box and dropdowns don't shift
   if (set) tips.hint('set-symbol', '#btnLibSetSymbol', 'A symbol for this set', 'Assign a Set symbol to the set: every card of the set shows it, tokens included, until you remove it.');
   const img = b.querySelector('img');
-  img.style.visibility = d ? '' : 'hidden'; // no icon without an assignment; its place stays
+  img.classList.toggle('off', !d); // no icon without an assignment; its place stays
   if (d) img.src = presetUrl(d.id, 'R');
   b.title = d ? `Set ${set}'s assigned symbol: ${d.title}. Every card of the set shows it. Click to change or remove it.`
     : `Assign a Set symbol to set ${set}: every card of the set shows it`;
 }
-$('#btnLibSetSymbol').addEventListener('click', async () => {
-  const set = oneSet();
-  if (!set) return;
-  const id = await pickSymbol(assignedSymbols[set] || '', 'R', set);
-  refreshSetSymbols(); updateFooterUI(); // also after Cancel: the picker can delete a Theme or change the default
-  if (id !== undefined) await assignSymbol(set, id || null);
-});
+$('#btnLibSetSymbol').addEventListener('click', () => { if (oneSet()) changeAssignment(oneSet()); });
 
 // Table columns: the menu lists every data column; hidden ones are remembered per browser. The checkbox, open and
 // actions columns always show.
@@ -2394,14 +2391,25 @@ function changesHtml(changes) {
   return changes.length ? `<h3>What changed in how cards are drawn</h3>${changes.map((g) => `<div class="rr-ver">v${esc(g.version)}</div><ul>${g.changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`).join('')}`
     : '<p class="muted">No changes to how cards are drawn are listed for these versions, so re-rendering is optional.</p>';
 }
-function showRerenderDialog(st, { afterUpdate = true } = {}) {
-  $('#rerenderTitle').textContent = afterUpdate ? `Card Studio was updated to v${st.version}` : 'Re-render old cards';
-  $('#rerenderBody').textContent = `${plural(st.outdated, 'saved card')} ${st.outdated === 1 ? 'was' : 'were'} rendered with an older version`
-    + `${st.since ? ` (v${st.since} or later)` : ''}. Re-render ${st.outdated === 1 ? 'it' : 'them'} so ${st.outdated === 1 ? 'it looks' : 'they look'} the way v${st.version} draws cards?`;
-  $('#rerenderChanges').innerHTML = changesHtml(st.changes); $('#rerenderChanges').hidden = false;
+/** Why cards are out of date, from the re-render status: "3 cards made with an older version · 2 show an old symbol". */
+function outdatedText(st) {
+  const { version = st.outdated, symbol = 0 } = st.reasons || {};
+  return [version && `${plural(version, 'card')} made with an older version${st.since ? ` (v${st.since} or later)` : ''}`,
+    symbol && `${version ? symbol : plural(symbol, 'card')} ${symbol === 1 ? 'shows' : 'show'} an old symbol`].filter(Boolean).join(' · ');
+}
+/** The re-render dialog: `body` above the list of what changed in how cards are drawn (changes: none, no list). */
+function openRerenderDialog(st, title, body, changes = st.changes) {
+  $('#rerenderTitle').textContent = title;
+  $('#rerenderBody').textContent = body;
+  $('#rerenderChanges').innerHTML = changes.length ? changesHtml(changes) : '';
+  $('#rerenderChanges').hidden = !changes.length;
   $('#rerenderAuto').checked = autoRerender;
   $('#rerenderGo').textContent = `Re-render ${plural(st.outdated, 'card')}`;
   $('#rerenderDlg').showModal();
+}
+function showRerenderDialog(st, { afterUpdate = true } = {}) {
+  openRerenderDialog(st, afterUpdate ? `Card Studio was updated to v${st.version}` : 'Re-render old cards',
+    `${outdatedText(st)}. Re-render ${st.outdated === 1 ? 'it' : 'them'} so ${st.outdated === 1 ? 'it looks' : 'they look'} the way v${st.version} draws cards?`);
 }
 /**
  * After an Assigned symbol, the Default symbol or the Themes changed: if saved images now show an old symbol,
@@ -2412,13 +2420,9 @@ async function checkOldSymbols() {
   try { st = await rerenderStatus(); } catch { return; }
   if (!st.reasons?.symbol) return;
   if (autoRerender || st.job?.running) return startRerender().catch((e) => toast(`Re-render failed: ${e.message}`, 'error'));
-  $('#rerenderTitle').textContent = 'Re-render cards';
-  $('#rerenderBody').textContent = `${plural(st.reasons.symbol, 'card')} ${st.reasons.symbol === 1 ? 'shows' : 'show'} an old symbol. Re-render ${st.reasons.symbol === 1 ? 'it' : 'them'} now?`
-    + (st.outdated > st.reasons.symbol ? ` ${plural(st.outdated - st.reasons.symbol, 'other card')} made with an older version ${st.outdated - st.reasons.symbol === 1 ? 'is' : 'are'} re-rendered too.` : '');
-  $('#rerenderChanges').innerHTML = ''; $('#rerenderChanges').hidden = true; // nothing changed in how cards are drawn
-  $('#rerenderAuto').checked = autoRerender;
-  $('#rerenderGo').textContent = `Re-render ${plural(st.outdated, 'card')}`;
-  $('#rerenderDlg').showModal();
+  const others = st.outdated - st.reasons.symbol;
+  openRerenderDialog(st, 'Re-render cards', `${plural(st.reasons.symbol, 'card')} ${st.reasons.symbol === 1 ? 'shows' : 'show'} an old symbol. Re-render ${st.reasons.symbol === 1 ? 'it' : 'them'} now?`
+    + (others > 0 ? ` ${plural(others, 'other card')} made with an older version ${others === 1 ? 'is' : 'are'} re-rendered too.` : ''), []);
 }
 function setAutoRerender(on) { autoRerender = on; $('#optAutoRerender').checked = on; saveSetting('autoRerender', on); }
 async function startRerender() {
@@ -2486,7 +2490,7 @@ $('#moreMenu').addEventListener('toggle', async (e) => { // how many cards are o
   try {
     const st = await rerenderStatus();
     $('#menuRerenderNote').textContent = st.job?.running ? `Re-rendering now: ${st.job.done} of ${st.job.total}`
-      : st.outdated ? `${plural(st.outdated, 'card')} rendered with an older version` : `Every saved card is rendered with v${st.version}`;
+      : st.outdated ? outdatedText(st) : `Every saved card is up to date with v${st.version}`;
   } catch {}
 });
 

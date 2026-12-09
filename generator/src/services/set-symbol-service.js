@@ -141,7 +141,7 @@ export class SetSymbolService {
   deleteSet(set) {
     const s = this.setDir(set);
     if (!s) throw notFound();
-    if (!s.custom) throw badRequest('built-in sets can\'t be deleted');
+    if (!s.custom) throw badRequest('built-in themes can\'t be deleted');
     fs.rmSync(s.dir, { recursive: true, force: true });
     const assigned = this.settings?.get().assignedSymbols || {};
     const unassigned = Object.keys(assigned).filter((code) => String(assigned[code]).split('/')[0] === set).sort();

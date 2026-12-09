@@ -122,7 +122,7 @@ test('rendering: a Set\'s Assigned symbol overrides every card\'s own choice; a 
   const r = new RenderService({ engine, placement: {}, uploads: { path: (id) => `/uploads/${id}` }, symbols: s, settings: { get: () => settings } });
   const card = (set, extra) => ({ name: 'X', footerOn: true, footer: { rarity: 'R', set }, ...extra });
   let out = await r.render(card('ABC')); assert.match(got, /wedge-rare\.svg$/);
-  assert.equal(out.symbol, 'design:zesty/wedge'); // what the image shows, kept with the saved image
+  assert.equal(out.symbol, 'setSymbol:zesty/wedge'); // what the image shows, kept with the saved image
   await r.render(card(' abc ')); assert.match(got, /wedge-rare\.svg$/);
   await r.render(card('ABC', { setSymbolPreset: 'zesty/zest-z' })); assert.match(got, /wedge-rare\.svg$/);
   await r.render(card('ABC', { setSymbolId: 'abc.png' })); assert.match(got, /wedge-rare\.svg$/);

@@ -1,6 +1,7 @@
 // Re-rendering saved cards whose image is out of date: each card keeps the app version that rendered its image and the
-// symbol the image shows. Cards made with an older version, or whose image shows another symbol than the card shows now
-// (an Assigned symbol or the Default symbol changed, a Theme was deleted), can be rendered again, in the background, one at a time, through a
+// symbol the image shows. Cards made with an older version, or whose image shows another symbol than the card shows
+// now (an Assigned symbol or the Default symbol changed, a Theme was deleted), can be rendered again, in the
+// background, one at a time, through a
 // queue (background renders wait while the user renders, see RenderService; cards someone waits for go first). Only started on request: the user confirms, or the automatic
 // setting is on (the UI decides).
 import fs from 'node:fs';

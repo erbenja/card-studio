@@ -59,7 +59,7 @@ export class RenderService {
     const settings = this.settings?.get() || {};
     const exists = (id) => !!this.symbols?.path(id);
     const s = cardSymbol(card, { assigned: settings.assignedSymbols, defaultSymbol: settings.defaultSetSymbol, exists });
-    const setSymbolPath = s.kind === 'design' ? this.symbols.path(s.id, rarity) : s.kind === 'upload' ? this.uploads.path(s.id) : null;
+    const setSymbolPath = s.kind === 'setSymbol' ? this.symbols.path(s.id, rarity) : s.kind === 'upload' ? this.uploads.path(s.id) : null;
     return { symbol: symbolKey(s), setSymbolPath };
   }
 
