@@ -1,0 +1,51 @@
+# Card Studio
+
+Card Studio makes custom Magic: The Gathering cards. You edit a card, render it in a real frame, keep it in the Card library, and print or export it.
+
+## Language
+
+### Cards and sets
+
+**Set**:
+A group of cards that share the same **Set code**. A card belongs to a set only through its set code.
+_Avoid_: Expansion, collection
+
+**Set code**:
+The short code (e.g. "ABC") in a card's collector line that says which **Set** the card belongs to.
+_Avoid_: Set name, set ID
+
+**Symbol set**:
+A named group of uploaded set-symbol designs, one per rarity. It is artwork only and does not decide which **Set** a card belongs to.
+_Avoid_: Set (when you mean the symbol artwork)
+
+**Token**:
+A card made from a token frame. Tokens have no mana cost and do not count toward a **Set**'s card count.
+
+### Card library
+
+**Card library**:
+All saved cards, viewed as a Grid, a Table or an **Overview**.
+
+**Shown cards**:
+The cards the **Card library** is currently showing: the selected cards when there is a selection, otherwise every card that matches the filter text and the chosen **Set**.
+_Avoid_: Visible cards, current cards
+
+**Overview**:
+The **Card library** view that summarizes the **Shown cards** with statistics: card count, **Card color**, **Mana curve**, card type and rarity.
+_Avoid_: Stats, dashboard, report
+
+### Card statistics
+
+**Card color**:
+The color group a non-**Token** card falls into, worked out from the colored symbols in its mana cost: one of W, U, B, R, G, Multicolor (two or more colors) or Colorless (no colored symbols, lands included).
+_Avoid_: Color identity (in MTG that also counts the rules text)
+
+**Pip count**:
+How many symbols of each color (W U B R G) appear in the mana costs of the counted cards. A hybrid symbol counts once for each of its colors.
+
+**Mana value**:
+The total value of a card's mana cost under MTG rules: X counts as 0, {2/W} as 2, and other hybrid and Phyrexian symbols as 1.
+_Avoid_: CMC, converted mana cost
+
+**Mana curve**:
+How many of the counted cards have each **Mana value**, grouped as 0–6 and 7+. Lands with no cost and **Tokens** are left out.

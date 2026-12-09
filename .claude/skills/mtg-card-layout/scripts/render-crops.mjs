@@ -2,7 +2,7 @@
 // changes by eye (or before/after with --compare).
 //
 // Usage (from generator/, Studio running on a COPY of the workspace, e.g. node server/main.js --port 4391 --workspace /tmp/ws):
-//   node ../.claude/skills/mtg-card-layout/scripts/render-crops.mjs --port 4391 --cases cases.json --region rules --out strip.png
+//   node ../.agents/skills/mtg-card-layout/scripts/render-crops.mjs --port 4391 --cases cases.json --region rules --out strip.png
 //   [--save-dir dir]   also keep each full PNG (<dir>/<i>.png) for byte comparisons (cmp before/after)
 // cases.json: [{ "label": "long name", "card": { name, mana, type, oracle, flavor, pt, template, rarity? , footer? } }, ...]
 // Regions (card px on 2010×2814): title, type, rules, ptbox, footer, art, full.
