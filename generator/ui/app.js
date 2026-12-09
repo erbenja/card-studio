@@ -35,6 +35,15 @@ const toast = (msg, kind = '') => {
 const status = (html, kind = '') => { const s = $('#status'); s.innerHTML = html; s.className = `status ${kind}`; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const slug = (s) => (s || 'card').trim().replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '') || 'card';
+/** Places a popover menu under its button each time it opens: right-aligned with the button, or left-aligned (kept on screen). */
+function placeMenuUnder(menu, button, align = 'right') {
+  $(menu).addEventListener('toggle', (e) => {
+    if (e.newState !== 'open') return;
+    const r = $(button).getBoundingClientRect(), m = $(menu);
+    m.style.top = `${r.bottom + 6}px`;
+    m.style.left = `${Math.max(8, align === 'right' ? r.right - m.offsetWidth : Math.min(r.left, innerWidth - m.offsetWidth - 8))}px`;
+  });
+}
 async function api(path, opts = {}) {
   let res;
   try { res = await fetch(path, opts); }
@@ -207,11 +216,7 @@ $('#historyList').addEventListener('click', (e) => {
   const b = e.target.closest('[data-step]');
   if (b) goToStep(Number(b.dataset.step));
 });
-$('#historyMenu').addEventListener('toggle', (e) => { // under its button, right-aligned
-  if (e.newState !== 'open') return;
-  const r = $('#btnHistory').getBoundingClientRect(), m = $('#historyMenu');
-  m.style.top = `${r.bottom + 6}px`; m.style.left = `${Math.max(8, r.right - m.offsetWidth)}px`;
-});
+placeMenuUnder('#historyMenu', '#btnHistory');
 // Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z (or Ctrl+Y): step back / forward, except in a text field (it has its own undo)
 window.addEventListener('keydown', (e) => {
   if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
@@ -981,11 +986,7 @@ async function confirmLeave(doing) {
   return choice === 'discard';
 }
 // ---------- more menu ----------
-$('#moreMenu').addEventListener('toggle', (e) => { // under its button, right-aligned
-  if (e.newState !== 'open') return;
-  const r = $('#btnMore').getBoundingClientRect(), m = $('#moreMenu');
-  m.style.top = `${r.bottom + 6}px`; m.style.left = `${Math.max(8, r.right - m.offsetWidth)}px`;
-});
+placeMenuUnder('#moreMenu', '#btnMore');
 /** Settings from the workspace (startup, or an imported settings file) into the UI. */
 function applySettings(s) {
   if (['grid', 'table', 'overview'].includes(s.libView)) libView = s.libView;
@@ -1398,19 +1399,11 @@ $('#libColsList').innerHTML = TABLE_COLS.map(({ col, label }) => `<label${col ==
 $('#libColsList').addEventListener('change', (e) => { hiddenCols[e.target.checked ? 'delete' : 'add'](e.target.value); applyCols(); });
 $('#btnLibColsAll').addEventListener('click', () => { hiddenCols.clear(); applyCols(); });
 $('#btnLibColsNone').addEventListener('click', () => { hiddenCols = new Set(TABLE_COLS.map((c) => c.col).filter((c) => c !== 'name')); applyCols(); }); // the name stays
-$('#libColsMenu').addEventListener('toggle', (e) => { // place it under its button
-  if (e.newState !== 'open') return;
-  const r = $('#btnLibCols').getBoundingClientRect(), m = $('#libColsMenu');
-  m.style.top = `${r.bottom + 6}px`; m.style.left = `${Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8))}px`;
-});
+placeMenuUnder('#libColsMenu', '#btnLibCols', 'left');
 applyCols({ save: false });
 
 // ---------- Cards table: CSV export / import ----------
-$('#libCsvMenu').addEventListener('toggle', (e) => { // under its button, right-aligned
-  if (e.newState !== 'open') return;
-  const r = $('#btnLibCsv').getBoundingClientRect(), m = $('#libCsvMenu');
-  m.style.top = `${r.bottom + 6}px`; m.style.left = `${Math.max(8, r.right - m.offsetWidth)}px`;
-});
+placeMenuUnder('#libCsvMenu', '#btnLibCsv');
 $('#menuLibExport').addEventListener('click', () => { $('#libCsvMenu').hidePopover(); saveAs('/api/cards/export/csv'); }); // named by the server
 $('#menuLibImport').addEventListener('click', () => { $('#libCsvMenu').hidePopover(); $('#fileLibImport').click(); });
 const importDlg = $('#importDlg');

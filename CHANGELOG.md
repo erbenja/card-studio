@@ -17,8 +17,8 @@
   and in the Sets table.
 
 ### Changed
-- Card library: in Table view the title row stays on one row from a 1280px-wide window up: **Export CSV** and
-  **Import CSV** are now one **CSV** menu (**Export CSV…**, **Import CSV…**), and the "Card library" title no longer
+- Card library: in Table view the header stays on one row from a 1280px-wide window up: **Export CSV** and
+  **Import CSV** are now one **CSV** menu (**Export CSV**, **Import CSV**), and the "Card library" title no longer
   breaks over two lines.
 - Print: the set dropdown says **No set code** for cards without a set code (was **No set**).
 - Card library: the Table's **Mana** column is now **Mana cost**, and sorting by mana cost (Table header, the grid's
