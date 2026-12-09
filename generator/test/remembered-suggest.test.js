@@ -79,8 +79,7 @@ test('Remembered values: suggested in the editor, picked, typed, and up to date 
   await page.waitForFunction(() => document.querySelector('#saveState')?.textContent === 'Saved');
   await field('language').fill('');
   await field('language').focus();
-  await page.waitForFunction( // the lists are fetched again after the save
-() => document.querySelector('#editor input[name="footer.language"] + .sub-menu .sub-opt')?.textContent === 'DE');
+  await page.waitForFunction(() => document.querySelector('#editor input[name="footer.language"] + .sub-menu .sub-opt')?.textContent === 'DE'); // fetched again after the save
   assert.deepEqual(await options('language'), ['DE', 'EN']);
   await field('copyright').focus();
   assert.deepEqual(await options('copyright'), ['© Me']);

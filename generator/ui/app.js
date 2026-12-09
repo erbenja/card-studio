@@ -55,7 +55,8 @@ async function api(path, opts = {}) {
     if (res.status >= 500) reportError('warn', `${opts.method || 'GET'} ${path} → ${res.status}: ${msg}`); // the server logs details too
     throw new Error(msg);
   }
-  if (opts.method === 'POST' && /^\/api\/cards(\/[^/]+\/patch)?$/.test(path)) rememberedChanged(); // a save: it records the Remembered values
+  // a card saved, changed or paired with art records its Remembered values (other card POSTs only cost a refetch)
+  if (opts.method === 'POST' && (path.startsWith('/api/cards') || path === '/api/art/pair')) rememberedChanged();
   return res;
 }
 // Errors in the page go to the Studio's log files (Download logs), where they can be analyzed with the server side.
@@ -596,7 +597,7 @@ async function loadUsedSubtypes() {
 // Set code, Language, Artist and Copyright suggest the values recent saves used (settings rememberedValues). Each stays
 // a free text box; picking a suggestion fills it like typing would. Set code and Language are upper case as you type.
 let remembered = {}; // field → values, most recently used first
-const CODE_FIELDS = ['set', 'language'];
+const REMEMBERED_FIELDS = ['set', 'language', 'artist', 'copyright'], CODE_FIELDS = ['set', 'language']; // as in src/domain/remembered-values.js
 let rememberedTimer = null;
 /** A card was saved or changed on the server: fetch the lists again (once for a burst of saves). */
 function rememberedChanged() {
@@ -606,12 +607,13 @@ function rememberedChanged() {
     rememberedLists.forEach((l) => l.refresh());
   }, 200);
 }
-const rememberedLists = ['set', 'language', 'artist', 'copyright'].map((k) => {
+const rememberedLists = REMEMBERED_FIELDS.map((k) => {
   const input = form.querySelector(`input[name="footer.${k}"]`);
   if (CODE_FIELDS.includes(k)) input.addEventListener('input', () => { // before the form's handler, which stores the value
-    const { selectionStart: a, selectionEnd: b } = input, up = input.value.toUpperCase();
-    if (up !== input.value) { input.value = up; input.setSelectionRange(a, b); }
+    const { selectionStart, selectionEnd } = input, upper = input.value.toUpperCase();
+    if (upper !== input.value) { input.value = upper; input.setSelectionRange(selectionStart, selectionEnd); }
   });
+
   const list = attachSuggestions(input, {
     values: () => remembered[k] || [], label: `Remembered ${FIELD_LABELS[`footer.${k}`]} values`,
     emptyText: (typed) => (typed ? 'No remembered values match' : 'No remembered values yet'),
@@ -949,6 +951,8 @@ async function saveEditorCard() {
     state.oldRender = null; // saving rendered it with this version
     updateTitle(); updateHistoryUI(); saveDraft();
     toast('Saved to the card library');
+    if (REMEMBERED_FIELDS.some((k) => card.footer?.[k]?.trim())) tips.hint('remembered-values', '#editor input[name="footer.set"]', 'Values you used before',
+      'Set code, Language, Artist and Copyright now suggest the values you save. Pick one or type a new one.', { delay: 800 });
     return true;
   } catch (e) { toast(`Save failed: ${e.message}`, 'error'); return false; }
   finally { btn.disabled = false; }
