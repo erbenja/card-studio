@@ -16,7 +16,7 @@
   default symbol, else the design most of its cards use, else the default symbol. The Overview shows it in its heading
   and in the Sets table.
 - Editor, bulk **Edit** and the Card library's Table: **Set code**, **Language**, **Artist** and **Copyright** suggest
-  the 10 values your saved cards used most recently, newest first. Typing filters them, and picking one fills the field
+  the 50 values your saved cards used most recently, newest first. Typing filters them, and picking one fills the field
   (in the Table, it saves the cell); any other value can still be typed. Set code and Language turn upper case as you
   type. **Import settings…** adds the settings file's suggested values after yours instead of replacing them.
 

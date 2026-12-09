@@ -14,28 +14,27 @@ _Avoid_: Expansion, collection
 The short code (e.g. "ABC") in a card's collector line that says which **Set** the card belongs to.
 _Avoid_: Set name, set ID
 
-**Symbol set**:
-A named group of **Symbol designs**, built in or uploaded. It is artwork only and does not decide which **Set** a card belongs to.
-_Avoid_: Set (when you mean the symbol artwork)
+**Theme**:
+A named group of **Set symbols**, built in (e.g. Zesty, Studio) or uploaded. It is artwork only and does not decide which **Set** a card belongs to.
+_Avoid_: Symbol set, set (when you mean the group of symbols)
 
-**Symbol design**:
-One set-symbol design in a **Symbol set**, with a variant for each rarity. A card shows the variant of its own rarity.
-_Avoid_: Preset
+**Set symbol**:
+One symbol in a **Theme** (e.g. "Lemon royalty: pals"), with a variant for each rarity. A card shows the variant of its own rarity.
+_Avoid_: Symbol design, symbol set, preset, symbol (alone: that also means a mana symbol)
 
 **Default symbol**:
-The **Symbol design** (or, if none is chosen, the built-in star) shown by every card set to "Use default" whose **Set** has no **Set default symbol**.
+The **Set symbol** (or, if none is chosen, the built-in star) shown by every card set to "Use default" whose **Set** has no **Assigned symbol**.
 
-**Set default symbol**:
-The **Symbol design** a **Set** gives its cards that are set to "Use default", in place of the **Default symbol**. A card's own chosen symbol always wins.
-
-**Set's shown symbol**:
-The symbol the Studio shows for a **Set** (in the Set dropdown and the **Overview**): its **Set default symbol**, else the **Symbol design** most of its non-**Token** cards chose (a tie gives none), else the **Default symbol**. Display only: it never changes how cards render.
+**Assigned symbol**:
+The **Set symbol** assigned to a **Set**. Every card of the Set, **Tokens** included, shows it, whatever symbol the card chose, until the assignment is removed. A card keeps its own choice meanwhile and shows it again once its Set has no assigned symbol (the assignment is removed, or the card moves to another Set). Choosing a symbol for such a card stores it as the card's own choice for later.
+The Studio shows it, in its rare variant, next to the Set's code wherever Sets are listed. A Set with no Assigned symbol shows no symbol there.
+_Avoid_: Set default symbol, set's symbol, Set's shown symbol
 
 **Token**:
 A card made from a token frame. Tokens have no mana cost and do not count toward a **Set**'s card count.
 
 **Remembered values**:
-The values of a collector-line field (**Set code**, Language, Artist, Copyright) that the Studio offers as suggestions: the 10 most recently used, newest first. A value is remembered when a card that has it is saved or imported, and stays remembered after no card has it any more, until 10 newer values push it out. Set code and Language are always upper case.
+The values of a collector-line field (**Set code**, Language, Artist, Copyright) that the Studio offers as suggestions: the 50 most recently used, newest first. A value is remembered when a card that has it is saved or imported, and stays remembered after no card has it any more, until 50 newer values push it out. Set code and Language are always upper case.
 _Avoid_: History, presets, options
 
 ### Card library

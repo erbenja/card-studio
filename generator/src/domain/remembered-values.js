@@ -3,7 +3,7 @@
 //   lists: { set: [...], language: [...], artist: [...], copyright: [...] }, most recently used first.
 
 export const REMEMBERED_FIELDS = ['set', 'language', 'artist', 'copyright'];
-export const REMEMBERED_LIMIT = 10;
+export const REMEMBERED_LIMIT = 50;
 
 const CODE_FIELDS = new Set(['set', 'language']); // codes: upper case, so compared ignoring case
 
