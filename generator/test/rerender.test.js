@@ -12,6 +12,7 @@ import { CardService } from '../src/services/card-service.js';
 import { RerenderService } from '../src/services/rerender-service.js';
 import { RenderService } from '../src/services/render-service.js';
 import { compareVersions } from '../src/util/version.js';
+import { startStudio } from '../server/app.js';
 
 const A = 'aaaaaaaaaaaaaaaa', B = 'bbbbbbbbbbbbbbbb', C = 'cccccccccccccccc';
 
@@ -220,4 +221,32 @@ test('a patch saves without rendering: the card is out of date and the job re-re
   assert.equal(st.outdated, 0);
   assert.deepEqual(st.waiting, []);
   assert.deepEqual(rendered, ['Lightning Bolt', 'Bolt of Lightning']);
+});
+
+test('cards saved without rendering are re-rendered after the Studio restarts, without asking', async (t) => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'rerender-restart-'));
+  t.after(() => fs.rmSync(ws, { recursive: true, force: true }));
+  const config = loadConfig(['--port', '0'], { WORKSPACE: ws });
+  const rendered = [];
+  const engine = { jobs: 1, render: async (card) => { rendered.push(card.name); return Object.assign(await sharp({ create: { width: 20, height: 28, channels: 4, background: '#fff' } }).png().toBuffer(), { nameFit: 1 }); } };
+
+  // the last run quit before its job got to these cards: one patched (unrendered), one only made with an older version
+  let studio = await startStudio({ config, engine });
+  assert.equal((await (await fetch(`${studio.url}/api/rerender`)).json()).job, null); // nothing to re-render: no job
+  await studio.store.cards.put(A, { name: 'Patched' }, '2026-01-01T00:00:00.000Z', '1.0.0');
+  await studio.store.cards.markUnrendered(A);
+  await studio.store.cards.put(B, { name: 'Older version' }, '2026-01-02T00:00:00.000Z', '1.0.0');
+  await studio.close();
+  assert.deepEqual(rendered, []);
+
+  studio = await startStudio({ config, engine });
+  t.after(() => studio.close());
+  const status = async () => (await fetch(`${studio.url}/api/rerender`)).json();
+  let st = await status();
+  assert.ok(st.job, 'a job was started at start-up');
+  while ((st = await status()).job.running) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(st.job.total, 1);
+  assert.deepEqual(rendered, ['Patched']);                       // the patched card only
+  assert.notEqual((await studio.store.cards.get(A)).renderVersion, 'unrendered');
+  assert.equal((await studio.store.cards.get(B)).renderVersion, '1.0.0'); // made with an older version: waits for the user
 });

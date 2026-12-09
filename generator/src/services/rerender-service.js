@@ -2,8 +2,9 @@
 // symbol the image shows. Cards made with an older version, or whose image shows another symbol than the card shows
 // now (an Assigned symbol or the Default symbol changed, a Theme was deleted), can be rendered again, in the
 // background, one at a time, through a
-// queue (background renders wait while the user renders, see RenderService; cards someone waits for go first). Only started on request: the user confirms, or the automatic
-// setting is on (the UI decides).
+// queue (background renders wait while the user renders, see RenderService; cards someone waits for go first). Started on
+// request (the user confirms, or the automatic setting is on: the UI decides), after a symbol change or a save without
+// rendering, and at start for cards saved without rendering that the last run didn't get to.
 import fs from 'node:fs';
 import { compareVersions } from '../util/version.js';
 import { createLogger } from '../util/logger.js';
@@ -67,11 +68,12 @@ export class RerenderService {
    * Queue outdated cards for re-rendering: all of them, or those of `only` (ids). urgent: someone waits for these
    * (print, download), so they go to the front of the queue, even when it is already running, and render without
    * waiting for a quiet moment. reason 'symbol': only cards whose image shows an old symbol (after an Assigned symbol
-   * or the Default symbol changed; cards only made with another version wait for the user). Cards already queued are
+   * or the Default symbol changed; cards only made with another version wait for the user). reason 'unrendered': only
+   * cards saved without rendering (at start: the last run quit before its job got to them). Cards already queued are
    * not added twice.
    */
   async start(only = null, { urgent = false, reason = null } = {}) {
-    const wanted = (old) => (reason === 'symbol' ? old.symbol : isOld(old));
+    const wanted = (old) => (reason === 'symbol' ? old.symbol : reason === 'unrendered' ? old.unrendered : isOld(old));
     // the given cards in the order given (e.g. print order; looked up one by one, so a batch edit queuing its cards
     // one at a time doesn't read the whole library each time), else every old card, most recently edited first
     let old;
@@ -82,6 +84,7 @@ export class RerenderService {
     // the card being rendered: looked at again once it's done (saved meanwhile, it may still be out of date)
     if (this.current && old.includes(this.current)) this.recheck.add(this.current);
     const ids = old.filter((id) => id !== this.current);
+    if (!ids.length && !this.run?.running) return this.status(only); // nothing to do: the last run stays as it ended
     if (!this.run?.running) this.run = { id: (this.run?.id || 0) + 1, total: 0, done: 0, failed: 0, stopped: false, running: true };
     const queued = new Set(this.queue);
     this.run.total += ids.filter((id) => !queued.has(id)).length;

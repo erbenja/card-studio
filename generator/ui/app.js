@@ -2425,11 +2425,12 @@ function askAboutStale(cards) {
   });
 }
 async function rerenderOnStart() {
+  const st = await rerenderStatus();
+  // already going: the page was reloaded, or the server queued cards saved without rendering at start
+  if (st.job?.running) watchRerender(st);
   if (CLIENT_VERSION === 'dev') return;
   const newer = compareVersions(CLIENT_VERSION, lastVersion) > 0;
   if (lastVersion !== CLIENT_VERSION) { lastVersion = CLIENT_VERSION; saveSetting('lastVersion', CLIENT_VERSION); }
-  const st = await rerenderStatus();
-  if (st.job?.running) return watchRerender(); // already going (the page was reloaded)
   if (!newer || !st.outdated || !st.changes.length) return; // nothing new in how cards are drawn: don't bother
   if (autoRerender) return startRerender();
   showRerenderDialog(st);

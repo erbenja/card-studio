@@ -42,7 +42,8 @@
   card**, **Symbol for set ABC** or **Default symbol**.
 - Bulk **Edit**, the Card library's Table and **Import CSV**: changes are saved at once and the cards are re-rendered in
   the background, so the dialog closes right away, with no progress bar. Until its new image is in, a card shows its old
-  one with a **Re-rendering…** tag in the Grid and the Table.
+  one with a **Re-rendering…** tag in the Grid and the Table. Cards the Studio didn't get to before it was closed are
+  re-rendered the next time it starts, without asking.
 - Collector line: the **Set code** and **Language** are saved in upper case, whether a card is saved from the editor,
   changed in **Edit** or a Table cell, or imported. Saved cards keep what they have until they are saved again. **Import
   CSV** compares them the same way, so "abc" in the file is no change for a card with "ABC".
