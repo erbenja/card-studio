@@ -33,3 +33,16 @@ export function listsFromCards(records) {
   const oldestFirst = [...records].sort((a, b) => String(a.updated).localeCompare(String(b.updated)));
   return oldestFirst.reduce((lists, r) => rememberCard(lists, r.card), rememberCard({}, {}));
 }
+
+/** A settings file's lists merged into the current ones: the current values keep their place first, then the file's
+ *  values not already there, in its order; the same rules and limit as recording. */
+export function mergeLists(current, incoming) {
+  const next = {};
+  for (const k of REMEMBERED_FIELDS) {
+    const list = [...(current[k] || [])];
+    const theirs = Array.isArray(incoming?.[k]) ? incoming[k] : [];
+    for (const v of theirs.filter((x) => typeof x === 'string').map((x) => asStored(k, x))) if (v && !list.includes(v)) list.push(v);
+    next[k] = list.slice(0, REMEMBERED_LIMIT);
+  }
+  return next;
+}

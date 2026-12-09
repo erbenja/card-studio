@@ -39,4 +39,20 @@ test('Remembered values: recorded on save and on a change, codes upper case on t
   assert.deepEqual(await remembered(), { set: [], language: [], artist: [], copyright: [] });
   await save(card('Three', { set: 'qqq' }));
   assert.deepEqual(await remembered(), { set: ['QQQ'], language: [], artist: [], copyright: [] });
+
+  // importing a settings file merges its lists into these (ours first), and imports the other settings as before
+  const exported = (await json('/api/backup/settings')).body;
+  const importFile = (settings) => json('/api/backup/settings', { method: 'POST', body: { ...exported, settings } });
+  const imported = await importFile({
+    rememberedValues: { set: ['rrr', 'QQQ'], language: ['en'], artist: ['John Avon'], copyright: [] }, rememberedValuesFilled: null, libView: 'grid',
+  });
+  assert.equal(imported.status, 200);
+  assert.deepEqual(imported.body.rememberedValues, { set: ['QQQ', 'RRR'], language: ['EN'], artist: ['John Avon'], copyright: [] });
+  assert.equal(imported.body.libView, 'grid');
+  assert.equal(imported.body.rememberedValuesFilled, true); // the one-time fill is neither reset…
+  assert.deepEqual(await remembered(), { set: ['QQQ', 'RRR'], language: ['EN'], artist: ['John Avon'], copyright: [] }); // …nor run again
+
+  // a file without the lists leaves them unchanged
+  assert.equal((await importFile({ libView: 'table' })).status, 200);
+  assert.deepEqual(await remembered(), { set: ['QQQ', 'RRR'], language: ['EN'], artist: ['John Avon'], copyright: [] });
 });

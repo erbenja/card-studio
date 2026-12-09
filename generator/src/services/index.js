@@ -45,7 +45,7 @@ export function createServices({ config, store, engine, ocr, ccRoot }) {
     assets: new AssetService({ uiDir: config.uiDir, ccRoot, version: VERSION }),
     info: new StudioInfoService({ ocrAvailable: !!ocr, version: VERSION, changelogFile: config.files.changelog }),
     settings, remembered,
-    backup: new BackupService({ settings, cards: store.cards, art: store.art, dirs: config.dirs }),
+    backup: new BackupService({ settings, remembered, cards: store.cards, art: store.art, dirs: config.dirs }),
     logs: new LogService({ dir: config.dirs.logs, info: async () => ({
       studio: { ocr: !!ocr, renderers: engine?.jobs, workspace: config.workspace },
       content: { cards: (await store.cards.list()).length, art: (await store.art.list()).length },

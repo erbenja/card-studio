@@ -15,8 +15,8 @@ const SETTINGS_FORMAT = 'card-studio-settings';
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
 
 export class BackupService {
-  /** @param {{settings, cards, art, dirs: {uploads, cards}}} deps  cards/art: the record repositories */
-  constructor({ settings, cards, art, dirs }) { Object.assign(this, { settings, cards, art, dirs }); }
+  /** @param {{settings, remembered, cards, art, dirs: {uploads, cards}}} deps  cards/art: the record repositories */
+  constructor({ settings, remembered, cards, art, dirs }) { Object.assign(this, { settings, remembered, cards, art, dirs }); }
 
   /** The settings as a file: {name, data}. */
   settingsFile() {
@@ -24,12 +24,16 @@ export class BackupService {
     return { name: `card-studio-settings-${stamp()}.json`, data: Buffer.from(JSON.stringify(doc, null, 2) + '\n') };
   }
 
-  /** Import a settings file: its values replace the current ones (keys it doesn't have stay). → all settings */
-  importSettings(doc) {
-    if (!doc || doc.format !== SETTINGS_FORMAT || typeof doc.settings !== 'object' || Array.isArray(doc.settings)) {
+  /** Import a settings file: its values replace the current ones (keys it doesn't have stay), except Remembered values,
+   *  which are merged into the current lists; whether the one-time fill was done stays this workspace's. → all settings */
+  async importSettings(doc) {
+    if (!doc || doc.format !== SETTINGS_FORMAT || !doc.settings || typeof doc.settings !== 'object' || Array.isArray(doc.settings)) {
       throw badRequest('not a Card Studio settings file (export one with "Export settings")');
     }
-    return this.settings.update(doc.settings);
+    const { rememberedValues, rememberedValuesFilled, ...rest } = doc.settings;
+    this.settings.update(rest);
+    if (rememberedValues && typeof rememberedValues === 'object') await this.remembered.merge(rememberedValues);
+    return this.settings.get();
   }
 
   /** Everything as one ZIP: {name, data}. */
