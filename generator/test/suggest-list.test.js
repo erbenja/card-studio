@@ -81,7 +81,10 @@ test('Subtype suggestions: filter, keyboard, click, Esc, messages and placement'
     while (el && el.scrollHeight <= el.clientHeight) el = el.parentElement;
     (el || document.scrollingElement).scrollTop += 40;
   });
-  await page.waitForTimeout(50);
+  await page.waitForFunction(() => { // the list moves on the scroll event
+    const f = document.querySelector('#typeSubs').getBoundingClientRect(), m = document.querySelector('#typeSubMenu').getBoundingClientRect();
+    return Math.round(m.top - f.bottom) === 4;
+  }, null, { timeout: 2000 });
   assert.deepEqual(await placed(), { dx: 0, dy: 4, dw: 0 });
 
   // a card type without subtypes: an empty list says so
