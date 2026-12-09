@@ -26,7 +26,7 @@ _Avoid_: Symbol design, symbol set, preset, symbol (alone: that also means a man
 The **Set symbol** (or, if none is chosen, the built-in star) shown by every card set to "Use default" whose **Set** has no **Assigned symbol**.
 
 **Assigned symbol**:
-The **Set symbol** assigned to a **Set**. Every card of the Set, **Tokens** included, shows it, whatever symbol the card chose, until the assignment is removed. A card keeps its own choice meanwhile and shows it again once its Set has no assigned symbol (the assignment is removed, or the card moves to another Set). Choosing a symbol for such a card stores it as the card's own choice for later.
+The **Set symbol** assigned to a **Set**. Every card of the Set, **Tokens** included, shows it, whatever symbol the card chose, until the assignment is removed. A card keeps its own choice meanwhile and shows it again once its Set has no assigned symbol (the assignment is removed, or the card moves to another Set). The card's own choice can't be changed on the card meanwhile; the Assigned symbol is changed or removed only on the Set.
 The Studio shows it, in its rare variant, next to the Set's code wherever Sets are listed. A Set with no Assigned symbol shows no symbol there.
 _Avoid_: Set default symbol, set's symbol, Set's shown symbol
 
