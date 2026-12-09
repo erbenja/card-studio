@@ -46,6 +46,12 @@ test('library summary carries the table fields', () => {
   assert.deepEqual(s.footer, { rarity: '', number: '', set: 'ABC', language: '', artist: '', year: '', note: '', copyright: '' });
 });
 
+test("library summary carries the card's chosen Symbol design: null for Use default and for an uploaded image", () => {
+  assert.equal(summary('id', { name: 'X', setSymbolPreset: 'set/design' }, 'u').setSymbolPreset, 'set/design');
+  assert.equal(summary('id', { name: 'X' }, 'u').setSymbolPreset, null);
+  assert.equal(summary('id', { name: 'X', setSymbolId: 'img.png' }, 'u').setSymbolPreset, null);
+});
+
 test('library art on a card resets the adjustment', () => {
   const c = withArt({ name: 'X', artScale: 2, artOffsetX: 5 }, { id: 'a.png', name: 'a', width: 1, height: 2 });
   assert.deepEqual(c, { name: 'X', artId: 'a.png', artName: 'a', artInfo: { width: 1, height: 2 }, artMode: 'match', artScale: 1, artOffsetX: 0, artOffsetY: 0 });

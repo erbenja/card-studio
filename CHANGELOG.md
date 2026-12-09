@@ -12,6 +12,9 @@
   at **All sets** each time the library opens.
 - Card library: with one set chosen, **Set symbol** next to the Set dropdown gives that set its own default symbol.
   Cards of the set that are set to **Use default** show it instead of the default symbol.
+- Card library and Print: the **Set** dropdown shows each set's symbol beside its code and card count: the set's own
+  default symbol, else the design most of its cards use, else the default symbol. The Overview shows it in its heading
+  and in the Sets table.
 
 ### Changed
 - Print: the set dropdown says **No set code** for cards without a set code (was **No set**).

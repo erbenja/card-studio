@@ -3,33 +3,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import http from 'node:http';
-import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-
-// Port 0: the Studio takes any free port and logs it. A fixed port can fail on Windows, which reserves random port
-// ranges at boot (Hyper-V), and when anything else is listening on it.
-async function startStudio() {
-  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-'));
-  const proc = spawn(process.execPath, ['server/main.js', '--port', '0', '--jobs', '2'], { cwd: ROOT, env: { ...process.env, WORKSPACE: ws }, stdio: ['ignore', 'pipe', 'inherit'] });
-  let out = '';
-  const port = await new Promise((resolve, reject) => {
-    proc.stdout.on('data', (d) => { out += d; const m = out.match(/running at http:\/\/127\.0\.0\.1:(\d+)/); if (m) resolve(Number(m[1])); });
-    proc.on('exit', (code) => reject(new Error(`studio exited (${code}):\n${out}`)));
-  });
-  // Windows keeps a process's files (studio.db, logs) locked until it has exited: wait for that before deleting
-  const exited = new Promise((resolve) => proc.once('exit', resolve));
-  const stop = async () => {
-    proc.kill(); await exited;
-    fs.rmSync(ws, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
-  };
-  return { ws, port, stop };
-}
+import { startStudio } from './studio-helper.js';
 
 /**
  * Structured noise: correlates well with itself after scaling, nothing else in the library looks like it.
@@ -48,11 +25,7 @@ test('studio API', { timeout: 180_000 }, async (t) => {
   const studio = await startStudio();
   const { port } = studio;
   t.after(studio.stop);
-  const url = (p) => `http://127.0.0.1:${port}${p}`;
-  const json = async (p, opts = {}) => {
-    const r = await fetch(url(p), opts.body && !(opts.body instanceof Buffer) ? { ...opts, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(opts.body) } : opts);
-    return { status: r.status, body: r.headers.get('content-type')?.startsWith('application/json') ? await r.json() : Buffer.from(await r.arrayBuffer()), headers: r.headers };
-  };
+  const { url, json } = studio;
 
   const config = (await json('/api/config')).body;
   assert.deepEqual(Object.keys(config.templates), ['regular', 'borderless', 'token', 'token-full', 'token-borderless']);

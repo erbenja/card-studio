@@ -2,7 +2,8 @@
 // pair hi-res art, save to the library, download the PNG.
 import { randomCard } from './random-card.js';
 import { textHelpHtml, textHelpText, TEXT_HELP_EXAMPLE } from './text-help.js';
-import { cardStats, setCode, isToken, COLORS } from './card-stats.js';
+import { cardStats, setCode, isToken, COLORS, shownSetSymbol } from './card-stats.js';
+import './set-select.js';
 import { createTips } from './tips.js';
 
 const $ = (s) => document.querySelector(s);
@@ -627,7 +628,7 @@ let symbolLib = [];
 let defaultSymbol = null; // design id used by cards set to "Use default" (settings.json defaultSetSymbol); null = the star
 let setDefaultSymbols = {}; // Set code → design id: a Set's default symbol, before the global one (settings.json setDefaultSymbols)
 const RARITY_VARIANT = { C: 'common', U: 'uncommon', R: 'rare', M: 'mythic', S: 'special' };
-const loadSymbols = async () => { try { symbolLib = await (await api('/api/set-symbols')).json(); } catch { symbolLib = []; } };
+const loadSymbols = async () => { try { symbolLib = await (await api('/api/set-symbols')).json(); } catch { symbolLib = []; } refreshSetSymbols(); };
 const starUrl = (rarity) => `/api/default-set-symbol/${rarity || 'C'}`; // the default four-pointed star
 const symbolDesign = (id) => symbolLib.find((d) => d.id === id);
 const presetUrl = (id, rarity) => { const d = symbolDesign(id), v = RARITY_VARIANT[rarity || 'C']; return d ? d.variants[v] || (v === 'special' && d.variants.mythic) || Object.values(d.variants)[0] : null; }; // no special: mythic
@@ -645,7 +646,7 @@ const defaultTitle = () => (defaultSymbol && symbolDesign(defaultSymbol)?.title)
 async function setDefaultSymbol(id) {
   defaultSymbol = id || null;
   await saveSetting('defaultSetSymbol', defaultSymbol);
-  updateFooterUI(); render();
+  updateFooterUI(); render(); refreshSetSymbols();
   toast(`Default symbol: ${defaultTitle()}. Saved cards that use the default show it when they are saved again.`);
 }
 function updateFooterUI() {
@@ -1123,15 +1124,24 @@ function shownCards(search = $('#libSearch').value, set = $('#libSet').value) {
     return dir * x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' });
   });
 }
-/** A Set dropdown (Card library, Print): every Set code the saved cards use, with how many cards; keeps the choice when it still exists. */
+/** A Set's shown symbol in its rare variant (Set dropdowns, Overview): its Set default symbol, else the design most of
+ * its cards chose, else the Default symbol (or the star). Display only: cards render by their own rules. */
+const setSymbolUrl = (code) => symbolView({ preset: shownSetSymbol(libCards, code, { setDefaults: setDefaultSymbols, exists: (id) => !!symbolDesign(id) }) }, 'R').url;
+const setSymbolImg = (code) => `<img class="set-sym" src="${esc(setSymbolUrl(code))}" alt="">`;
+/** A Set dropdown (Card library, Print): every Set code the saved cards use, with its symbol and how many cards; keeps the choice when it still exists. */
 function fillSets(sel) {
   const counts = new Map();
   for (const c of libCards) counts.set(setCode(c), (counts.get(setCode(c)) || 0) + 1);
   const sets = [...counts.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  const keep = sel.value;
-  sel.innerHTML = `<option value="*">All sets (${libCards.length})</option>` + sets.map((k) => `<option value="${esc(k)}">${esc(k)} (${counts.get(k)})</option>`).join('')
-    + (counts.get('') ? `<option value="">No set code (${counts.get('')})</option>` : '');
-  sel.value = [...sel.options].some((o) => o.value === keep) ? keep : '*';
+  sel.setOptions([{ value: '*', label: 'All sets', count: libCards.length },
+    ...sets.map((k) => ({ value: k, label: k, count: counts.get(k), img: setSymbolUrl(k) })),
+    ...(counts.get('') ? [{ value: '', label: 'No set code', count: counts.get('') }] : [])]);
+}
+/** Redraw the Sets' symbols after the designs, a Set default symbol or the Default symbol changed. */
+function refreshSetSymbols() {
+  if (!libCards.length) return;
+  fillSets($('#libSet')); fillSets($('#printSet'));
+  if (lib.open && libView === 'overview') renderOverview();
 }
 const libBody = () => $(libView === 'table' ? '#libRows' : libView === 'overview' ? '#libOverview' : '#libGrid');
 const libEmpty = () => (libCards.length ? 'No cards match the filter.' : 'No saved cards yet. Start one with <b>New card</b>; <b>Save</b> keeps it here.');
@@ -1162,7 +1172,7 @@ function donut(rows, total, cls) {
 function overviewHeading(s) {
   const set = $('#libSet').value, q = $('#libSearch').value.trim();
   const what = libSelected.size ? [plural(s.count, 'selected card')]
-    : [set === '*' ? (q ? '' : 'All sets') : set ? `Set ${esc(set)}` : 'No set code', q ? `matching “${esc(q)}”` : '', plural(s.count, 'card')].filter(Boolean);
+    : [set === '*' ? (q ? '' : 'All sets') : set ? `${setSymbolImg(set)}Set ${esc(set)}` : 'No set code', q ? `matching “${esc(q)}”` : '', plural(s.count, 'card')].filter(Boolean);
   return `<h3 class="ov-title">${what.join(' · ')}${s.tokens ? ` <span class="ov-tokens">+ ${plural(s.tokens, 'token')}</span>` : ''}</h3>`;
 }
 function renderOverview() {
@@ -1191,7 +1201,7 @@ function renderOverview() {
     </section>
     ${s.sets.length > 1 ? `<section class="ov-card"><h4>Sets</h4>
       <table class="ov-sets"><thead><tr><th>Set code</th><th>Cards</th>${SET_RARITIES.map(([k, label]) => `<th title="${label}">${k}</th>`).join('')}</tr></thead>
-      <tbody>${s.sets.map((r) => `<tr><td>${r.set ? esc(r.set) : '<span class="muted">No set code</span>'}</td><td>${r.count}</td>${SET_RARITIES.map(([k]) => `<td>${r.rarities[k]}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      <tbody>${s.sets.map((r) => `<tr><td>${r.set ? `${setSymbolImg(r.set)}${esc(r.set)}` : '<span class="muted">No set code</span>'}</td><td>${r.count}</td>${SET_RARITIES.map(([k]) => `<td>${r.rarities[k]}</td>`).join('')}</tr>`).join('')}</tbody></table>
     </section>` : ''}
   </div>`;
 }
@@ -1353,13 +1363,13 @@ $('#btnLibSetSymbol').addEventListener('click', async () => {
   const set = oneSet();
   if (!set) return;
   const id = await pickSymbol(setDefaultSymbols[set] || '', 'R', set);
-  updateLibSetSymbol(); // also after Cancel: the picker can delete a design or change the global default
+  updateLibSetSymbol(); refreshSetSymbols(); // also after Cancel: the picker can delete a design or change the global default
   if (id === undefined) return;
   const next = { ...setDefaultSymbols };
   if (id) next[set] = id; else delete next[set];
   setDefaultSymbols = next;
   await saveSetting('setDefaultSymbols', Object.keys(next).length ? next : null);
-  updateLibSetSymbol(); updateFooterUI();
+  updateLibSetSymbol(); updateFooterUI(); refreshSetSymbols();
   if (setCode(state.card) === set) render();
   toast(id ? `Set ${set} now uses ${symbolDesign(id).title} for cards set to “Use default”. Saved cards show it when they are saved again.`
     : `Set ${set} has no default symbol: its cards use the default symbol (${defaultTitle()}).`);

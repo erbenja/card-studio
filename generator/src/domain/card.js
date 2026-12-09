@@ -59,6 +59,7 @@ export const summary = (id, card, updated, renderVersion = null) => ({
   template: card.template || 'regular', holoStamp: card.holoStamp === 'design' ? 'design' : 'blank', footerOn: card.footerOn !== false,
   footer: Object.fromEntries(FOOTER_FIELDS.map((k) => [k, card.footer?.[k] ?? ''])),
   updated, renderVersion, needsArt: needsArt(card), artId: card.artId || null, thumb: `/api/cards/${id}/thumb`,
+  setSymbolPreset: card.setSymbolPreset || null, // the chosen Symbol design (null: Use default, or an uploaded image)
 });
 
 export const TEXT_FIELDS = ['name', 'mana', 'type', 'oracle', 'flavor', 'pt'];

@@ -64,3 +64,15 @@ export function cardStats(cards) {
   s.sets = [...sets.values()].sort((a, b) => !a.set - !b.set || a.set.localeCompare(b.set, undefined, { numeric: true }));
   return s;
 }
+
+/** A Set's shown symbol (Overview, Set dropdown): the Symbol design id of its Set default symbol (setDefaults, by Set
+ * code), or null: show the Default symbol. `exists(id)` says whether a design still exists. */
+export function shownSetSymbol(cards, code, { setDefaults = {}, exists = () => true } = {}) {
+  const own = setDefaults[code];
+  if (own && exists(own)) return own;
+  const uses = new Map();
+  for (const c of cards) if (setCode(c) === code && c.setSymbolPreset && !isToken(c.template) && exists(c.setSymbolPreset)) uses.set(c.setSymbolPreset, (uses.get(c.setSymbolPreset) || 0) + 1);
+  let best = null, most = 0;
+  for (const [id, n] of uses) if (n > most) { best = id; most = n; } else if (n === most) best = null; // a tie: none
+  return best;
+}
