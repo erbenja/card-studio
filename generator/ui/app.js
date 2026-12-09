@@ -647,8 +647,8 @@ const presetUrl = (id, rarity) => { const d = symbolDesign(id), v = RARITY_VARIA
 const shownSymbol = (card) => cardSymbol(card, { assigned: assignedSymbols, defaultSymbol, exists: (id) => !!symbolDesign(id) });
 /** The Set symbol assigned to Set `code` (one that still exists), or null. */
 const assignedTo = (code) => { const k = setKey(code), id = k && assignedSymbols[k]; return id && symbolDesign(id) ? symbolDesign(id) : null; };
-/** A Set's icon: its Assigned symbol in the rare variant, or null (no icon) when it has none. */
-const setIconUrl = (code) => { const d = assignedTo(code); return d ? presetUrl(d.id, 'R') : null; };
+/** A Set's icon: its Assigned symbol in the rare variant (the Table: in the row's card rarity), or null (no icon) when it has none. */
+const setIconUrl = (code, rarity = 'R') => { const d = assignedTo(code); return d ? presetUrl(d.id, rarity) : null; };
 /** Thumbnail URL and label for a card's own set symbol choice ({preset, id}) at a rarity. */
 function symbolView({ preset, id }, rarity) {
   if (preset && symbolDesign(preset)) return { url: presetUrl(preset, rarity), label: symbolDesign(preset).title };
@@ -1324,12 +1324,14 @@ function tableCell(c, key) {
   if (key === 'oracle' || key === 'flavor') return `<textarea ${k} rows="1" spellcheck="false">${esc(v)}</textarea>`;
   const ph = { name: 'Untitled', 'footer.language': 'EN', 'footer.year': String(new Date().getFullYear()) }[key] || '';
   const input = `<input ${k} size="1" value="${esc(v)}" placeholder="${ph}" spellcheck="false">`;
-  if (key === 'footer.set') { const u = setIconUrl(v); return `<span class="cell-set"><img class="cell-sym${u ? '' : ' off'}" alt=""${u ? ` src="${esc(u)}"` : ''}>${input}</span>`; }
+  if (key === 'footer.set') { const u = setIconUrl(v, c.footer?.rarity || 'C'); return `<span class="cell-set"><img class="cell-sym${u ? '' : ' off'}" alt=""${u ? ` src="${esc(u)}"` : ''}>${input}</span>`; }
   return input;
 }
-/** The Set icon before a Table Set code cell: the Assigned symbol of the code it holds (none: an empty slot). */
+/** The Set icon before a Table Set code cell: the Assigned symbol of the code it holds, in the row's rarity (none: an
+ *  empty slot), as the card shows it. */
 function setCellIcon(input) {
-  const img = input.parentElement?.querySelector('.cell-sym'), u = setIconUrl(input.value);
+  const rarity = input.closest('tr')?.querySelector('[data-k="footer.rarity"]')?.value || 'C';
+  const img = input.parentElement?.querySelector('.cell-sym'), u = setIconUrl(input.value, rarity);
   if (!img) return;
   img.classList.toggle('off', !u);
   if (u) img.src = u;
@@ -1593,6 +1595,10 @@ libRows.addEventListener('input', (e) => { if (e.target.tagName === 'TEXTAREA') 
 libRows.addEventListener('focusout', (e) => { if (e.target.tagName === 'TEXTAREA') { e.target.style.height = ''; e.target.scrollTop = 0; } });
 libRows.addEventListener('change', (e) => { if (e.target.dataset.k) commitCell(e.target); });
 libRows.addEventListener('input', (e) => { if (e.target.dataset.k === 'footer.set') setCellIcon(e.target); });
+libRows.addEventListener('change', (e) => { // a new rarity: the Set icon takes its color
+  const set = e.target.dataset.k === 'footer.rarity' && e.target.closest('tr')?.querySelector('input[data-k="footer.set"]');
+  if (set) setCellIcon(set);
+});
 libRows.addEventListener('keydown', (e) => {
   const el = e.target;
   if (!el.dataset.k || e.defaultPrevented) return; // a key a suggestion list used

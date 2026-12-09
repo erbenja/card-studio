@@ -17,8 +17,8 @@
   field, which shows the assigned symbol locked. Bulk **Edit** says how many selected cards keep showing an assigned
   symbol.
 - Set symbols: a set's assigned symbol shows beside its code in the Card library's and Print's **Set** dropdown, the
-  Overview, the Table's Set code column and the Set code suggestions (editor, bulk **Edit**, Table). A set without one
-  shows no symbol there.
+  Overview, the Table's Set code column (in each card's rarity) and the Set code suggestions (editor, bulk **Edit**,
+  Table). A set without one shows no symbol there.
 - Re-rendering: after an assigned symbol or the default symbol changes, or a theme is deleted, the cards whose saved
   image shows an old symbol are re-rendered in the background, or you're asked first when automatic re-rendering is
   off. Cards whose image went out of date before (an earlier default symbol change) are found too, and get an
