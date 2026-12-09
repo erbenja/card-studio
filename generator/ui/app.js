@@ -2,7 +2,7 @@
 // pair hi-res art, save to the library, download the PNG.
 import { randomCard } from './random-card.js';
 import { textHelpHtml, textHelpText, TEXT_HELP_EXAMPLE } from './text-help.js';
-import { cardStats, setCode, isToken, COLORS, shownSetSymbol } from './card-stats.js';
+import { cardStats, compareManaCosts, setCode, isToken, COLORS, shownSetSymbol } from './card-stats.js';
 import './set-select.js';
 import { createTips } from './tips.js';
 
@@ -1119,6 +1119,7 @@ function shownCards(search = $('#libSearch').value, set = $('#libSet').value) {
     && (!q || [c.name, c.mana, c.type, c.oracle, c.flavor, c.pt, ...Object.values(c.footer || {})].join('\n').toLowerCase().includes(q)));
   const { key, dir } = libSort; // one order for grid and table (Sort menu, or a table column header)
   return list.sort((a, b) => {
+    if (key === 'mana') return dir * compareManaCosts(a.mana, b.mana); // no mana cost lowest: first ascending, last descending
     const x = cellValue(a, key), y = cellValue(b, key);
     if (!x !== !y) return x ? -1 : 1; // empty values last either way
     return dir * x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' });

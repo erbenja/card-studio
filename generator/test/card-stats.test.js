@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cardStats, shownSetSymbol } from '../ui/card-stats.js';
+import { cardStats, compareManaCosts, shownSetSymbol } from '../ui/card-stats.js';
 
 const card = (mana, type = 'Creature — Bear', { template = 'regular', rarity = '', set = '' } = {}) =>
   ({ name: 'x', mana, type, template, footer: { rarity, set } });
@@ -91,4 +91,41 @@ test("Set's shown symbol: a deleted design is skipped, as the Set default and as
 test("Set's shown symbol: Set codes compared as the library groups them (trimmed, upper case)", () => {
   const cards = [setCard(' abc ', 'a/one'), setCard('Abc', 'a/one'), setCard('ABC', 'b/two')];
   assert.equal(shownSetSymbol(cards, 'ABC', existing('a/one', 'b/two')), 'a/one');
+});
+
+const byManaCost = (costs) => [...costs].sort(compareManaCosts);
+
+test('mana cost order: lower Mana value first, generic numbers by value not text', () => {
+  assert.deepEqual(byManaCost(['{10}', '{1}{W}', '{3}', '{W}']), ['{W}', '{1}{W}', '{3}', '{10}']);
+});
+
+test('mana cost order: same Mana value compared symbol by symbol, smaller generic number first, then WUBRG', () => {
+  assert.deepEqual(byManaCost(['{W}{U}{B}', '{3}', '{2}{U}', '{1}{G}{G}', '{2}{W}', '{1}{W}{W}']),
+    ['{1}{W}{W}', '{1}{G}{G}', '{2}{W}', '{2}{U}', '{3}', '{W}{U}{B}']);
+});
+
+test('mana cost order: X counts as 0 and comes before other symbols at the same Mana value', () => {
+  assert.deepEqual(byManaCost(['{2}{R}', '{R}', '{X}{R}', '{X}{2}', '{X}{X}{G}']), ['{X}{X}{G}', '{X}{R}', '{R}', '{X}{2}', '{2}{R}']);
+});
+
+test('mana cost order: colorless {C} after the generic number and before white', () => {
+  assert.deepEqual(byManaCost(['{W}{W}', '{C}{W}', '{2}', '{1}{C}']), ['{1}{C}', '{2}', '{C}{W}', '{W}{W}']);
+});
+
+test('mana cost order: hybrid and Phyrexian after the plain colors, by first color then second, Phyrexian after its twin; {2/W} is a white hybrid', () => {
+  assert.deepEqual(byManaCost(['{G/P}', '{U/B}', '{W/U/P}', '{G}', '{W/U}', '{W}']), ['{W}', '{G}', '{W/U}', '{W/U/P}', '{U/B}', '{G/P}']);
+  assert.deepEqual(byManaCost(['{2/W}', '{W}{W}', '{2}', '{G}{G}']), ['{2}', '{W}{W}', '{G}{G}', '{2/W}']);
+});
+
+test('mana cost order: snow {S} after hybrid, unknown symbols last', () => {
+  assert.deepEqual(byManaCost(['{Q}{S}', '{S}{Q}', '{W/U}', '{G}']), ['{G}', '{W/U}', '{S}{Q}', '{Q}{S}']);
+});
+
+test('mana cost order: no mana cost lowest, then a printed {0}, then X costs and 1-drops', () => {
+  assert.deepEqual(byManaCost(['{R}', '{X}', '{0}', '{X}{R}', '']), ['', '{0}', '{X}', '{X}{R}', '{R}']);
+});
+
+test('mana cost order: lower case symbols and spaces inside braces sort as the written symbol', () => {
+  assert.equal(compareManaCosts('{ 1 }{w}', '{1}{W}'), 0);
+  assert.deepEqual(byManaCost(['{ u }', '{w/u}', '{W}']), ['{W}', '{ u }', '{w/u}']);
 });

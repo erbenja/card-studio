@@ -34,6 +34,44 @@ export function readMana(mana = '') {
   return { value, pips };
 }
 
+/** The Card library's order of two mana cost strings (ascending), for sorting: no mana cost first, then lower Mana value;
+ * at the same Mana value a printed {0} first, then the symbols compared one by one as written (see symbolRank), the
+ * shorter cost first when one runs out. 0 for costs that sort the same. */
+export function compareManaCosts(a = '', b = '') {
+  const sa = symbols(a), sb = symbols(b);
+  const head = (s) => (!s.length ? 0 : s.length === 1 && s[0] === '0' ? 1 : 2); // no cost, {0}, any other cost
+  const value = head(sa) - head(sb) || readMana(a).value - readMana(b).value;
+  if (value) return value;
+  const x = sa.map(symbolRank), y = sb.map(symbolRank);
+  for (let i = 0; i < Math.min(x.length, y.length); i++) {
+    for (let j = 0; j < Math.max(x[i].length, y[i].length); j++) {
+      const d = (x[i][j] ?? -1) - (y[i][j] ?? -1);
+      if (d) return d;
+    }
+  }
+  return x.length - y.length; // the shorter cost first
+}
+
+/** A mana cost string's symbols as written: trimmed, upper case, without braces. */
+const symbols = (mana) => [...String(mana).matchAll(/\{([^}]*)\}/g)].map(([, raw]) => raw.trim().toUpperCase());
+
+/** A symbol's place in the mana cost order, compared element by element: X/Y/Z, generic number (smaller first), C, W U B R G, hybrid and
+ * Phyrexian (by their colors), S, unknown. */
+function symbolRank(sym) {
+  if (['X', 'Y', 'Z'].includes(sym)) return [0];
+  if (/^\d+$/.test(sym)) return [1, Number(sym)];
+  if (sym === 'C') return [2];
+  if (COLORS.includes(sym)) return [3 + COLORS.indexOf(sym)];
+  const parts = sym.split('/');
+  if (parts.length === 2 && parts[0] === '2' && COLORS.includes(parts[1])) return [8, COLORS.indexOf(parts[1])]; // {2/W}: a white hybrid
+  if (parts.length >= 2 && parts.every((p) => COLORS.includes(p) || p === 'P')) { // hybrid {W/U}, Phyrexian {W/P}, {W/U/P}
+    const colors = parts.filter((p) => p !== 'P').map((p) => COLORS.indexOf(p));
+    return [8, colors[0] ?? -1, colors[1] ?? -1, parts.includes('P') ? 1 : 0];
+  }
+  if (sym === 'S') return [9];
+  return [10];
+}
+
 /** The card types (of the eight) in a type line: the words before the em dash (or " - "); supertypes are ignored. */
 export function cardTypes(type = '') {
   const words = String(type).split(/\s+[—–]\s*|\s+-\s+|—/)[0].toLowerCase().split(/\s+/);
