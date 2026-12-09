@@ -25,9 +25,7 @@ export async function startStudio({ config, engine, ocr = null, ccRoot = CC_ROOT
     await new Promise((resolve, reject) => { server.once('error', reject); server.listen(config.port, '127.0.0.1', resolve); });
   } catch (e) { services.dbQuery.close(); store.close(); throw e; }
   const { port } = server.address();
-  // cards saved without rendering whose re-render the last run didn't get to (the queue lives in memory): the user
-  // asked for those changes, so they're re-rendered in the background without asking
-  await services.rerender.start(null, { reason: 'unrendered' }).catch((e) => log.warn('re-render at start failed', { error: e.message }));
+  services.rerender.resumeUnrendered().catch((e) => log.warn('re-render at start failed', { error: e.message })); // not waited for
   return {
     url: `http://127.0.0.1:${port}`, port, store,
     close: () => new Promise((resolve) => { server.close(() => resolve()); server.closeAllConnections(); services.dbQuery.close(); store.close(); }),

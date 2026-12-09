@@ -98,6 +98,13 @@ export class RerenderService {
     return this.status(only);
   }
 
+  /**
+   * At start: queue the cards saved without rendering whose re-render the last run didn't get to (the queue lives in
+   * memory). The user asked for those changes, so they're re-rendered without asking; cards only made with another
+   * version wait for the user.
+   */
+  resumeUnrendered() { return this.start(null, { reason: 'unrendered' }); }
+
   /** Empty the queue; the card being rendered finishes. */
   stop() {
     if (this.run?.running) { this.run.stopped = true; this.queue = []; this.urgent.clear(); this.recheck.clear(); }

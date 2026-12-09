@@ -232,6 +232,7 @@ test('cards saved without rendering are re-rendered after the Studio restarts, w
 
   // the last run quit before its job got to these cards: one patched (unrendered), one only made with an older version
   let studio = await startStudio({ config, engine });
+  await new Promise((r) => setTimeout(r, 50));
   assert.equal((await (await fetch(`${studio.url}/api/rerender`)).json()).job, null); // nothing to re-render: no job
   await studio.store.cards.put(A, { name: 'Patched' }, '2026-01-01T00:00:00.000Z', '1.0.0');
   await studio.store.cards.markUnrendered(A);
@@ -243,10 +244,11 @@ test('cards saved without rendering are re-rendered after the Studio restarts, w
   t.after(() => studio.close());
   const status = async () => (await fetch(`${studio.url}/api/rerender`)).json();
   let st = await status();
+  for (let i = 0; !st.job && i < 100; i++) { await new Promise((r) => setTimeout(r, 20)); st = await status(); }
   assert.ok(st.job, 'a job was started at start-up');
   while ((st = await status()).job.running) await new Promise((r) => setTimeout(r, 20));
   assert.equal(st.job.total, 1);
-  assert.deepEqual(rendered, ['Patched']);                       // the patched card only
-  assert.notEqual((await studio.store.cards.get(A)).renderVersion, 'unrendered');
-  assert.equal((await studio.store.cards.get(B)).renderVersion, '1.0.0'); // made with an older version: waits for the user
+  assert.deepEqual(rendered, ['Patched']);                                   // the patched card only
+  assert.equal(st.reasons.unrendered, 0);
+  assert.equal(st.reasons.version, 1); // the card made with an older version waits for the user
 });
