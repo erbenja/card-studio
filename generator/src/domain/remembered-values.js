@@ -7,14 +7,14 @@ export const REMEMBERED_LIMIT = 10;
 
 const CODE_FIELDS = new Set(['set', 'language']); // codes: upper case, so compared ignoring case
 
-/** A field's value as remembered: trimmed, Set code and Language in upper case. */
-const normalize = (field, value) => { const text = String(value ?? '').trim(); return CODE_FIELDS.has(field) ? text.toUpperCase() : text; };
+/** A collector-line value as saves store and remember it: trimmed, Set code and Language in upper case. */
+export const asStored = (field, value) => { const text = String(value ?? '').trim(); return CODE_FIELDS.has(field) ? text.toUpperCase() : text; };
 
 /** The lists with this card's non-empty values moved to the top. */
 export function rememberCard(lists, card) {
   const next = {};
   for (const k of REMEMBERED_FIELDS) {
-    const v = normalize(k, card.footer?.[k]);
+    const v = asStored(k, card.footer?.[k]);
     next[k] = (v ? [v, ...(lists[k] || []).filter((x) => x !== v)] : [...(lists[k] || [])]).slice(0, REMEMBERED_LIMIT);
   }
   return next;
@@ -24,7 +24,7 @@ export function rememberCard(lists, card) {
 export function withUpperCaseCodes(card) {
   if (!card.footer) return card;
   const footer = { ...card.footer };
-  for (const k of CODE_FIELDS) if (typeof footer[k] === 'string') footer[k] = normalize(k, footer[k]);
+  for (const k of CODE_FIELDS) if (typeof footer[k] === 'string') footer[k] = asStored(k, footer[k]);
   return { ...card, footer };
 }
 

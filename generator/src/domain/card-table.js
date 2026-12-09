@@ -9,6 +9,7 @@
 import { badRequest } from './errors.js';
 import { TEMPLATES } from './templates.js';
 import { toCsv, parseCsv } from '../util/csv.js';
+import { asStored } from './remembered-values.js';
 
 export const TABLE_COLUMNS = [
   { key: 'id', header: 'id', label: 'Id', aliases: ['card id'] },
@@ -64,6 +65,7 @@ function parseValue(key, raw) {
     if (!h) throw new Error(`holo stamp must be "blank" or "design", not "${v}"`);
     return h;
   }
+  if (key.startsWith('footer.')) return asStored(key.slice(7), v); // Set code and Language upper case, as saves store them
   return v;
 }
 

@@ -70,3 +70,10 @@ test('holo stamp column: exported as blank or design, imported (yes/no too), emp
   assert.deepEqual(plan.unchanged.map((u) => u.name), ['E']);
   assert.match(planImport([{ id: 'h', card: { name: 'H', footer: {} } }], 'name,holo\nH,shiny\n').errors[0].message, /blank.*design/);
 });
+
+test('import compares Set code and Language as saves store them: trimmed, upper case', () => {
+  const recs2 = [{ id: 'u', card: { name: 'Upper', footer: { set: 'ABC', language: 'EN' } } }, { id: 'l', card: { name: 'Lower', footer: { set: 'abc', language: 'en' } } }];
+  const p = planImport(recs2, 'name,set,language\nUpper, abc ,en\nLower,abc,EN\n');
+  assert.deepEqual(p.unchanged.map((u) => u.id), ['u']);
+  assert.deepEqual(p.updates.map((u) => [u.id, u.patch]), [['l', { footer: { set: 'ABC', language: 'EN' } }]]);
+});

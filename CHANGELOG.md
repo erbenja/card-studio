@@ -18,7 +18,8 @@
 
 ### Changed
 - Collector line: the **Set code** and **Language** are saved in upper case, whether a card is saved from the editor,
-  changed in **Edit** or a Table cell, or imported. Saved cards keep what they have until they are saved again.
+  changed in **Edit** or a Table cell, or imported. Saved cards keep what they have until they are saved again. **Import
+  CSV** compares them the same way, so "abc" in the file is no change for a card with "ABC".
 - Card library: in Table view the header stays on one row from a 1280px-wide window up: **Export CSV** and
   **Import CSV** are now one **CSV** menu (**Export CSV**, **Import CSV**), and the "Card library" title no longer
   breaks over two lines.
