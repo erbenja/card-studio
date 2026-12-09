@@ -1137,8 +1137,9 @@ function fillSets(sel) {
     ...sets.map((k) => ({ value: k, label: k, count: counts.get(k), img: setSymbolUrl(k) })),
     ...(counts.get('') ? [{ value: '', label: 'No set code', count: counts.get('') }] : [])]);
 }
-/** Redraw the Sets' symbols after the designs, a Set default symbol or the Default symbol changed. */
+/** Redraw the Sets' symbols (Set dropdowns, Overview, Set symbol button) after the designs, a Set default symbol or the Default symbol changed. */
 function refreshSetSymbols() {
+  updateLibSetSymbol();
   if (!libCards.length) return;
   fillSets($('#libSet')); fillSets($('#printSet'));
   if (lib.open && libView === 'overview') renderOverview();
@@ -1363,13 +1364,13 @@ $('#btnLibSetSymbol').addEventListener('click', async () => {
   const set = oneSet();
   if (!set) return;
   const id = await pickSymbol(setDefaultSymbols[set] || '', 'R', set);
-  updateLibSetSymbol(); refreshSetSymbols(); // also after Cancel: the picker can delete a design or change the global default
+  refreshSetSymbols(); // also after Cancel: the picker can delete a design or change the global default
   if (id === undefined) return;
   const next = { ...setDefaultSymbols };
   if (id) next[set] = id; else delete next[set];
   setDefaultSymbols = next;
   await saveSetting('setDefaultSymbols', Object.keys(next).length ? next : null);
-  updateLibSetSymbol(); updateFooterUI(); refreshSetSymbols();
+  updateFooterUI(); refreshSetSymbols();
   if (setCode(state.card) === set) render();
   toast(id ? `Set ${set} now uses ${symbolDesign(id).title} for cards set to “Use default”. Saved cards show it when they are saved again.`
     : `Set ${set} has no default symbol: its cards use the default symbol (${defaultTitle()}).`);

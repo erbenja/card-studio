@@ -298,8 +298,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Set dropdown (<set-select>, ui/set-select.js): each Set with its symbol and card count. Every row sits stacked in the
    button, only the chosen one visible, so the button keeps the width of the longest row; the list is a popover. */
 .set-select { display: inline-block; }
-.set-select-btn { background: #15161a var(--chevron) no-repeat right 10px center / 12px 8px; border: 1px solid var(--line); border-radius: 7px; padding: 6px 30px 6px 9px; cursor: pointer; text-align: left; }
-.set-select-btn:focus-visible, .set-select-btn[aria-expanded="true"] { outline: none; border-color: var(--accent); }
+.set-select-btn { text-align: left; } /* looks like the other dropdowns (.lib-sort) */
+.set-select-btn[aria-expanded="true"] { border-color: var(--accent); }
 .set-select-face { display: inline-grid; }
 .set-select-row { grid-area: 1 / 1; display: flex; align-items: center; gap: 7px; }
 .set-select-row.off { visibility: hidden; }

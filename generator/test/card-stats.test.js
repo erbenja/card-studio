@@ -59,37 +59,36 @@ test('per-set rows: card count and rarity split per Set code (trimmed), cards wi
 });
 
 // A Set's shown symbol: its Set default symbol, else the Symbol design most of its cards chose, else none (the Default symbol)
-const sym = (set, preset = null, template = 'regular') => ({ ...card('{1}', 'Instant', { set, template }), setSymbolPreset: preset });
-const designs = (...ids) => ({ exists: (id) => ids.includes(id) });
+const setCard = (set, preset = null, template = 'regular') => ({ ...card('{1}', 'Instant', { set, template }), setSymbolPreset: preset });
+const existing = (...ids) => ({ exists: (id) => ids.includes(id) }); // the Symbol designs that still exist
 
 test("Set's shown symbol: the Set default symbol wins over the cards' designs", () => {
-  const cards = [sym('ABC', 'a/one'), sym('ABC', 'a/one'), sym('ABC')];
-  assert.equal(shownSetSymbol(cards, 'ABC', { setDefaults: { ABC: 'b/two' }, ...designs('a/one', 'b/two') }), 'b/two');
+  const cards = [setCard('ABC', 'a/one'), setCard('ABC', 'a/one'), setCard('ABC')];
+  assert.equal(shownSetSymbol(cards, 'ABC', { setDefaults: { ABC: 'b/two' }, ...existing('a/one', 'b/two') }), 'b/two');
 });
 
 test("Set's shown symbol: without a Set default, the design most of the Set's cards chose", () => {
-  const cards = [sym('ABC', 'a/one'), sym('ABC', 'b/two'), sym('ABC', 'b/two'), sym('ABC'), sym('XYZ', 'a/one'), sym('XYZ', 'a/one')];
-  assert.equal(shownSetSymbol(cards, 'ABC', designs('a/one', 'b/two')), 'b/two');
+  const cards = [setCard('ABC', 'a/one'), setCard('ABC', 'b/two'), setCard('ABC', 'b/two'), setCard('ABC'), setCard('XYZ', 'a/one'), setCard('XYZ', 'a/one')];
+  assert.equal(shownSetSymbol(cards, 'ABC', existing('a/one', 'b/two')), 'b/two');
 });
 
 test("Set's shown symbol: a tie for most-used, or cards that all follow Use default (or have an uploaded image), give none", () => {
-  const ids = designs('a/one', 'b/two');
-  assert.equal(shownSetSymbol([sym('ABC', 'a/one'), sym('ABC', 'b/two'), sym('ABC')], 'ABC', ids), null);
-  assert.equal(shownSetSymbol([sym('ABC'), sym('ABC')], 'ABC', ids), null); // uploaded images reach the summary as null too
+  const ids = existing('a/one', 'b/two');
+  assert.equal(shownSetSymbol([setCard('ABC', 'a/one'), setCard('ABC', 'b/two'), setCard('ABC')], 'ABC', ids), null);
+  assert.equal(shownSetSymbol([setCard('ABC'), setCard('ABC')], 'ABC', ids), null); // uploaded images reach the summary as null too
 });
 
 test("Set's shown symbol: Tokens don't decide it", () => {
-  const cards = [sym('ABC', 'a/one'), sym('ABC', 'b/two', 'token'), sym('ABC', 'b/two', 'token-full')];
-  assert.equal(shownSetSymbol(cards, 'ABC', designs('a/one', 'b/two')), 'a/one');
+  const cards = [setCard('ABC', 'a/one'), setCard('ABC', 'b/two', 'token'), setCard('ABC', 'b/two', 'token-full')];
+  assert.equal(shownSetSymbol(cards, 'ABC', existing('a/one', 'b/two')), 'a/one');
 });
 
 test("Set's shown symbol: a deleted design is skipped, as the Set default and as the most-used", () => {
-  const cards = [sym('ABC', 'gone/one'), sym('ABC', 'gone/one'), sym('ABC', 'a/one')];
-  assert.equal(shownSetSymbol(cards, 'ABC', { setDefaults: { ABC: 'gone/two' }, ...designs('a/one') }), 'a/one');
+  const cards = [setCard('ABC', 'gone/one'), setCard('ABC', 'gone/one'), setCard('ABC', 'a/one')];
+  assert.equal(shownSetSymbol(cards, 'ABC', { setDefaults: { ABC: 'gone/two' }, ...existing('a/one') }), 'a/one');
 });
 
 test("Set's shown symbol: Set codes compared as the library groups them (trimmed, upper case)", () => {
-  const cards = [sym(' abc ', 'a/one'), sym('Abc', 'a/one'), sym('ABC', 'b/two')];
-  assert.equal(shownSetSymbol(cards, 'ABC', designs('a/one', 'b/two')), 'a/one');
-  assert.equal(shownSetSymbol([sym('ABC')], 'ABC', { setDefaults: { ABC: 'b/two' }, ...designs('b/two') }), 'b/two');
+  const cards = [setCard(' abc ', 'a/one'), setCard('Abc', 'a/one'), setCard('ABC', 'b/two')];
+  assert.equal(shownSetSymbol(cards, 'ABC', existing('a/one', 'b/two')), 'a/one');
 });

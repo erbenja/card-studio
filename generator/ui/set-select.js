@@ -14,7 +14,7 @@ class SetSelect extends HTMLElement {
   connectedCallback() {
     if (this.btn) return;
     const id = `set-select-${++uid}`;
-    this.innerHTML = `<button type="button" class="set-select-btn" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="${id}"><span class="set-select-face"></span></button>
+    this.innerHTML = `<button type="button" class="lib-sort set-select-btn" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="${id}"><span class="set-select-face"></span></button>
       <ul class="set-select-list" id="${id}" role="listbox" popover="manual" tabindex="-1"></ul>`;
     this.btn = this.querySelector('button'); this.list = this.querySelector('ul');
     this.btn.setAttribute('aria-label', this.getAttribute('aria-label') || 'Set');
@@ -25,6 +25,7 @@ class SetSelect extends HTMLElement {
     this.list.addEventListener('click', (e) => { const li = e.target.closest('[role=option]'); if (li) this.#choose(Number(li.dataset.i)); });
     this.list.addEventListener('pointermove', (e) => { const li = e.target.closest('[role=option]'); if (li) this.#highlight(Number(li.dataset.i)); });
     this.outside = (e) => { if (!this.contains(e.target)) this.close(); };
+    this.moved = (e) => { if (!this.list.contains(e.target)) this.close(); }; // the list is placed once: close it when the page scrolls or resizes
     this.#draw();
   }
 
@@ -39,14 +40,14 @@ class SetSelect extends HTMLElement {
     this.#draw();
   }
 
-  #row = (r) => `${r.img ? `<img class="set-select-sym" src="${esc(r.img)}" alt="">` : '<span class="set-select-sym"></span>'}<span class="set-select-label">${esc(r.label)}</span><span class="set-select-count">${r.count}</span>`;
+  #rowHtml = (r) => `${r.img ? `<img class="set-select-sym" src="${esc(r.img)}" alt="">` : '<span class="set-select-sym"></span>'}<span class="set-select-label">${esc(r.label)}</span><span class="set-select-count">${r.count}</span>`;
 
   #draw() {
     if (!this.btn) return;
     const at = this.#rows.findIndex((r) => r.value === this.#value);
     // every row stacked in the button, only the chosen one visible: the button keeps the width of the longest
-    this.btn.querySelector('.set-select-face').innerHTML = this.#rows.map((r, i) => `<span class="set-select-row${i === at ? '' : ' off'}">${this.#row(r)}</span>`).join('');
-    this.list.innerHTML = this.#rows.map((r, i) => `<li role="option" id="${this.list.id}-${i}" data-i="${i}" aria-selected="${i === at}">${this.#row(r)}</li>`).join('');
+    this.btn.querySelector('.set-select-face').innerHTML = this.#rows.map((r, i) => `<span class="set-select-row${i === at ? '' : ' off'}">${this.#rowHtml(r)}</span>`).join('');
+    this.list.innerHTML = this.#rows.map((r, i) => `<li role="option" id="${this.list.id}-${i}" data-i="${i}" aria-selected="${i === at}">${this.#rowHtml(r)}</li>`).join('');
     if (this.open) this.#highlight(this.#active);
   }
 
@@ -61,6 +62,7 @@ class SetSelect extends HTMLElement {
     this.btn.setAttribute('aria-expanded', 'true');
     this.#highlight(Math.max(0, this.#rows.findIndex((x) => x.value === this.#value)));
     document.addEventListener('pointerdown', this.outside, true);
+    addEventListener('scroll', this.moved, true); addEventListener('resize', this.moved);
   }
 
   close() {
@@ -69,6 +71,7 @@ class SetSelect extends HTMLElement {
     this.btn.setAttribute('aria-expanded', 'false');
     this.btn.removeAttribute('aria-activedescendant');
     document.removeEventListener('pointerdown', this.outside, true);
+    removeEventListener('scroll', this.moved, true); removeEventListener('resize', this.moved);
   }
 
   #highlight(i) {

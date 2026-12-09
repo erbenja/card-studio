@@ -28,6 +28,9 @@ The **Symbol design** (or, if none is chosen, the built-in star) shown by every 
 **Set default symbol**:
 The **Symbol design** a **Set** gives its cards that are set to "Use default", in place of the **Default symbol**. A card's own chosen symbol always wins.
 
+**Set's shown symbol**:
+The symbol the Studio shows for a **Set** (in the Set dropdown and the **Overview**): its **Set default symbol**, else the **Symbol design** most of its non-**Token** cards chose (a tie gives none), else the **Default symbol**. Display only: it never changes how cards render.
+
 **Token**:
 A card made from a token frame. Tokens have no mana cost and do not count toward a **Set**'s card count.
 

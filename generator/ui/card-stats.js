@@ -65,8 +65,9 @@ export function cardStats(cards) {
   return s;
 }
 
-/** A Set's shown symbol (Overview, Set dropdown): the Symbol design id of its Set default symbol (setDefaults, by Set
- * code), or null: show the Default symbol. `exists(id)` says whether a design still exists. */
+/** A Set's shown symbol (Overview, Set dropdown), as a Symbol design id: its Set default symbol (setDefaults, by Set
+ * code), else the design chosen by the most non-Token cards of the Set (a tie gives none), else null: show the Default
+ * symbol. Designs that no longer exist (`exists(id)` false) are skipped. Display only: cards render by their own rules. */
 export function shownSetSymbol(cards, code, { setDefaults = {}, exists = () => true } = {}) {
   const own = setDefaults[code];
   if (own && exists(own)) return own;
