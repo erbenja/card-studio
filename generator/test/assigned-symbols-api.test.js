@@ -4,12 +4,12 @@
 // Starts the Studio on a temporary workspace (renders with Card Conjurer).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startStudio } from './studio-helper.js';
+import { startStudio, longTestSkip } from './studio-helper.js';
 
 const card = (set, setSymbolPreset) => ({ name: 'Bolt', mana: '{R}', type: 'Instant', oracle: '', template: 'regular', footerOn: true, footer: { rarity: 'R', set }, setSymbolPreset });
 const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="red"/></svg>');
 
-test('Assigned symbols: migrated on start, applied when rendering, kept off the cards, imported, removed with their Theme', { timeout: 180_000 }, async (t) => {
+test('Assigned symbols: migrated on start, applied when rendering, kept off the cards, imported, removed with their Theme', { skip: longTestSkip, timeout: 180_000 }, async (t) => {
   const studio = await startStudio({ settings: { setDefaultSymbols: { ABC: 'zesty/wedge' }, libView: 'table' } });
   t.after(studio.stop);
   const { json } = studio;

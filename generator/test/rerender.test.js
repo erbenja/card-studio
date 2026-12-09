@@ -225,23 +225,29 @@ test('a patch saves without rendering: the card is out of date and the job re-re
 
 test('cards saved without rendering are re-rendered after the Studio restarts, without asking', async (t) => {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'rerender-restart-'));
-  t.after(() => fs.rmSync(ws, { recursive: true, force: true }));
+  // one hook, the Studio closed first: node runs after hooks in the order they were added and skips the rest when one
+  // throws, and Windows can't delete the workspace while the Studio holds its files (the open server then kept the
+  // test process alive for ever)
+  let studio = null;
+  t.after(async () => {
+    await studio?.close();
+    fs.rmSync(ws, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  });
   const config = loadConfig(['--port', '0'], { WORKSPACE: ws });
   const rendered = [];
   const engine = { jobs: 1, render: async (card) => { rendered.push(card.name); return Object.assign(await sharp({ create: { width: 20, height: 28, channels: 4, background: '#fff' } }).png().toBuffer(), { nameFit: 1 }); } };
 
   // the last run quit before its job got to these cards: one patched (unrendered), one only made with an older version
-  let studio = await startStudio({ config, engine });
+  studio = await startStudio({ config, engine });
   await new Promise((r) => setTimeout(r, 50));
   assert.equal((await (await fetch(`${studio.url}/api/rerender`)).json()).job, null); // nothing to re-render: no job
   await studio.store.cards.put(A, { name: 'Patched' }, '2026-01-01T00:00:00.000Z', '1.0.0');
   await studio.store.cards.markUnrendered(A);
   await studio.store.cards.put(B, { name: 'Older version' }, '2026-01-02T00:00:00.000Z', '1.0.0');
-  await studio.close();
+  await studio.close(); studio = null;
   assert.deepEqual(rendered, []);
 
   studio = await startStudio({ config, engine });
-  t.after(() => studio.close());
   const status = async () => (await fetch(`${studio.url}/api/rerender`)).json();
   let st = await status();
   for (let i = 0; !st.job && i < 100; i++) { await new Promise((r) => setTimeout(r, 20)); st = await status(); }

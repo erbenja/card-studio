@@ -39,11 +39,17 @@ export async function startStudio({ settings = null } = {}) {
 }
 
 /**
- * The `skip` option for a browser (UI) test: false to run it, or why it skips. It skips when SKIP_BROWSER_TESTS is set
- * (the release workflow sets it, to keep its tests within a few minutes) and when Google Chrome can't be launched.
+ * The `skip` option for a long test that a release can do without (feature details the unit tests also cover): false to
+ * run it, or why it skips. They skip when SKIP_LONG_TESTS is set, as the release workflow does to keep its tests short.
+ */
+export const longTestSkip = process.env.SKIP_LONG_TESTS ? 'long tests are off (SKIP_LONG_TESTS)' : false;
+
+/**
+ * The `skip` option for a browser (UI) test: false to run it, or why it skips. Browser tests are long tests (see
+ * longTestSkip), and they skip when Google Chrome can't be launched.
  */
 export async function browserTestSkip() {
-  if (process.env.SKIP_BROWSER_TESTS) return 'browser tests are off (SKIP_BROWSER_TESTS)';
+  if (longTestSkip) return longTestSkip;
   try { await (await chromium.launch({ channel: 'chrome', headless: true })).close(); return false; } catch { return 'needs Google Chrome'; }
 }
 

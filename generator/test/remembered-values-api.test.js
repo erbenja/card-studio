@@ -3,11 +3,11 @@
 // Starts the Studio on a temporary workspace (renders with Card Conjurer).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startStudio } from './studio-helper.js';
+import { startStudio, longTestSkip } from './studio-helper.js';
 
 const card = (name, footer) => ({ name, mana: '{1}', type: 'Instant', oracle: '', template: 'regular', footerOn: true, footer: { rarity: 'C', ...footer } });
 
-test('Remembered values: recorded on save and on a change, codes upper case on the card, one-time fill, merged on settings import', { timeout: 180_000 }, async (t) => {
+test('Remembered values: recorded on save and on a change, codes upper case on the card, one-time fill, merged on settings import', { skip: longTestSkip, timeout: 180_000 }, async (t) => {
   const studio = await startStudio();
   t.after(studio.stop);
   const { json } = studio;

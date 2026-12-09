@@ -62,14 +62,14 @@ jobs:
       - run: npm ci
 
       # spec output in the log; the TAP copy feeds the annotations below, readable without opening the log
-      # Without the browser (UI) tests, which drive the Studio page in Chrome: they made this step take over 12
-      # minutes on Windows. Run them locally with npm test. A hung test fails the step after 5 minutes, not 30.
+      # Without the long tests a release can do without (SKIP_LONG_TESTS: the browser tests, which drive the Studio
+      # page in Chrome, and the API tests of single features): they took this step from under a minute to over 12 on
+      # Windows. npm test runs them all locally.
       - name: Tests (domain, stores, logger, API with the Chrome renderer)
-        timeout-minutes: 5
         env:
-          SKIP_BROWSER_TESTS: '1'
+          SKIP_LONG_TESTS: '1'
         # npm test with two reporters (node only reads them before the file pattern, so not via `npm test --`)
-        run: node --test --test-timeout=180000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=../test-results.tap "test/*.test.js"
+        run: node --test --test-timeout=180000 --test-force-exit --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=../test-results.tap "test/*.test.js"
 
       - name: Report failed tests as annotations
         if: failure()
