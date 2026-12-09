@@ -4,6 +4,7 @@ import { randomCard } from './random-card.js';
 import { textHelpHtml, textHelpText, TEXT_HELP_EXAMPLE } from './text-help.js';
 import { cardStats, compareManaCosts, setCode, isToken, COLORS, shownSetSymbol } from './card-stats.js';
 import './set-select.js';
+import { attachSuggestions } from './suggest-list.js';
 import { createTips } from './tips.js';
 
 const $ = (s) => document.querySelector(s);
@@ -517,7 +518,7 @@ function updateTypeUI() {
   const active = p.types.map((t) => canon(t, CARD_TYPES)).filter(Boolean);
   const pool = [...new Set([...(active.length ? active : ['Creature']).flatMap((t) => SUBTYPES[t] || []), ...customSubs, ...usedSubs])];
   subPool = pool.filter((s) => !p.subs.some((x) => typeEq(x, s)));
-  if (subMenuOpen()) renderSubMenu();
+  subList.refresh();
   $('#typePreview').textContent = $('#typeText').value || 'No type yet';
   $('#typePreview').classList.toggle('empty', !$('#typeText').value);
 }
@@ -551,17 +552,8 @@ $('#typeField').addEventListener('keydown', (e) => {
   if (e.target.id === 'typeCustomInput') {
     if (e.key === 'Enter') { e.preventDefault(); addCustomType(e.target.value); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); updateTypeUI(); }
-  } else if (e.target.id === 'typeSubInput') {
-    const items = subMenuOpen() ? [...$('#typeSubMenu').children] : [];
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { // browse the suggestions; the list scrolls with the highlight
-      e.preventDefault();
-      if (!subMenuOpen()) return openSubMenu();
-      if (!items.length) return;
-      subActive = (subActive + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-      markSubActive();
-    } else if (e.key === 'Escape' && subMenuOpen()) { e.preventDefault(); e.stopPropagation(); closeSubMenu(); }
-    else if (e.key === 'Enter' && items[subActive]) { e.preventDefault(); addSubtype(items[subActive].dataset.v); }
-    else if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addSubtype(e.target.value); }
+  } else if (e.target.id === 'typeSubInput' && !e.defaultPrevented) { // keys the suggestion list used are already handled
+    if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addSubtype(e.target.value); }
     else if (e.key === 'Backspace' && !e.target.value) { const p = parseTypeLine($('#typeText').value); if (p.subs.length) { p.subs.pop(); setTypeLine(p); } }
   }
 });
@@ -582,43 +574,15 @@ function addSubtype(raw) {
   setTypeLine(p);
   $('#typeSubInput').focus();
 }
-// Subtype suggestions: the Studio's own list under the field (the browser's datalist didn't scroll with the arrow keys).
-// Typing filters it (matches at the start first); arrows move the highlight, Enter or a click adds it, Esc closes.
-let subPool = [], subActive = -1;
-const subMenu = $('#typeSubMenu');
-const subMenuOpen = () => subMenu.matches(':popover-open');
-function renderSubMenu() {
-  const q = $('#typeSubInput').value.trim().toLowerCase();
-  const list = q ? [...subPool.filter((s) => s.toLowerCase().startsWith(q)), ...subPool.filter((s) => !s.toLowerCase().startsWith(q) && s.toLowerCase().includes(q))] : subPool;
-  subMenu.innerHTML = list.length ? list.map((s) => `<div class="sub-opt" role="option" data-v="${esc(s)}">${esc(s)}</div>`).join('')
-    : `<div class="sub-empty">${q ? `Enter adds “${esc($('#typeSubInput').value.trim())}”` : 'No suggestions'}</div>`;
-  subActive = q && list.length ? 0 : -1; // typing: the first match is ready for Enter
-  markSubActive();
-}
-function markSubActive() {
-  [...subMenu.querySelectorAll('.sub-opt')].forEach((o, i) => { o.classList.toggle('active', i === subActive); o.setAttribute('aria-selected', String(i === subActive)); });
-  subMenu.querySelector('.sub-opt.active')?.scrollIntoView({ block: 'nearest' });
-}
-function placeSubMenu() { // under the whole field, as wide as it
-  const r = $('#typeSubs').getBoundingClientRect();
-  Object.assign(subMenu.style, { left: `${r.left}px`, top: `${r.bottom + 4}px`, width: `${r.width}px`, maxHeight: `${Math.max(120, Math.min(260, innerHeight - r.bottom - 16))}px` });
-}
-function openSubMenu() {
-  if (!subMenuOpen()) subMenu.showPopover();
-  placeSubMenu();
-  $('#typeSubInput').setAttribute('aria-expanded', 'true');
-  renderSubMenu();
-}
-function closeSubMenu() { if (subMenuOpen()) subMenu.hidePopover(); subActive = -1; $('#typeSubInput').setAttribute('aria-expanded', 'false'); }
-$('#typeSubInput').addEventListener('input', () => openSubMenu());
-$('#typeSubInput').addEventListener('focus', () => openSubMenu());
-$('#typeSubInput').addEventListener('blur', (e) => { closeSubMenu(); if (e.target.value.trim()) addSubtype(e.target.value); });
-subMenu.addEventListener('mousedown', (e) => e.preventDefault()); // keep the focus in the field
-subMenu.addEventListener('click', (e) => { const o = e.target.closest('.sub-opt'); if (o) addSubtype(o.dataset.v); });
+// Subtype suggestions: the Studio's own list under the field (ui/suggest-list.js); Enter or a click adds one.
+let subPool = [];
+const subList = attachSuggestions($('#typeSubInput'), {
+  values: () => subPool, onPick: (v) => addSubtype(v), anchor: $('#typeSubs'), menu: $('#typeSubMenu'),
+  emptyText: (typed) => (typed ? `Enter adds “${typed}”` : 'No suggestions'),
+});
+$('#typeSubInput').addEventListener('blur', (e) => { if (e.target.value.trim()) addSubtype(e.target.value); });
 $('#btnTypeSubList').addEventListener('mousedown', (e) => e.preventDefault());
-$('#btnTypeSubList').addEventListener('click', () => { const i = $('#typeSubInput'); if (subMenuOpen()) closeSubMenu(); else { i.focus(); openSubMenu(); } });
-addEventListener('resize', () => { if (subMenuOpen()) placeSubMenu(); });
-addEventListener('scroll', (e) => { if (subMenuOpen() && e.target !== subMenu) placeSubMenu(); }, true); // follows the field; its own scrolling is left alone
+$('#btnTypeSubList').addEventListener('click', () => subList.toggle());
 /** Subtypes on saved cards, so a set's own creature types (Zesty…) are suggested. */
 async function loadUsedSubtypes() {
   try {
