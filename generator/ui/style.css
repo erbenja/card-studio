@@ -315,7 +315,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .set-select-list li.active { background: var(--panel-2); }
 .set-select-list li[aria-selected="true"] .set-select-label { font-weight: 650; }
 /* a Set's symbol beside its code (Overview heading and Sets table), sized to the text */
-.set-sym { height: 1.1em; width: 1.1em; object-fit: contain; vertical-align: -0.18em; margin-right: 0.35em; }
+.set-sym { display: inline-block; height: 1.1em; width: 1.1em; object-fit: contain; vertical-align: -0.18em; margin-right: 0.35em; }
 .lib-top { position: sticky; top: 0; z-index: 3; background: var(--panel); }
 .lib-top .selbar { margin: 10px 18px; }
 /* Card library: the title row stays put and the grid or table scrolls under it (both ways for the table), so the
@@ -417,7 +417,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .lib-table .c-oracle { width: 300px; min-width: 300px; } .lib-table .c-flavor { width: 190px; min-width: 190px; } .lib-table .c-flavor textarea { font-style: italic; }
 .lib-table .c-pt { min-width: 56px; } .lib-table .c-template { min-width: 118px; } .lib-table .c-rarity { min-width: 112px; }
 #holoStampField.off { visibility: hidden; } /* keeps its grid cell: the collector fields stay put */ .lib-table .c-holoStamp { min-width: 128px; }
-.lib-table .c-number, .lib-table .c-year { min-width: 66px; } .lib-table .c-set { min-width: 84px; } .lib-table .c-language { min-width: 54px; }
+.lib-table .c-number, .lib-table .c-year { min-width: 66px; } .lib-table .c-set { min-width: 104px; }
+.cell-set { display: flex; align-items: center; gap: 4px; } .cell-set input { flex: 1; min-width: 0; }
+.cell-sym { width: 16px; height: 16px; flex: none; object-fit: contain; } .cell-sym[hidden] { display: block; visibility: hidden; } .lib-table .c-language { min-width: 54px; }
 .lib-table .c-artist { min-width: 130px; } .lib-table .c-note, .lib-table .c-copyright { min-width: 140px; }
 .lib-table tr.footer-off :is(.c-rarity, .c-number, .c-set, .c-language, .c-artist, .c-year, .c-note, .c-copyright) > * { opacity: .45; }
 .lib-table .c-art, .lib-table .c-when { white-space: nowrap; padding: 7px 6px; color: var(--muted); font-size: 12px; }
@@ -464,7 +466,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* set symbol: editor field and picker */
 .symbol-name { font-size: 12.5px; color: var(--muted); }
-.symbol-actions { margin-top: 6px; flex-wrap: wrap; }
+.symbol-actions { margin-top: 6px; display: grid; }
+.symbol-actions > .row { grid-area: 1 / 1; flex-wrap: wrap; }
+.symbol-actions > .off { visibility: hidden; }
+.sym-assign { cursor: pointer; } .sym-assign input { vertical-align: -2px; accent-color: var(--accent); }
+.sym-none { grid-column: 1 / -1; text-align: center; font-size: 12px; color: var(--muted); }
 .library.symbols { width: min(900px, 94vw); }
 .sym-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; padding: 16px 18px 20px; }
 .sym-set { grid-column: 1 / -1; margin: 8px 0 -2px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
@@ -553,7 +559,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* subtype suggestions under the field (a popover: it never moves the editor) */
 .sub-menu { position: fixed; inset: auto; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--text);
   box-shadow: 0 12px 30px #000a; overflow-y: auto; }
-.sub-opt { padding: 5px 9px; border-radius: 5px; cursor: pointer; font-size: 13px; }
+.sub-opt { padding: 5px 9px; border-radius: 5px; cursor: pointer; font-size: 13px; text-align: left; }
+.sub-sym { display: inline-block; width: 16px; height: 16px; object-fit: contain; vertical-align: -3px; margin-right: 7px; } /* a slot even without an icon: codes line up */
 .sub-opt:hover { background: #33343c; }
 .sub-opt.active { background: #3a2f17; color: #f0c56b; }
 .sub-empty { padding: 6px 9px; font-size: 12.5px; color: var(--muted); }

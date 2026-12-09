@@ -96,16 +96,3 @@ export function cardStats(cards) {
   s.sets = [...sets.values()].sort((a, b) => !a.set - !b.set || a.set.localeCompare(b.set, undefined, { numeric: true }));
   return s;
 }
-
-/** A Set's shown symbol (Overview, Set dropdown), as a Symbol design id: its Set default symbol (setDefaults, by Set
- * code), else the design chosen by the most non-Token cards of the Set (a tie gives none), else null: show the Default
- * symbol. Designs that no longer exist (`exists(id)` false) are skipped. Display only: cards render by their own rules. */
-export function shownSetSymbol(cards, code, { setDefaults = {}, exists = () => true } = {}) {
-  const own = setDefaults[code];
-  if (own && exists(own)) return own;
-  const uses = new Map();
-  for (const c of cards) if (setCode(c) === code && c.setSymbolPreset && !isToken(c.template) && exists(c.setSymbolPreset)) uses.set(c.setSymbolPreset, (uses.get(c.setSymbolPreset) || 0) + 1);
-  let best = null, most = 0;
-  for (const [id, n] of uses) if (n > most) { best = id; most = n; } else if (n === most) best = null; // a tie: none
-  return best;
-}

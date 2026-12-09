@@ -1,6 +1,7 @@
 // Studio card → PNG with Card Conjurer: text from the card record, art placed by ArtPlacementService.
 import { toRenderText } from '../domain/card.js';
 import { templateOr } from '../domain/templates.js';
+import { cardSymbol, symbolKey } from '../domain/card-symbol.js';
 import fs from 'node:fs';
 import sharp from 'sharp';
 import { adjustPlacement, adjustmentFor } from '../engines/art-window.js';
@@ -39,24 +40,31 @@ export class RenderService {
         key: placementKey(card.sourceId, card.artId, template),
       });
     }
-    // a ready-made design in the card's rarity, an uploaded image, or a default: its Set's default symbol (settings
-    // setDefaultSymbols, by Set code), else the design chosen as default in the settings (defaultSetSymbol), else (null)
-    // the built-in star. A design that no longer exists falls back to the next default.
-    const design = (id) => (id && this.symbols?.path(id, c.footer.rarity)) || null;
-    const settings = this.settings?.get() || {};
-    const setCode = String(card.footer?.set || '').trim().toUpperCase(); // as the Card library groups it (ui/card-stats.js)
-    const setSymbolPath = !c.footer ? null
-      : (card.setSymbolPreset && design(card.setSymbolPreset)) || (card.setSymbolId && !card.setSymbolPreset ? this.uploads.path(card.setSymbolId) : null)
-        || (setCode && design(settings.setDefaultSymbols?.[setCode])) || design(settings.defaultSetSymbol);
+    const { symbol, setSymbolPath } = this.symbolFor(card, c.footer?.rarity);
     const t0 = performance.now();
     try {
       const png = await this.engine.render(c, { artPath: art.artPath, template, setSymbolPath, artPlacement: art.artPlacement });
       const notes = [...art.notes];
       if (png.nameFit < NAME_FIT_WARN) notes.push(nameNote(png.nameFit));
       if (png.textDropped) notes.push('This token frame has no text box, so the rules text isn\'t shown. Choose a frame with a text box to show it.');
-      return { png, notes, nameFit: png.nameFit ?? 1, layout: { nameFit: png.nameFit ?? 1, ptAvoided: !!png.ptAvoided, tokenText: png.tokenText, prof: png.prof }, ms: Math.round(performance.now() - t0) };
+      return { png, notes, symbol, nameFit: png.nameFit ?? 1, layout: { nameFit: png.nameFit ?? 1, ptAvoided: !!png.ptAvoided, tokenText: png.tokenText, prof: png.prof }, ms: Math.round(performance.now() - t0) };
     } finally { art.cleanup(); }
   }
+
+  /**
+   * The symbol the card shows (the card symbol rule, src/domain/card-symbol.js) with the settings as they are now:
+   * {symbol: its key, as stored with each saved image (symbolKey), setSymbolPath: the file to draw, null for the star}.
+   */
+  symbolFor(card, rarity = card.footer?.rarity || 'C') {
+    const settings = this.settings?.get() || {};
+    const exists = (id) => !!this.symbols?.path(id);
+    const s = cardSymbol(card, { assigned: settings.assignedSymbols, defaultSymbol: settings.defaultSetSymbol, exists });
+    const setSymbolPath = s.kind === 'design' ? this.symbols.path(s.id, rarity) : s.kind === 'upload' ? this.uploads.path(s.id) : null;
+    return { symbol: symbolKey(s), setSymbolPath };
+  }
+
+  /** The key of the symbol the card shows now (symbolFor): compared with the one its saved image was rendered with. */
+  symbolOf(card) { return this.symbolFor(card).symbol; }
 }
 
 /** A background render waits until no render the user is waiting for has run for this long. */

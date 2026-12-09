@@ -27,8 +27,8 @@ export function createServices({ config, store, engine, ocr, ccRoot }) {
   const { blobs } = store;
   const uploads = new UploadService({ uploads: blobs.uploads });
   const placement = new ArtPlacementService({ tmpDir: config.dirs.tmp });
-  const symbols = new SetSymbolService({ dir: config.setSymbolsDir, userDir: config.dirs.setSymbols });
   const settings = new SettingsService({ file: config.files.settings });
+  const symbols = new SetSymbolService({ dir: config.setSymbolsDir, userDir: config.dirs.setSymbols, settings });
   const render = new RenderService({ engine, placement, uploads, symbols, settings });
   const remembered = new RememberedValuesService({ settings, cards: store.cards });
   const cards = new CardService({ cards: store.cards, cardImages: blobs.cardImages, renderer: render, version: VERSION, remembered });

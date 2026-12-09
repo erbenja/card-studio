@@ -46,7 +46,7 @@
       <div class="menu" id="moreMenu" popover>
         <label class="menu-item menu-check"><input type="checkbox" id="optRandomNew" checked><b>Random values for new cards</b><span>Random name, cost, type and text. Off: new cards start blank</span></label>
         <label class="menu-item menu-check"><input type="checkbox" id="optTips" checked><b>Show tips</b><span>A short tip the first time you meet a feature</span></label>
-        <label class="menu-item menu-check"><input type="checkbox" id="optAutoRerender"><b>Re-render cards after updates</b><span>When an update changes how cards are drawn, re-render saved cards in the background without asking</span></label>
+        <label class="menu-item menu-check"><input type="checkbox" id="optAutoRerender"><b>Re-render cards automatically</b><span>When an update changes how cards are drawn, or a card's image shows an old symbol, re-render saved cards in the background without asking</span></label>
         <button type="button" class="menu-item" id="menuRerender"><b>Re-render old cards</b><span id="menuRerenderNote">Cards rendered with an older version, drawn again with this one</span></button>
         <button type="button" class="menu-item" id="menuTour"><b>Take the tour</b><span>A one-minute walk through the editor</span></button>
         <button type="button" class="menu-item" id="menuTipsReset"><b>Show all tips again</b><span>Tips you've closed come back as you meet each feature</span></button>
@@ -224,10 +224,16 @@
               <img id="symbolThumb" class="symbol-thumb" alt="" hidden>
               <span class="symbol-name" id="symbolName"></span>
             </div>
-            <div class="row gap symbol-actions">
-              <button type="button" class="btn small" id="btnSymbolPick">Choose symbol…</button>
-              <button type="button" class="btn small ghost" id="btnSymbol">Upload symbol…</button>
-              <button type="button" class="btn small ghost" id="btnSymbolReset" hidden>Use default</button>
+            <div class="symbol-actions"><!-- both rows in one place, one visible: the field keeps its size when it locks -->
+              <div class="row gap" id="symbolOwn">
+                <button type="button" class="btn small" id="btnSymbolPick">Choose symbol…</button>
+                <button type="button" class="btn small ghost" id="btnSymbol">Upload symbol…</button>
+                <button type="button" class="btn small ghost" id="btnSymbolReset" hidden>Use default</button>
+              </div>
+              <div class="row gap off" id="symbolAssigned">
+                <button type="button" class="btn small" id="btnSymbolAssignedChange" disabled>Change</button>
+                <button type="button" class="btn small ghost" id="btnSymbolAssignedRemove" disabled>Remove</button>
+              </div>
             </div>
             <input type="file" id="fileSymbol" accept="image/*" hidden>
           </div>
@@ -337,7 +343,7 @@
       <p id="rerenderBody"></p>
       <div class="rr-changes" id="rerenderChanges"></div>
       <p class="muted">It runs in the background, one card at a time, and waits while you work. Card text and settings stay as they are; only the images are drawn again.</p>
-      <label class="rr-auto"><input type="checkbox" id="rerenderAuto"> Re-render automatically after future updates</label>
+      <label class="rr-auto"><input type="checkbox" id="rerenderAuto"> Re-render automatically from now on (after updates and symbol changes)</label>
     </div>
     <div class="row gap end">
       <button class="btn ghost" id="rerenderLater">Not now</button>
@@ -379,20 +385,22 @@
     <div class="lib-head">
       <div>
         <h2 id="symTitle">Set symbol</h2>
-        <p class="lib-sub">Pick a design. Each card shows it in the color of its own rarity: common, uncommon, rare or mythic.</p>
+        <p class="lib-sub">Pick a Set symbol. Each card shows it in the color of its own rarity: common, uncommon, rare or mythic.</p>
         <p class="lib-sub sym-default-line">Default symbol: <b id="symDefaultName"></b> <button type="button" class="link-btn" id="symDefaultReset" hidden>Reset to the star</button>
-          <span class="muted">· used by every card set to “Use default”. Hover a design and click <b>☆ Default</b> to change it.</span></p>
+          <span class="muted">· used by every card set to “Use default”. Hover a Set symbol and click <b>☆ Default</b> to change it.</span></p>
+        <p class="lib-sub" id="symAssignLine" hidden><label class="sym-assign"><input type="checkbox" id="symAssign"> <b id="symAssignLabel">Assign to set</b></label>
+          <span class="muted">· every card of the set shows the symbol you pick, tokens included, whatever symbol it chose</span></p>
       </div>
       <div class="row gap">
-        <button class="btn ghost" id="symUploadToggle" title="Add your own set: several images (one per design and rarity) or a ZIP of them">Upload set</button>
+        <button class="btn ghost" id="symUploadToggle" title="Add your own theme: several images (one per Set symbol and rarity) or a ZIP of them">Upload theme</button>
         <button class="btn ghost" id="symCancel">Cancel</button>
       </div>
     </div>
     <div class="sym-upload" id="symUpload" hidden>
-      <label class="field"><span>Set name</span><input id="symSetName" maxlength="80" placeholder="e.g. My Set" spellcheck="false"></label>
+      <label class="field"><span>Theme name</span><input id="symSetName" maxlength="80" placeholder="e.g. My Theme" spellcheck="false"></label>
       <button type="button" class="btn" id="symSetFiles">Choose images or ZIP</button>
       <p class="muted">Name files <code>&lt;design&gt;-&lt;rarity&gt;</code>, e.g. <code>crown-common.svg</code>, <code>crown-rare.png</code> (or <code>crown-c</code>, <code>-u</code>, <code>-r</code>, <code>-m</code>; <code>-special</code> or <code>-s</code> for special, else it uses mythic).
-        A file without a rarity is one design used for every rarity. SVG, PNG, WebP or JPG; uploading to an existing set adds to it.</p>
+        A file without a rarity is one Set symbol used for every rarity. SVG, PNG, WebP or JPG; uploading to an existing theme adds to it.</p>
       <input type="file" id="fileSymbolSet" accept=".svg,.png,.webp,.jpg,.jpeg,.zip,image/svg+xml,image/png,image/webp,image/jpeg,application/zip" multiple hidden>
     </div>
     <div class="sym-grid" id="symGrid"></div>

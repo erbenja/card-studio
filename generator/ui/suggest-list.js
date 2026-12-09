@@ -21,13 +21,14 @@ function filterSuggestions(values, query) {
  * Attach a suggestion list to `input`.
  * @param {HTMLInputElement} input
  * @param {{ values: () => string[], onPick: (value: string) => void, anchor?: Element, menu?: HTMLElement,
- *   emptyText?: (typed: string) => string, label?: string }} opts
+ *   emptyText?: (typed: string) => string, label?: string, image?: ((value: string) => string|null) | null }} opts
  *   values: the current suggestions, in order; onPick: a value was chosen (Enter or a click);
  *   anchor: the list is placed under it and as wide as it (default the input); menu: an existing popover element to use;
- *   emptyText: the message when nothing matches (typed = the field's trimmed text).
+ *   emptyText: the message when nothing matches (typed = the field's trimmed text);
+ *   image: an image URL to show before a value (null: none), in a slot of fixed width so values stay aligned.
  * @returns {{ open(): void, close(): void, toggle(): void, refresh(): void, readonly isOpen: boolean }}
  */
-export function attachSuggestions(input, { values, onPick, anchor = input, menu = null, emptyText = () => 'No suggestions', label = 'Suggestions' }) {
+export function attachSuggestions(input, { values, onPick, anchor = input, menu = null, emptyText = () => 'No suggestions', label = 'Suggestions', image = null }) {
   if (!menu) {
     menu = document.createElement('div');
     menu.className = 'sub-menu';
@@ -45,7 +46,8 @@ export function attachSuggestions(input, { values, onPick, anchor = input, menu 
   function render() {
     const typed = input.value.trim();
     const list = filterSuggestions(values(), typed);
-    menu.innerHTML = list.length ? list.map((s) => `<div class="sub-opt" role="option" data-v="${esc(s)}">${esc(s)}</div>`).join('')
+    const img = (s) => { if (!image) return ''; const u = image(s); return u ? `<img class="sub-sym" src="${esc(u)}" alt="">` : '<span class="sub-sym"></span>'; };
+    menu.innerHTML = list.length ? list.map((s) => `<div class="sub-opt" role="option" data-v="${esc(s)}">${img(s)}${esc(s)}</div>`).join('')
       : `<div class="sub-empty">${esc(emptyText(typed))}</div>`;
     active = typed && list.length ? 0 : -1; // typing: the first match is ready for Enter
     mark();

@@ -1,5 +1,6 @@
-// Re-rendering saved cards after an update: each card keeps the app version that rendered its image, and cards made
-// with an older version can be rendered again with the new engine, in the background, one at a time, through a
+// Re-rendering saved cards whose image is out of date: each card keeps the app version that rendered its image and the
+// symbol the image shows. Cards made with an older version, or whose image shows another symbol than the card shows now
+// (an Assigned symbol or the Default symbol changed, a Theme was deleted), can be rendered again, in the background, one at a time, through a
 // queue (background renders wait while the user renders, see RenderService; cards someone waits for go first). Only started on request: the user confirms, or the automatic
 // setting is on (the UI decides).
 import fs from 'node:fs';
@@ -21,9 +22,9 @@ export class RerenderService {
     this.worker = null;
   }
 
-  /** Cards whose image was rendered by another (older) version, most recently edited first. */
+  /** Cards whose image is out of date, most recently edited first: [{...record, old: {version, symbol}}]. */
   async outdated() {
-    return (await this.cards.cards.list()).filter((r) => r.renderVersion !== this.version);
+    return (await this.cards.cards.list()).map((r) => ({ ...r, old: this.cards.outdated(r) })).filter((r) => r.old.version || r.old.symbol);
   }
 
   /** What changed in rendering after `since` up to this version: [{version, changes: [text]}], newest first. */
@@ -42,17 +43,20 @@ export class RerenderService {
   }
 
   /**
-   * {version, outdated, since, changes, job, pending}: since = oldest version among the outdated cards (null: unknown);
+   * {version, outdated, reasons, since, changes, job, pending}: reasons = {version: cards made with another version,
+   * symbol: cards whose image shows another symbol} (a card can count for both); since = oldest version among the cards
+   * made with another version (null: unknown);
    * job = the queue's progress; pending = how many of `ids` are still queued or being rendered.
    */
   async status(ids = null) {
-    const old = await this.outdated();
+    const all = await this.outdated(), old = all.filter((r) => r.old.version);
     const since = old.reduce((min, r) => (min === undefined || compareVersions(r.renderVersion, min) < 0 ? r.renderVersion : min), undefined) ?? null;
     const r = this.run;
     const job = r && { id: r.id, total: r.total, done: r.done, failed: r.failed, running: r.running, stopped: r.stopped, queued: this.queue.length, urgent: this.urgent.size };
     const waiting = new Set(this.queue); if (this.current) waiting.add(this.current);
     const pending = Array.isArray(ids) ? ids.filter((id) => waiting.has(id)).length : undefined;
-    return { version: this.version, outdated: old.length, since, changes: old.length ? this.changesSince(since) : [], job, pending };
+    const reasons = { version: old.length, symbol: all.filter((r) => r.old.symbol).length };
+    return { version: this.version, outdated: all.length, reasons, since, changes: old.length ? this.changesSince(since) : [], job, pending };
   }
 
   /**

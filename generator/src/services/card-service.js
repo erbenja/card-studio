@@ -30,13 +30,16 @@ export class CardService {
     return run;
   }
 
-  async list() { return (await this.cards.list()).map(({ id, card, updated, renderVersion }) => summary(id, card, updated, renderVersion)); }
+  /** Library summaries; renderSymbol: the symbol the stored image shows, symbolOutdated: the card shows another one now. */
+  async list() {
+    return (await this.cards.list()).map((r) => ({ ...summary(r.id, r.card, r.updated, r.renderVersion), renderSymbol: r.renderSymbol ?? null, symbolOutdated: this.outdated(r).symbol }));
+  }
 
-  /** {card, updated}; 404 when missing. */
+  /** {card, updated, renderVersion, renderSymbol, symbolOutdated}; 404 when missing. */
   async get(id) {
     const rec = await this.cards.get(assertId(id));
     if (!rec) throw notFound();
-    return rec;
+    return { ...rec, symbolOutdated: this.outdated(rec).symbol };
   }
 
   /**
@@ -46,14 +49,20 @@ export class CardService {
   async save(id, card) {
     id = isCardId(id) ? id : newId();
     card = withUpperCaseCodes(card);
-    const { png, notes } = await this.renderer.render(card);
+    const { png, notes, symbol } = await this.renderer.render(card);
     await this.locked(id, async () => {
       await this.writeImages(id, png);
-      await this.cards.put(id, card, undefined, this.version);
+      await this.cards.put(id, card, undefined, this.version, symbol ?? null);
     });
     try { await this.remembered?.record(card); } catch (e) { log.warn('remembering values failed', { id, error: e.message }); } // the card is saved anyway
     return { id, notes };
   }
+
+  /** The key of the symbol the card shows with the settings as they are now (null: the renderer doesn't tell). */
+  symbolOf(card) { return this.renderer?.symbolOf?.(card) ?? null; }
+
+  /** Whether the stored image is out of date: another version rendered it, or it shows another symbol than the card does now. */
+  outdated(rec) { return { version: rec.renderVersion !== this.version, symbol: (rec.renderSymbol ?? null) !== this.symbolOf(rec.card) }; }
 
   async writeImages(id, png) {
     await this.cardImages.write(`${id}.png`, png);
@@ -62,8 +71,8 @@ export class CardService {
 
   /**
    * Keep a render the editor made of a saved card, unchanged, with this version (the card was opened and its stored
-   * image came from an older version): it becomes the stored image, without rendering again. `updated` is the card's
-   * as the editor opened it; if it was saved since, nothing changes. → 'ok' | 'current' (already this version) | 'changed'
+   * image was out of date): it becomes the stored image, without rendering again. `updated` is the card's as the editor
+   * opened it; if it was saved since, nothing changes. → 'ok' | 'current' (already up to date) | 'changed'
    */
   async storeRender(id, png, updated) {
     assertId(id);
@@ -74,28 +83,29 @@ export class CardService {
       const rec = await this.cards.get(id);
       if (!rec) throw notFound();
       if (rec.updated !== updated) return 'changed';
-      if (rec.renderVersion === this.version) return 'current';
+      const old = this.outdated(rec);
+      if (!old.version && !old.symbol) return 'current';
       await this.writeImages(id, png);
-      await this.cards.setRenderVersion(id, this.version);
+      await this.cards.setRenderVersion(id, this.version, this.symbolOf(rec.card));
       return 'ok';
     });
   }
 
   /**
-   * Render a saved card again with this version's engine; background: it waits while the user renders (until() → true
+   * Render a saved card again with this version's engine and the settings as they are now; background: it waits while the user renders (until() → true
    * ends the wait early).
    * Its data and `updated` stay as they are. → 'ok' | 'gone' (deleted) | 'changed' (saved meanwhile: already new)
    */
   async rerender(id, { background = true, until = null } = {}) {
     const rec = await this.cards.get(assertId(id));
     if (!rec) return 'gone';
-    const { png } = await this.renderer.render(rec.card, { background, until });
+    const { png, symbol } = await this.renderer.render(rec.card, { background, until });
     return this.locked(id, async () => {
       const now = await this.cards.get(id);
       if (!now) return 'gone';
       if (now.updated !== rec.updated) return 'changed';
       await this.writeImages(id, png);
-      await this.cards.setRenderVersion(id, this.version);
+      await this.cards.setRenderVersion(id, this.version, symbol ?? null);
       return 'ok';
     });
   }

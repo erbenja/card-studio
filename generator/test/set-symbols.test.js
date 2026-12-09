@@ -115,18 +115,21 @@ test('rendering: the card symbol, else the default symbol from the settings, els
   await r.render(card({ setSymbolPreset: 'gone/design' })); assert.match(got, /zest-z-rare\.svg$/); // deleted set → default
 });
 
-test('rendering: a card set to "Use default" takes its Set\'s default symbol before the global default', async () => {
+test('rendering: a Set\'s Assigned symbol overrides every card\'s own choice; a deleted one does not count', async () => {
   let got;
   const engine = { render: async (c, o) => { got = o.setSymbolPath; return Object.assign(Buffer.alloc(0), { nameFit: 1 }); } };
-  const settings = { defaultSetSymbol: 'zesty/zest-z', setDefaultSymbols: { ABC: 'zesty/wedge', OLD: 'gone/design' } };
+  const settings = { defaultSetSymbol: 'zesty/zest-z', assignedSymbols: { ABC: 'zesty/wedge', OLD: 'gone/design' } };
   const r = new RenderService({ engine, placement: {}, uploads: { path: (id) => `/uploads/${id}` }, symbols: s, settings: { get: () => settings } });
   const card = (set, extra) => ({ name: 'X', footerOn: true, footer: { rarity: 'R', set }, ...extra });
-  await r.render(card('ABC')); assert.match(got, /wedge-rare\.svg$/);
-  await r.render(card(' abc ')); assert.match(got, /wedge-rare\.svg$/); // the Set code as the library groups it
-  await r.render(card('XYZ')); assert.match(got, /zest-z-rare\.svg$/); // no Set default: the global default
-  await r.render(card('OLD')); assert.match(got, /zest-z-rare\.svg$/); // its design was deleted: the global default
-  await r.render(card('ABC', { setSymbolPreset: 'zesty/zest-z' })); assert.match(got, /zest-z-rare\.svg$/); // the card's own choice wins
-  await r.render(card('ABC', { setSymbolId: 'abc.png' })); assert.equal(got, '/uploads/abc.png');
+  let out = await r.render(card('ABC')); assert.match(got, /wedge-rare\.svg$/);
+  assert.equal(out.symbol, 'design:zesty/wedge'); // what the image shows, kept with the saved image
+  await r.render(card(' abc ')); assert.match(got, /wedge-rare\.svg$/);
+  await r.render(card('ABC', { setSymbolPreset: 'zesty/zest-z' })); assert.match(got, /wedge-rare\.svg$/);
+  await r.render(card('ABC', { setSymbolId: 'abc.png' })); assert.match(got, /wedge-rare\.svg$/);
+  await r.render(card('XYZ', { setSymbolId: 'abc.png' })); assert.equal(got, '/uploads/abc.png');
+  await r.render(card('OLD')); assert.match(got, /zest-z-rare\.svg$/); // its symbol was deleted: the Default symbol
+  out = await r.render({ ...card('ABC'), footerOn: false }); assert.equal(got, null);
+  assert.equal(out.symbol, 'none');
 });
 
 test('downloads a set or one design as a ZIP of re-uploadable files', async () => {

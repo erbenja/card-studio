@@ -10,11 +10,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
  * Start the Studio on a temporary workspace. Returns { ws, port, url(path), json(path, opts), stop }.
+ * settings: the workspace's settings.json before the Studio starts (as an older version left it, say).
  * Port 0: the Studio takes any free port and logs it. A fixed port can fail on Windows, which reserves random port
  * ranges at boot (Hyper-V), and when anything else is listening on it.
  */
-export async function startStudio() {
+export async function startStudio({ settings = null } = {}) {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-'));
+  if (settings) fs.writeFileSync(path.join(ws, 'settings.json'), JSON.stringify(settings));
   const proc = spawn(process.execPath, ['server/main.js', '--port', '0', '--jobs', '2'], { cwd: ROOT, env: { ...process.env, WORKSPACE: ws }, stdio: ['ignore', 'pipe', 'inherit'] });
   let out = '';
   const port = await new Promise((resolve, reject) => {

@@ -32,8 +32,9 @@ export function parseSymbolFile(name) {
 }
 
 export class SetSymbolService {
-  /** dir: the shipped sets (read-only in the desktop app); userDir: uploaded sets, in the workspace. */
-  constructor({ dir, userDir = null }) { Object.assign(this, { dir, userDir }); }
+  /** dir: the shipped sets (read-only in the desktop app); userDir: uploaded sets, in the workspace; settings: where the
+   *  Assigned symbols are kept (assignedSymbols), so deleting a Theme removes the assignments that use its symbols. */
+  constructor({ dir, userDir = null, settings = null }) { Object.assign(this, { dir, userDir, settings }); }
 
   roots() { return [{ dir: this.dir, custom: false }, ...(this.userDir ? [{ dir: this.userDir, custom: true }] : [])].filter((r) => fs.existsSync(r.dir)); }
   /** Folder of `set` (shipped sets win over an uploaded one of the same name), or null. */
@@ -133,12 +134,21 @@ export class SetSymbolService {
     return { name: `${design ? `${set}-${design}` : set}-set-symbols.zip`, data: zip(files) };
   }
 
-  /** Delete an uploaded set (shipped sets can't be deleted). Cards using it fall back to the default symbol. */
+  /**
+   * Delete an uploaded Theme (shipped ones can't be deleted), and the Assigned symbols that use its Set symbols. Cards
+   * that chose one of its symbols fall back to the Default symbol. → { deleted, unassigned: [Set codes] }
+   */
   deleteSet(set) {
     const s = this.setDir(set);
     if (!s) throw notFound();
     if (!s.custom) throw badRequest('built-in sets can\'t be deleted');
     fs.rmSync(s.dir, { recursive: true, force: true });
-    return { deleted: set };
+    const assigned = this.settings?.get().assignedSymbols || {};
+    const unassigned = Object.keys(assigned).filter((code) => String(assigned[code]).split('/')[0] === set).sort();
+    if (unassigned.length) {
+      const left = Object.fromEntries(Object.entries(assigned).filter(([code]) => !unassigned.includes(code)));
+      this.settings.update({ assignedSymbols: Object.keys(left).length ? left : null });
+    }
+    return { deleted: set, unassigned };
   }
 }

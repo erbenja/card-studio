@@ -2,7 +2,8 @@
 // pair hi-res art, save to the library, download the PNG.
 import { randomCard } from './random-card.js';
 import { textHelpHtml, textHelpText, TEXT_HELP_EXAMPLE } from './text-help.js';
-import { cardStats, compareManaCosts, setCode, isToken, COLORS, shownSetSymbol } from './card-stats.js';
+import { cardStats, compareManaCosts, setCode, isToken, COLORS } from './card-stats.js';
+import { cardSymbol, setKey } from './domain/card-symbol.js';
 import './set-select.js';
 import { attachSuggestions } from './suggest-list.js';
 import { createTips } from './tips.js';
@@ -111,7 +112,7 @@ form.addEventListener('input', (e) => {
   const el = e.target;
   if (!el.name) return;
   setPath(state.card, el.name, el.type === 'checkbox' ? el.checked : el.value);
-  if (['footerOn', 'footer.rarity', 'footer.set'].includes(el.name)) updateFooterUI(); // the symbol thumbnail follows the rarity and the Set's default
+  if (['footerOn', 'footer.rarity', 'footer.set'].includes(el.name)) updateFooterUI(); // the symbol thumbnail follows the rarity and the Set's Assigned symbol
   if (el.name === 'name') updateTitle();
   if (el.name === 'type') updateTypeUI();
   if (el.name === 'oracle') scanTokens();
@@ -620,7 +621,7 @@ function suggestRemembered(input, k, onPick = () => input.dispatchEvent(new Even
     if (upper !== input.value) { input.value = upper; input.setSelectionRange(selectionStart, selectionEnd); }
   });
   const list = attachSuggestions(input, {
-    values: () => remembered[k] || [], label: `Remembered ${FIELD_LABELS[`footer.${k}`]} values`,
+    values: () => remembered[k] || [], image: k === 'set' ? (v) => setIconUrl(v) : null, label: `Remembered ${FIELD_LABELS[`footer.${k}`]} values`,
     emptyText: (typed) => (typed ? 'No remembered values match' : 'No remembered values yet'),
     onPick: (v) => { input.value = v; onPick(v); list.close(); }, // closed last: an input event reopens it
   });
@@ -632,75 +633,130 @@ function suggestRemembered(input, k, onPick = () => input.dispatchEvent(new Even
 for (const k of REMEMBERED_FIELDS) suggestRemembered(form.querySelector(`input[name="footer.${k}"]`), k);
 
 // ---------- footer / set symbol ----------
-// Ready-made designs (set-symbols/ on the server): a card keeps the design and is drawn in its own rarity's variant.
+// Set symbols (set-symbols/ on the server, grouped in Themes): a card keeps its own choice and is drawn in its own
+// rarity's variant. A Set's Assigned symbol overrides every card of the Set (the card symbol rule, card-symbol.js).
 let symbolLib = [];
-let defaultSymbol = null; // design id used by cards set to "Use default" (settings.json defaultSetSymbol); null = the star
-let setDefaultSymbols = {}; // Set code → design id: a Set's default symbol, before the global one (settings.json setDefaultSymbols)
+let defaultSymbol = null; // Set symbol id used by cards set to "Use default" (settings.json defaultSetSymbol); null = the star
+let assignedSymbols = {}; // Set code → Set symbol id: the Sets' Assigned symbols (settings.json assignedSymbols)
 const RARITY_VARIANT = { C: 'common', U: 'uncommon', R: 'rare', M: 'mythic', S: 'special' };
-const loadSymbols = async () => { try { symbolLib = await (await api('/api/set-symbols')).json(); } catch { symbolLib = []; } refreshSetSymbols(); };
+const loadSymbols = async () => { try { symbolLib = await (await api('/api/set-symbols')).json(); } catch { symbolLib = []; } refreshSetSymbols(); updateFooterUI(); };
 const starUrl = (rarity) => `/api/default-set-symbol/${rarity || 'C'}`; // the default four-pointed star
 const symbolDesign = (id) => symbolLib.find((d) => d.id === id);
 const presetUrl = (id, rarity) => { const d = symbolDesign(id), v = RARITY_VARIANT[rarity || 'C']; return d ? d.variants[v] || (v === 'special' && d.variants.mythic) || Object.values(d.variants)[0] : null; }; // no special: mythic
-/** Thumbnail URL and label for a set symbol choice ({preset, id}) at a rarity, on a card of Set code `set`. */
-function symbolView({ preset, id }, rarity, set = '') {
+/** The card symbol rule with the Studio's settings: which symbol `card` shows (see card-symbol.js). */
+const shownSymbol = (card) => cardSymbol(card, { assigned: assignedSymbols, defaultSymbol, exists: (id) => !!symbolDesign(id) });
+/** The Set symbol assigned to Set `code` (one that still exists), or null. */
+const assignedTo = (code) => { const k = setKey(code), id = k && assignedSymbols[k]; return id && symbolDesign(id) ? symbolDesign(id) : null; };
+/** A Set's icon: its Assigned symbol in the rare variant, or null (no icon) when it has none. */
+const setIconUrl = (code) => { const d = assignedTo(code); return d ? presetUrl(d.id, 'R') : null; };
+/** Thumbnail URL and label for a card's own set symbol choice ({preset, id}) at a rarity. */
+function symbolView({ preset, id }, rarity) {
   if (preset && symbolDesign(preset)) return { url: presetUrl(preset, rarity), label: symbolDesign(preset).title };
   if (id && !preset) return { url: `/api/file/${id}`, label: 'Uploaded image' };
-  const sd = set && symbolDesign(setDefaultSymbols[set]); // the Set's default symbol (also skipped when its design was deleted)
-  if (sd) return { url: presetUrl(sd.id, rarity), label: `Default for set ${set}: ${sd.title}` };
-  const d = defaultSymbol && symbolDesign(defaultSymbol); // the default (also for a design whose set was deleted)
+  const d = defaultSymbol && symbolDesign(defaultSymbol); // the default (also for a symbol whose Theme was deleted)
   return d ? { url: presetUrl(defaultSymbol, rarity), label: `Default: ${d.title}` } : { url: starUrl(rarity), label: 'Default: star (colored by rarity)' };
 }
 const defaultTitle = () => (defaultSymbol && symbolDesign(defaultSymbol)?.title) || 'Star (colored by rarity)';
-/** Make design `id` (null = the star) the default symbol; cards set to "Use default" follow it. */
+/** Make Set symbol `id` (null = the star) the default symbol; cards set to "Use default" follow it. */
 async function setDefaultSymbol(id) {
   defaultSymbol = id || null;
   await saveSetting('defaultSetSymbol', defaultSymbol);
   updateFooterUI(); render(); refreshSetSymbols();
-  toast(`Default symbol: ${defaultTitle()}. Saved cards that use the default show it when they are saved again.`);
+  toast(`Default symbol: ${defaultTitle()}`);
+  checkOldSymbols();
+}
+/** Assign Set symbol `id` to Set `code`, or remove its assignment (id null). Cards keep their own choice. */
+async function assignSymbol(code, id) {
+  const set = setKey(code);
+  if (!set) return;
+  const next = { ...assignedSymbols };
+  if (id) next[set] = id; else delete next[set];
+  assignedSymbols = next;
+  await saveSetting('assignedSymbols', Object.keys(next).length ? next : null);
+  updateFooterUI(); refreshSetSymbols();
+  if (setKey(setCode(state.card)) === set) render();
+  toast(id ? `Every card of set ${set} now shows ${symbolDesign(id)?.title || 'this symbol'}` : `Set ${set} has no assigned symbol: its cards show their own symbols again`);
+  checkOldSymbols();
 }
 function updateFooterUI() {
   const c = state.card;
   $('#footerFields').classList.toggle('disabled', !c.footerOn);
   if (/^[RM]$/.test(c.footer?.rarity || '') && c.footerOn !== false) tips.hint('holo-stamp', '#holoStampField', 'Holo stamp', 'Rare and mythic cards get a foil stamp under the text box: blank, or with the foil design.');
   $('#holoStampField').classList.toggle('off', !/^[RM]$/.test(c.footer?.rarity || '')); // only rare and mythic cards have the stamp; its place stays, so the fields don't jump
-  const v = symbolView({ preset: c.setSymbolPreset, id: c.setSymbolId }, c.footer?.rarity, setCode(c));
+  // a card in a Set with an Assigned symbol shows it, locked: Change / Remove take the place of the card's own buttons
+  const shown = shownSymbol({ ...c, footerOn: true }), locked = !!shown.assignedTo;
+  const v = locked ? { url: presetUrl(shown.id, c.footer?.rarity), label: `Assigned to set ${shown.assignedTo}: ${symbolDesign(shown.id).title}` }
+    : symbolView({ preset: c.setSymbolPreset, id: c.setSymbolId }, c.footer?.rarity);
   $('#symbolThumb').hidden = !v.url;
   if (v.url) $('#symbolThumb').src = v.url;
   $('#symbolName').textContent = v.label;
+  $('#symbolOwn').classList.toggle('off', locked); // invisible, not removed: the field keeps its size
+  $('#symbolAssigned').classList.toggle('off', !locked);
+  for (const b of $('#symbolOwn').querySelectorAll('button')) b.disabled = locked;
+  for (const b of $('#symbolAssigned').querySelectorAll('button')) b.disabled = !locked;
+  if (locked) { $('#symbolAssigned').dataset.set = shown.assignedTo; $('#btnSymbolAssignedChange').title = `Assign another symbol to set ${shown.assignedTo}`; $('#btnSymbolAssignedRemove').title = `Remove set ${shown.assignedTo}'s assigned symbol: its cards show their own symbols again`; }
   $('#btnSymbolReset').hidden = !c.setSymbolPreset && !c.setSymbolId;
 }
-// the picker: resolves to a design id, '' for the default star, or undefined when cancelled
+// the picker: resolves to a Set symbol id, '' for "Use default" (for a Set: remove its assignment), or undefined when
+// cancelled; for a card with a Set code, {assign: id} when "Assign to set ABC" was ticked
 const symDlg = $('#symDlg');
 const variantImgs = (d) => Object.entries(d.variants).filter(([v]) => v !== 'special').map( // the picker shows common…mythic
   ([v, u]) => `<img src="${u}" alt="${v}" title="${v}">`).join('');
-let symForSet = ''; // the picker is choosing this Set's default symbol (no ☆ Default buttons: those change the global one)
+let symForSet = ''; // the picker is choosing this Set's Assigned symbol (no ☆ Default buttons: those change the global one)
 function renderSymGrid(current) {
-  const sets = [...new Map(symbolLib.map((d) => [d.set, d])).values()]; // first design of each set: its title, custom flag
+  const themes = [...new Map(symbolLib.map((d) => [d.set, d])).values()]; // first symbol of each Theme: its title, custom flag
+  const assigning = !symForSet && $('#symAssign').checked; // picking a symbol for the card's Set: no "Use default"
   const tile = (id, title, imgs, idea = '', canDefault = !symForSet) => `<div class="sym-cell"><button type="button" class="sym-opt${id === (current || '') ? ' current' : ''}" data-id="${esc(id)}" title="${esc(idea)}">
-    <span class="sym-vars">${imgs}</span><span class="sym-title">${esc(title)}</span></button>${id || !canDefault ? `<button type="button" class="sym-dl" data-dl="${esc(id || (symbolDesign(defaultSymbol) ? defaultSymbol : 'star'))}" aria-label="Download ${esc(id ? title : defaultTitle())}" title="Download ${id ? 'this design' : 'the default symbol'} (all rarities, as a ZIP)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M4.8 7 8 10.2 11.2 7M3 13h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : ''}${canDefault ? `<button type="button" class="sym-def${id === defaultSymbol ? ' on' : ''}" data-default="${esc(id)}" title="${id === defaultSymbol ? 'This is the default symbol' : 'Make this the default symbol (for every card set to “Use default”)'}">${id === defaultSymbol ? '★' : '☆'} Default</button>` : ''}</div>`;
+    <span class="sym-vars">${imgs}</span><span class="sym-title">${esc(title)}</span></button>${id || !canDefault ? `<button type="button" class="sym-dl" data-dl="${esc(id || (symbolDesign(defaultSymbol) ? defaultSymbol : 'star'))}" aria-label="Download ${esc(id ? title : defaultTitle())}" title="Download ${id ? 'this Set symbol' : 'the default symbol'} (all rarities, as a ZIP)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M4.8 7 8 10.2 11.2 7M3 13h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : ''}${canDefault ? `<button type="button" class="sym-def${id === defaultSymbol ? ' on' : ''}" data-default="${esc(id)}" title="${id === defaultSymbol ? 'This is the default symbol' : 'Make this the default symbol (for every card set to “Use default”)'}">${id === defaultSymbol ? '★' : '☆'} Default</button>` : ''}</div>`;
   const def = defaultSymbol && symbolDesign(defaultSymbol);
   $('#symDefaultName').textContent = defaultTitle();
   $('#symDefaultReset').hidden = !defaultSymbol;
-  $('#symGrid').innerHTML = tile('', 'Use default', def ? variantImgs(def) : ['C', 'U', 'R', 'M'].map((r) => `<img src="${starUrl(r)}" alt="">`).join(''), symForSet ? `No default for set ${symForSet}: its cards follow the default symbol (now: ${defaultTitle()})` : `Follows the default symbol (now: ${defaultTitle()})`, false)
-    + sets.map((first) => `<h3 class="sym-set">${esc(first.setTitle)}${first.custom ? ` <span class="muted">· uploaded</span>` : ''} <button type="button" class="link-btn" data-dl-set="${esc(first.set)}" title="Every design of this set in all rarities, as a ZIP (it can be uploaded again)">Download set</button>${first.custom ? `<button type="button" class="link-btn danger" data-del-set="${esc(first.set)}" data-title="${esc(first.setTitle)}">Delete set</button>` : ''}</h3>`
-      + symbolLib.filter((d) => d.set === first.set).map((d) => tile(d.id, d.title, variantImgs(d), d.idea)).join('')).join('')
-    + (symbolLib.length ? '' : '<p class="lib-empty">No set symbols yet. Use <b>Upload set</b> to add your own.</p>');
+  const first = symForSet
+    ? (current ? tile('', 'Remove assignment', '<span class="sym-none">No assigned symbol</span>', `Set ${symForSet}'s cards show their own symbols, or the default symbol (now: ${defaultTitle()})`, false) : '')
+    : assigning ? '' : tile('', 'Use default', def ? variantImgs(def) : ['C', 'U', 'R', 'M'].map((r) => `<img src="${starUrl(r)}" alt="">`).join(''), `Follows the default symbol (now: ${defaultTitle()})`, false);
+  $('#symGrid').innerHTML = first
+    + themes.map((t) => `<h3 class="sym-set">${esc(t.setTitle)}${t.custom ? ` <span class="muted">· uploaded</span>` : ''} <button type="button" class="link-btn" data-dl-set="${esc(t.set)}" title="Every Set symbol of this Theme in all rarities, as a ZIP (it can be uploaded again)">Download theme</button>${t.custom ? `<button type="button" class="link-btn danger" data-del-set="${esc(t.set)}" data-title="${esc(t.setTitle)}">Delete theme</button>` : ''}</h3>`
+      + symbolLib.filter((d) => d.set === t.set).map((d) => tile(d.id, d.title, variantImgs(d), d.idea)).join('')).join('')
+    + (symbolLib.length ? '' : '<p class="lib-empty">No Set symbols yet. Use <b>Upload theme</b> to add your own.</p>');
 }
-/** forSet: pick that Set's default symbol (Set code) instead of a card's symbol. */
-async function pickSymbol(current, rarity = 'R', forSet = '') {
+/** Delete uploaded Theme `set` (title shown), after a confirmation naming the Sets that have one of its symbols assigned. */
+async function deleteTheme(set, title) {
+  let cards = libCards;
+  try { if (!cards.length) cards = await (await api('/api/cards')).json(); } catch {}
+  const sets = Object.keys(assignedSymbols).filter((code) => assignedSymbols[code].split('/')[0] === set).sort();
+  const counts = sets.map((code) => `<li>Set ${esc(code)}: ${plural(cards.filter((c) => setKey(setCode(c)) === code).length, 'card')}</li>`).join('');
+  const ok = await confirmModal({ title: `Delete the theme “${title}”?`,
+    body: `<p>Its Set symbols are removed from the Studio. Cards that chose one of them show the default symbol instead. This can't be undone.</p>`
+      + (sets.length ? `<p>${sets.length === 1 ? 'This set has' : 'These sets have'} one of its symbols assigned. The ${sets.length === 1 ? 'assignment is' : 'assignments are'} removed, so ${sets.length === 1 ? 'its' : 'their'} cards show their own symbols again:</p><ul>${counts}</ul>` : '') });
+  if (!ok) return false;
+  let r;
+  try { r = await (await api(`/api/set-symbols/${encodeURIComponent(set)}`, { method: 'DELETE' })).json(); } catch (err) { toast(`Couldn't delete the theme: ${err.message}`, 'error'); return false; }
+  if (r.unassigned?.length) assignedSymbols = Object.fromEntries(Object.entries(assignedSymbols).filter(([code]) => !r.unassigned.includes(code)));
+  await loadSymbols(); updateFooterUI(); render();
+  toast(`Deleted the theme “${title}”`);
+  checkOldSymbols();
+  return true;
+}
+/** forSet: pick that Set's Assigned symbol (Set code) instead of a card's symbol. cardSet: the card's Set code, which
+ *  the picker offers to assign the chosen symbol to. */
+async function pickSymbol(current, rarity = 'R', forSet = '', { cardSet = '' } = {}) {
   if (!symbolLib.length) await loadSymbols();
   symForSet = forSet;
+  const assignTo = forSet ? '' : setKey(cardSet);
+  $('#symAssignLine').hidden = !assignTo;
+  $('#symAssign').checked = false;
+  $('#symAssignLabel').textContent = `Assign to set ${assignTo}`;
   renderSymGrid(current);
-  $('#symTitle').textContent = forSet ? `Default symbol for set ${forSet}` : 'Set symbol';
+  $('#symTitle').textContent = forSet ? `Assign a symbol to set ${forSet}` : 'Set symbol';
   $('.sym-default-line').hidden = !!forSet;
   $('#symUpload').hidden = true;
   symDlg.showModal();
-  tips.hint('symbol-picker', '#symGrid .sym-opt', 'Set symbols', 'Each card shows the design in its own rarity color. Hover a design to make it the default or download it; <b>Upload set</b> adds your own.');
+  tips.hint('symbol-picker', '#symGrid .sym-opt', 'Set symbols', 'Each card shows the Set symbol in its own rarity color. Hover one to make it the default or download it; <b>Upload theme</b> adds your own.');
   ($('#symGrid .sym-opt.current') || $('#symGrid .sym-opt'))?.focus();
   return new Promise((resolve) => {
     const done = (v) => { symDlg.close(); cleanup(); resolve(v); };
     const click = async (e) => {
-      const dl = e.target.closest('[data-dl], [data-dl-set]'); // download a design or a whole set as a ZIP
+      const dl = e.target.closest('[data-dl], [data-dl-set]'); // download a Set symbol or a whole Theme as a ZIP
       if (dl) {
         if (dl.dataset.dl === 'star') return saveAs('/api/default-set-symbol-zip'); // the built-in star
         const [set, design] = (dl.dataset.dl || dl.dataset.dlSet).split('/');
@@ -709,23 +765,20 @@ async function pickSymbol(current, rarity = 'R', forSet = '') {
       const def = e.target.closest('[data-default]');
       if (def) { await setDefaultSymbol(def.dataset.default); return renderSymGrid(current); }
       const del = e.target.closest('[data-del-set]');
-      if (del) {
-        const ok = await confirmModal({ title: `Delete the set “${del.dataset.title}”?`, body: 'Its symbols are removed from the Studio. Cards that use them show the default symbol instead. This can\'t be undone.' });
-        if (!ok) return;
-        try { await api(`/api/set-symbols/${encodeURIComponent(del.dataset.delSet)}`, { method: 'DELETE' }); } catch (err) { return toast(`Couldn't delete the set: ${err.message}`, 'error'); }
-        await loadSymbols(); renderSymGrid(current); updateFooterUI(); render();
-        return toast(`Deleted the set “${del.dataset.title}”`);
-      }
-      const b = e.target.closest('.sym-opt'); if (b) done(b.dataset.id);
+      if (del) { if (await deleteTheme(del.dataset.delSet, del.dataset.title)) renderSymGrid(current); return; }
+      const b = e.target.closest('.sym-opt');
+      if (b) done(assignTo && $('#symAssign').checked && b.dataset.id ? { assign: b.dataset.id } : b.dataset.id);
     };
+    const toggle = () => renderSymGrid(current);
     const cancel = () => done(undefined), esc_ = (e) => { e.preventDefault(); done(undefined); };
-    const cleanup = () => { $('#symGrid').removeEventListener('click', click); $('#symCancel').removeEventListener('click', cancel); symDlg.removeEventListener('cancel', esc_); };
-    $('#symGrid').addEventListener('click', click); $('#symCancel').addEventListener('click', cancel); symDlg.addEventListener('cancel', esc_);
+    const cleanup = () => { $('#symGrid').removeEventListener('click', click); $('#symCancel').removeEventListener('click', cancel); symDlg.removeEventListener('cancel', esc_); $('#symAssign').removeEventListener('change', toggle); };
+    $('#symGrid').addEventListener('click', click); $('#symCancel').addEventListener('click', cancel); symDlg.addEventListener('cancel', esc_); $('#symAssign').addEventListener('change', toggle);
   });
 }
 $('#btnSymbolPick').addEventListener('click', async () => {
-  const id = await pickSymbol(state.card.setSymbolPreset, state.card.footer?.rarity);
+  const id = await pickSymbol(state.card.setSymbolPreset, state.card.footer?.rarity, '', { cardSet: setCode(state.card) });
   if (id === undefined) return;
+  if (id?.assign) { state.card.footerOn = true; fillForm(); changed({ now: true }); return assignSymbol(setCode(state.card), id.assign); }
   Object.assign(state.card, { setSymbolPreset: id || null, setSymbolId: null });
   if (id) state.card.footerOn = true;
   fillForm(); changed({ now: true });
@@ -738,11 +791,19 @@ $('#fileSymbol').addEventListener('change', async (e) => {
   catch (err) { toast(`Symbol upload failed: ${err.message}`, 'error'); }
 });
 $('#btnSymbolReset').addEventListener('click', () => { Object.assign(state.card, { setSymbolId: null, setSymbolPreset: null }); updateFooterUI(); changed({ now: true }); });
+// the locked field of a card in a Set with an Assigned symbol: change or remove the Set's assignment
+$('#btnSymbolAssignedChange').addEventListener('click', async () => {
+  const set = $('#symbolAssigned').dataset.set;
+  const id = await pickSymbol(assignedSymbols[set] || '', 'R', set);
+  refreshSetSymbols(); updateFooterUI(); // also after Cancel: the picker can delete a Theme or change the default
+  if (id !== undefined) await assignSymbol(set, id || null);
+});
+$('#btnSymbolAssignedRemove').addEventListener('click', () => assignSymbol($('#symbolAssigned').dataset.set, null));
 $('#symDefaultReset').addEventListener('click', async () => { await setDefaultSymbol(null); renderSymGrid(state.card.setSymbolPreset); });
-// Upload a whole set: several images (<design>-<rarity>.svg|png|webp|jpg) or a ZIP, into a set named in the dialog
+// Upload a whole Theme: several images (<design>-<rarity>.svg|png|webp|jpg) or a ZIP, into a Theme named in the dialog
 $('#symUploadToggle').addEventListener('click', () => { const box = $('#symUpload'); box.hidden = !box.hidden; if (!box.hidden) $('#symSetName').focus(); });
 $('#symSetFiles').addEventListener('click', () => {
-  if (!$('#symSetName').value.trim()) { $('#symSetName').focus(); return toast('Give the set a name first', 'error'); }
+  if (!$('#symSetName').value.trim()) { $('#symSetName').focus(); return toast('Give the theme a name first', 'error'); }
   $('#fileSymbolSet').click();
 });
 $('#fileSymbolSet').addEventListener('change', async (e) => {
@@ -763,7 +824,7 @@ $('#fileSymbolSet').addEventListener('change', async (e) => {
   await loadSymbols(); renderSymGrid(state.card.setSymbolPreset);
   if (designs.size) { $('#symUpload').hidden = true; $('#symSetName').value = ''; }
   const extra = [skipped.length && `${skipped.length} file(s) skipped (not an image)`, failed.length && failed[0]].filter(Boolean).join(' · ');
-  toast(designs.size ? `Added ${plural(designs.size, 'design')} to “${setTitle}”${extra ? ` · ${extra}` : ''}` : `Nothing added${extra ? `: ${extra}` : ''}`, designs.size && !failed.length ? '' : 'error');
+  toast(designs.size ? `Added ${plural(designs.size, 'Set symbol')} to “${setTitle}”${extra ? ` · ${extra}` : ''}` : `Nothing added${extra ? `: ${extra}` : ''}`, designs.size && !failed.length ? '' : 'error');
 });
 
 // ---------- original card (opened from an image) ----------
@@ -1004,7 +1065,7 @@ function applySettings(s) {
   if (Array.isArray(s.customSubtypes)) customSubs = s.customSubtypes.filter((t) => typeof t === 'string');
   if (isToken(s.tokenTemplate)) tokenTemplate = s.tokenTemplate;
   defaultSymbol = typeof s.defaultSetSymbol === 'string' ? s.defaultSetSymbol : null;
-  setDefaultSymbols = s.setDefaultSymbols && typeof s.setDefaultSymbols === 'object' && !Array.isArray(s.setDefaultSymbols) ? s.setDefaultSymbols : {};
+  assignedSymbols = s.assignedSymbols && typeof s.assignedSymbols === 'object' && !Array.isArray(s.assignedSymbols) ? s.assignedSymbols : {};
   if (typeof s.printGap === 'number' && s.printGap >= 0 && s.printGap <= 10) printGap = s.printGap;
   printMarks = s.printMarks !== false;
   printRerender = s.printRerender !== false;
@@ -1072,9 +1133,11 @@ function clickSelect(e, grid, selected, anchorRef, sel) {
 const libAnchor = { id: null }, artAnchor = { id: null };
 // a card's thumbnail URL: changes when the card is edited or re-rendered, so the browser never shows an old one
 /** A small tag (Cards table) on cards whose image an older version rendered (they print and download with the older look). */
-const oldTag = (c) => (config.version && c.renderVersion !== config.version
+const oldTag = (c) => (c.symbolOutdated && !(config.version && c.renderVersion !== config.version)
+  ? '<span class="old-tag" title="Its image shows an old symbol: its Set\'s assigned symbol or the default symbol changed since. Settings menu → Re-render old cards">old symbol</span>'
+  : config.version && c.renderVersion !== config.version
   ? `<span class="old-tag" title="Rendered with ${c.renderVersion ? `v${esc(c.renderVersion)}` : 'an older version'}, this is v${esc(config.version)}: its image may look different from how this version draws it. Settings menu → Re-render old cards">${c.renderVersion ? `v${esc(c.renderVersion)}` : 'old'}</span>` : '');
-const thumbSrc = (c) => `${c.thumb}?v=${encodeURIComponent(`${c.updated}-${c.renderVersion || ''}`)}`;
+const thumbSrc = (c) => `${c.thumb}?v=${encodeURIComponent(`${c.updated}-${c.renderVersion || ''}-${c.renderSymbol || ''}`)}`;
 
 // ---------- library ----------
 const lib = $('#library');
@@ -1133,22 +1196,21 @@ function shownCards(search = $('#libSearch').value, set = $('#libSet').value) {
     return dir * x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' });
   });
 }
-/** A Set's shown symbol in its rare variant (Set dropdowns, Overview): its Set default symbol, else the design most of
- * its cards chose, else the Default symbol (or the star). Display only: cards render by their own rules. */
-const setSymbolUrl = (code) => symbolView({ preset: shownSetSymbol(libCards, code, { setDefaults: setDefaultSymbols, exists: (id) => !!symbolDesign(id) }) }, 'R').url;
-const setSymbolImg = (code) => `<img class="set-sym" src="${esc(setSymbolUrl(code))}" alt="">`;
+/** A Set's icon before its code (Overview): its Assigned symbol (rare), or an empty slot of the same width. */
+const setSymbolImg = (code) => { const u = setIconUrl(code); return u ? `<img class="set-sym" src="${esc(u)}" alt="">` : '<span class="set-sym"></span>'; };
 /** A Set dropdown (Card library, Print): every Set code the saved cards use, with its symbol and how many cards; keeps the choice when it still exists. */
 function fillSets(sel) {
   const counts = new Map();
   for (const c of libCards) counts.set(setCode(c), (counts.get(setCode(c)) || 0) + 1);
   const sets = [...counts.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   sel.setOptions([{ value: '*', label: 'All sets', count: libCards.length },
-    ...sets.map((k) => ({ value: k, label: k, count: counts.get(k), img: setSymbolUrl(k) })),
+    ...sets.map((k) => ({ value: k, label: k, count: counts.get(k), img: setIconUrl(k) })),
     ...(counts.get('') ? [{ value: '', label: 'No set code', count: counts.get('') }] : [])]);
 }
-/** Redraw the Sets' symbols (Set dropdowns, Overview, Set symbol button) after the designs, a Set default symbol or the Default symbol changed. */
+/** Redraw the Sets' icons (Set dropdowns, Overview, Table, Set symbol button) after the Set symbols or an Assigned symbol changed. */
 function refreshSetSymbols() {
   updateLibSetSymbol();
+  for (const el of $('#libRows').querySelectorAll('input[data-k="footer.set"]')) setCellIcon(el);
   if (!libCards.length) return;
   fillSets($('#libSet')); fillSets($('#printSet'));
   if (lib.open && libView === 'overview') renderOverview();
@@ -1258,7 +1320,16 @@ function tableCell(c, key) {
   if (key === 'holoStamp') return `<select ${k} title="Shown on rare and mythic cards">${options(HOLO_STAMPS, v)}</select>`;
   if (key === 'oracle' || key === 'flavor') return `<textarea ${k} rows="1" spellcheck="false">${esc(v)}</textarea>`;
   const ph = { name: 'Untitled', 'footer.language': 'EN', 'footer.year': String(new Date().getFullYear()) }[key] || '';
-  return `<input ${k} size="1" value="${esc(v)}" placeholder="${ph}" spellcheck="false">`;
+  const input = `<input ${k} size="1" value="${esc(v)}" placeholder="${ph}" spellcheck="false">`;
+  if (key === 'footer.set') { const u = setIconUrl(v); return `<span class="cell-set"><img class="cell-sym" alt=""${u ? ` src="${esc(u)}"` : ' hidden'}>${input}</span>`; }
+  return input;
+}
+/** The Set icon before a Table Set code cell: the Assigned symbol of the code it holds (none: an empty slot). */
+function setCellIcon(input) {
+  const img = input.parentElement?.querySelector('.cell-sym'), u = setIconUrl(input.value);
+  if (!img) return;
+  img.hidden = !u;
+  if (u) img.src = u;
 }
 const ART_BADGE = { yes: '<span class="badge ok" title="Has art">Art</span>', missing: '<span class="badge" title="Opened from a card image; its original art is not in the art library yet">Missing</span>', none: '<span class="muted">—</span>' };
 const tableRow = (c) => `
@@ -1296,11 +1367,11 @@ async function deleteCards(ids) {
 }
 async function loadCard(id, { warnings = [], artNote = '' } = {}) {
   if (!(await confirmLeave('opening this card'))) return;
-  const { card, updated, renderVersion } = await (await api(`/api/cards/${id}`)).json();
+  const { card, updated, renderVersion, renderSymbol, symbolOutdated } = await (await api(`/api/cards/${id}`)).json();
   state = { id, card: { ...BLANK(), ...card, footer: { ...BLANK().footer, ...card.footer } }, warnings, artNote, renderNotes: [], dirty: false }; markClean();
-  // rendered with an older version: the preview's render (this version) replaces the stored image, see render()
-  state.oldRender = config.version && renderVersion !== config.version ? { updated } : null;
-  resetPreview(`/api/cards/${id}/png?v=${encodeURIComponent(`${updated}-${renderVersion || ''}`)}`); // its saved image until the render is in
+  // rendered with an older version or showing an old symbol: the preview's render replaces the stored image, see render()
+  state.oldRender = (config.version && renderVersion !== config.version) || symbolOutdated ? { updated } : null;
+  resetPreview(`/api/cards/${id}/png?v=${encodeURIComponent(`${updated}-${renderVersion || ''}-${renderSymbol || ''}`)}`); // its saved image until the render is in
   view = card.sourceId ? 'split' : 'new';
   lib.close(); batchDlg.close(); fillForm(); showNotes(); saveDraft(); render();
 }
@@ -1360,29 +1431,25 @@ $('#libView').addEventListener('click', (e) => setLibView(e.target.closest('butt
 $('#btnLibSelOverview').addEventListener('click', () => setLibView('overview'));
 $('#libSearch').addEventListener('input', renderLib);
 $('#libSet').addEventListener('change', renderLib);
-// A Set's default symbol: the button beside the Set dropdown shows it (rare) and picks it; only for one Set with a code
+// A Set's Assigned symbol: the button beside the Set dropdown shows it (rare) and assigns, changes or removes it; only
+// for one Set with a code
 const oneSet = () => { const set = $('#libSet').value; return set === '*' ? '' : set; };
 function updateLibSetSymbol() {
-  const set = oneSet(), b = $('#btnLibSetSymbol'), d = symbolDesign(setDefaultSymbols[set]);
+  const set = oneSet(), b = $('#btnLibSetSymbol'), d = assignedTo(set);
   b.classList.toggle('off', !set); // invisible, not removed: the search box and dropdowns don't shift
-  if (set) tips.hint('set-symbol', '#btnLibSetSymbol', 'A symbol for this set', 'Give the set its own default symbol: its cards set to “Use default” show it.');
-  b.querySelector('img').src = symbolView({}, 'R', set).url;
-  b.title = `Default symbol for set ${set}: ${d ? d.title : `none, cards use the default symbol (${defaultTitle()})`}. Cards of the set that are set to “Use default” show it.`;
+  if (set) tips.hint('set-symbol', '#btnLibSetSymbol', 'A symbol for this set', 'Assign a Set symbol to the set: every card of the set shows it, tokens included, until you remove it.');
+  const img = b.querySelector('img');
+  img.style.visibility = d ? '' : 'hidden'; // no icon without an assignment; its place stays
+  if (d) img.src = presetUrl(d.id, 'R');
+  b.title = d ? `Set ${set}'s assigned symbol: ${d.title}. Every card of the set shows it. Click to change or remove it.`
+    : `Assign a Set symbol to set ${set}: every card of the set shows it`;
 }
 $('#btnLibSetSymbol').addEventListener('click', async () => {
   const set = oneSet();
   if (!set) return;
-  const id = await pickSymbol(setDefaultSymbols[set] || '', 'R', set);
-  refreshSetSymbols(); // also after Cancel: the picker can delete a design or change the global default
-  if (id === undefined) return;
-  const next = { ...setDefaultSymbols };
-  if (id) next[set] = id; else delete next[set];
-  setDefaultSymbols = next;
-  await saveSetting('setDefaultSymbols', Object.keys(next).length ? next : null);
-  updateFooterUI(); refreshSetSymbols();
-  if (setCode(state.card) === set) render();
-  toast(id ? `Set ${set} now uses ${symbolDesign(id).title} for cards set to “Use default”. Saved cards show it when they are saved again.`
-    : `Set ${set} has no default symbol: its cards use the default symbol (${defaultTitle()}).`);
+  const id = await pickSymbol(assignedSymbols[set] || '', 'R', set);
+  refreshSetSymbols(); updateFooterUI(); // also after Cancel: the picker can delete a Theme or change the default
+  if (id !== undefined) await assignSymbol(set, id || null);
 });
 
 // Table columns: the menu lists every data column; hidden ones are remembered per browser. The checkbox, open and
@@ -1528,6 +1595,7 @@ libRows.addEventListener('focusin', (e) => {
 libRows.addEventListener('input', (e) => { if (e.target.tagName === 'TEXTAREA') fitArea(e.target); });
 libRows.addEventListener('focusout', (e) => { if (e.target.tagName === 'TEXTAREA') { e.target.style.height = ''; e.target.scrollTop = 0; } });
 libRows.addEventListener('change', (e) => { if (e.target.dataset.k) commitCell(e.target); });
+libRows.addEventListener('input', (e) => { if (e.target.dataset.k === 'footer.set') setCellIcon(e.target); });
 libRows.addEventListener('keydown', (e) => {
   const el = e.target;
   if (!el.dataset.k || e.defaultPrevented) return; // a key a suggestion list used
@@ -1616,7 +1684,11 @@ function updateBulk() {
   const sv = symbolView(bulkSymbol, 'R');
   $('#bulkSymbolThumb').hidden = !sv.url;
   if (sv.url) $('#bulkSymbolThumb').src = sv.url;
-  $('#bulkSymbolNote').textContent = bulkSymbol.preset ? `${sv.label}, in each card's rarity` : bulkSymbol.id ? '' : sv.label.toLowerCase();
+  // cards in a Set with an Assigned symbol keep showing it; the chosen symbol is saved as their own choice for later
+  const newSet = bulkOn('set') ? bulkForm.set.value : null;
+  const assignedN = cards.filter((c) => assignedTo(newSet ?? setCode(c))).length;
+  $('#bulkSymbolNote').textContent = [bulkSymbol.preset ? `${sv.label}, in each card's rarity` : bulkSymbol.id ? '' : sv.label.toLowerCase(),
+    assignedN ? `${assignedN === cards.length ? (assignedN === 1 ? 'The card is' : `All ${assignedN} cards are`) : `${assignedN} of ${cards.length} cards are`} in sets with an assigned symbol and keep showing it` : ''].filter(Boolean).join(' · ');
   setSeg('#bulkTemplate', bulkTemplate);
 }
 function openBulk() {
@@ -2257,8 +2329,9 @@ function compareVersions(a, b) { // same as src/util/version.js: part by part as
   return 0;
 }
 const rerenderStatus = async () => (await api('/api/rerender')).json();
-/** Cards (library summaries) whose image a different, older version rendered: they print and download that look. */
-const staleCards = (cards) => (config.version ? cards.filter((c) => c.renderVersion !== config.version) : []);
+/** Cards (library summaries) whose image a different, older version rendered, or that shows an old symbol: they print
+ *  and download that image. */
+const staleCards = (cards) => cards.filter((c) => (config.version && c.renderVersion !== config.version) || c.symbolOutdated);
 let rerenderWaits = 0, rerenderQuiet = null; // rerenderQuiet: {id, total} of a run made only of a print's cards // print/download flows waiting for their cards: they tell the user themselves
 const rerenderPost = async (body) => (await api('/api/rerender', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
 /**
@@ -2291,7 +2364,7 @@ async function rerenderAndWait(ids, onProgress = () => {}, { quiet = false } = {
 function askAboutStale(cards) {
   const old = staleCards(cards);
   if (!old.length) return Promise.resolve(cards);
-  $('#staleBody').innerHTML = `<p>${old.length === cards.length ? (old.length === 1 ? 'This card was' : `All ${old.length} cards were`) : `${old.length} of these ${cards.length} cards were`} rendered with an older version, so ${old.length === 1 ? 'its image shows' : 'their images show'} the older look. Re-render ${old.length === 1 ? 'it' : 'them'} with v${esc(config.version)} first?</p>${nameList(old.map((c) => c.name || 'Untitled'), 8)}`;
+  $('#staleBody').innerHTML = `<p>${old.length === cards.length ? (old.length === 1 ? 'This card was' : `All ${old.length} cards were`) : `${old.length} of these ${cards.length} cards were`} out of date (made with an older version, or showing an old symbol). Re-render ${old.length === 1 ? 'it' : 'them'} first?</p>${nameList(old.map((c) => c.name || 'Untitled'), 8)}`;
   const dlg = $('#staleDlg');
   dlg.showModal(); $('#staleRerender').focus();
   return new Promise((resolve) => {
@@ -2325,7 +2398,24 @@ function showRerenderDialog(st, { afterUpdate = true } = {}) {
   $('#rerenderTitle').textContent = afterUpdate ? `Card Studio was updated to v${st.version}` : 'Re-render old cards';
   $('#rerenderBody').textContent = `${plural(st.outdated, 'saved card')} ${st.outdated === 1 ? 'was' : 'were'} rendered with an older version`
     + `${st.since ? ` (v${st.since} or later)` : ''}. Re-render ${st.outdated === 1 ? 'it' : 'them'} so ${st.outdated === 1 ? 'it looks' : 'they look'} the way v${st.version} draws cards?`;
-  $('#rerenderChanges').innerHTML = changesHtml(st.changes);
+  $('#rerenderChanges').innerHTML = changesHtml(st.changes); $('#rerenderChanges').hidden = false;
+  $('#rerenderAuto').checked = autoRerender;
+  $('#rerenderGo').textContent = `Re-render ${plural(st.outdated, 'card')}`;
+  $('#rerenderDlg').showModal();
+}
+/**
+ * After an Assigned symbol, the Default symbol or the Themes changed: if saved images now show an old symbol,
+ * re-render them in the background (automatic re-render on) or ask first.
+ */
+async function checkOldSymbols() {
+  let st;
+  try { st = await rerenderStatus(); } catch { return; }
+  if (!st.reasons?.symbol) return;
+  if (autoRerender || st.job?.running) return startRerender().catch((e) => toast(`Re-render failed: ${e.message}`, 'error'));
+  $('#rerenderTitle').textContent = 'Re-render cards';
+  $('#rerenderBody').textContent = `${plural(st.reasons.symbol, 'card')} ${st.reasons.symbol === 1 ? 'shows' : 'show'} an old symbol. Re-render ${st.reasons.symbol === 1 ? 'it' : 'them'} now?`
+    + (st.outdated > st.reasons.symbol ? ` ${plural(st.outdated - st.reasons.symbol, 'other card')} made with an older version ${st.outdated - st.reasons.symbol === 1 ? 'is' : 'are'} re-rendered too.` : '');
+  $('#rerenderChanges').innerHTML = ''; $('#rerenderChanges').hidden = true; // nothing changed in how cards are drawn
   $('#rerenderAuto').checked = autoRerender;
   $('#rerenderGo').textContent = `Re-render ${plural(st.outdated, 'card')}`;
   $('#rerenderDlg').showModal();

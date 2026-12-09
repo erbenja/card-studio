@@ -9,6 +9,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { zip } from '../util/zip.js';
 import { badRequest } from '../domain/errors.js';
+import { upgradeSettings } from './settings-service.js';
 
 const pkg = createRequire(import.meta.url)('../../package.json');
 const SETTINGS_FORMAT = 'card-studio-settings';
@@ -25,12 +26,13 @@ export class BackupService {
   }
 
   /** Import a settings file: its values replace the current ones (keys it doesn't have stay), except Remembered values,
-   *  which are merged into the current lists; whether the one-time fill was done stays this workspace's. → all settings */
+   *  which are merged into the current lists; whether the one-time fill was done stays this workspace's. A file from an
+   *  older version is upgraded first (its Set default symbols are Assigned symbols). → all settings */
   async importSettings(doc) {
     if (!doc || doc.format !== SETTINGS_FORMAT || !doc.settings || typeof doc.settings !== 'object' || Array.isArray(doc.settings)) {
       throw badRequest('not a Card Studio settings file (export one with "Export settings")');
     }
-    const { rememberedValues, rememberedValuesFilled, ...rest } = doc.settings;
+    const { rememberedValues, rememberedValuesFilled, ...rest } = upgradeSettings(doc.settings);
     if (rememberedValues) await this.remembered.merge(rememberedValues); // first: if the one-time fill fails, nothing is imported
     return this.settings.update(rest);
   }

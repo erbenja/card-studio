@@ -23,6 +23,8 @@ const MIGRATIONS = [
    );`,
   // the app version that rendered the card's stored image (NULL: rendered before versions were kept)
   `ALTER TABLE cards ADD COLUMN render_version TEXT;`,
+  // the symbol the stored image shows (src/domain/card-symbol.js symbolKey; NULL: rendered before symbols were kept)
+  `ALTER TABLE cards ADD COLUMN render_symbol TEXT;`,
 ];
 
 export function openDb(file) {

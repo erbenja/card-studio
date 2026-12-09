@@ -5,12 +5,11 @@ import { startStudio, hasChrome, openStudioPage } from './studio-helper.js';
 
 const chrome = await hasChrome();
 
-test('Card library Set dropdown: symbols, keyboard, type-to-jump, Esc and a click outside', { skip: !chrome && 'needs Google Chrome', timeout: 180_000 }, async (t) => {
-  const studio = await startStudio();
+test('Card library Set dropdown: Assigned symbols, keyboard, type-to-jump, Esc and a click outside', { skip: !chrome && 'needs Google Chrome', timeout: 180_000 }, async (t) => {
+  const studio = await startStudio({ settings: { assignedSymbols: { AAA: 'zesty/zest-z' } } });
   t.after(studio.stop);
-  const design = (await studio.json('/api/set-symbols')).body[0].id;
   const card = (name, set, extra = {}) => ({ name, mana: '{1}', type: 'Instant', oracle: '', template: 'regular', footerOn: true, footer: { rarity: 'C', set }, ...extra });
-  for (const c of [card('One', 'AAA', { setSymbolPreset: design }), card('Two', 'AAA'), card('Three', 'BBB')]) {
+  for (const c of [card('One', 'AAA'), card('Two', 'AAA'), card('Three', 'BBB', { setSymbolPreset: 'zesty/wedge' })]) {
     assert.equal((await studio.json('/api/cards', { method: 'POST', body: { card: c } })).status, 200);
   }
 
@@ -24,9 +23,10 @@ test('Card library Set dropdown: symbols, keyboard, type-to-jump, Esc and a clic
   const neighbour = () => page.$eval('#libSortSel', (el) => el.getBoundingClientRect().left);
   const left0 = await neighbour();
 
-  // each Set row shows its symbol image (loaded), All sets doesn't
+  // a Set with an Assigned symbol shows it (loaded); a Set without one, and All sets, show none
+  await page.waitForSelector('#libSet [role=option] img', { state: 'attached' }); // once the Set symbols are loaded
   const rows = await page.$$eval('#libSet [role=option]', (lis) => lis.map((li) => [li.querySelector('.set-select-label').textContent, li.querySelector('.set-select-count').textContent, !!li.querySelector('img')]));
-  assert.deepEqual(rows, [['All sets', '3', false], ['AAA', '2', true], ['BBB', '1', true]]);
+  assert.deepEqual(rows, [['All sets', '3', false], ['AAA', '2', true], ['BBB', '1', false]]);
   await page.waitForFunction(() => [...document.querySelectorAll('#libSet [role=option] img')].every((i) => i.complete && i.naturalWidth > 0));
 
   // keyboard: Enter opens, Down moves, Enter chooses; the filter follows

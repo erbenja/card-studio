@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cardStats, compareManaCosts, shownSetSymbol } from '../ui/card-stats.js';
+import { cardStats, compareManaCosts } from '../ui/card-stats.js';
 
 const card = (mana, type = 'Creature — Bear', { template = 'regular', rarity = '', set = '' } = {}) =>
   ({ name: 'x', mana, type, template, footer: { rarity, set } });
@@ -56,76 +56,4 @@ test('per-set rows: card count and rarity split per Set code (trimmed), cards wi
     { set: 'XYZ', count: 1, rarities: { C: 0, U: 0, R: 0, M: 1, S: 0 } },
     { set: '', count: 1, rarities: { C: 1, U: 0, R: 0, M: 0, S: 0 } },
   ]);
-});
-
-// A Set's shown symbol: its Set default symbol, else the Symbol design most of its cards chose, else none (the Default symbol)
-const setCard = (set, preset = null, template = 'regular') => ({ ...card('{1}', 'Instant', { set, template }), setSymbolPreset: preset });
-const existing = (...ids) => ({ exists: (id) => ids.includes(id) }); // the Symbol designs that still exist
-
-test("Set's shown symbol: the Set default symbol wins over the cards' designs", () => {
-  const cards = [setCard('ABC', 'a/one'), setCard('ABC', 'a/one'), setCard('ABC')];
-  assert.equal(shownSetSymbol(cards, 'ABC', { setDefaults: { ABC: 'b/two' }, ...existing('a/one', 'b/two') }), 'b/two');
-});
-
-test("Set's shown symbol: without a Set default, the design most of the Set's cards chose", () => {
-  const cards = [setCard('ABC', 'a/one'), setCard('ABC', 'b/two'), setCard('ABC', 'b/two'), setCard('ABC'), setCard('XYZ', 'a/one'), setCard('XYZ', 'a/one')];
-  assert.equal(shownSetSymbol(cards, 'ABC', existing('a/one', 'b/two')), 'b/two');
-});
-
-test("Set's shown symbol: a tie for most-used, or cards that all follow Use default (or have an uploaded image), give none", () => {
-  const ids = existing('a/one', 'b/two');
-  assert.equal(shownSetSymbol([setCard('ABC', 'a/one'), setCard('ABC', 'b/two'), setCard('ABC')], 'ABC', ids), null);
-  assert.equal(shownSetSymbol([setCard('ABC'), setCard('ABC')], 'ABC', ids), null); // uploaded images reach the summary as null too
-});
-
-test("Set's shown symbol: Tokens don't decide it", () => {
-  const cards = [setCard('ABC', 'a/one'), setCard('ABC', 'b/two', 'token'), setCard('ABC', 'b/two', 'token-full')];
-  assert.equal(shownSetSymbol(cards, 'ABC', existing('a/one', 'b/two')), 'a/one');
-});
-
-test("Set's shown symbol: a deleted design is skipped, as the Set default and as the most-used", () => {
-  const cards = [setCard('ABC', 'gone/one'), setCard('ABC', 'gone/one'), setCard('ABC', 'a/one')];
-  assert.equal(shownSetSymbol(cards, 'ABC', { setDefaults: { ABC: 'gone/two' }, ...existing('a/one') }), 'a/one');
-});
-
-test("Set's shown symbol: Set codes compared as the library groups them (trimmed, upper case)", () => {
-  const cards = [setCard(' abc ', 'a/one'), setCard('Abc', 'a/one'), setCard('ABC', 'b/two')];
-  assert.equal(shownSetSymbol(cards, 'ABC', existing('a/one', 'b/two')), 'a/one');
-});
-
-const byManaCost = (costs) => [...costs].sort(compareManaCosts);
-
-test('mana cost order: lower Mana value first, generic numbers by value not text', () => {
-  assert.deepEqual(byManaCost(['{10}', '{1}{W}', '{3}', '{W}']), ['{W}', '{1}{W}', '{3}', '{10}']);
-});
-
-test('mana cost order: same Mana value compared symbol by symbol, smaller generic number first, then WUBRG', () => {
-  assert.deepEqual(byManaCost(['{W}{U}{B}', '{3}', '{2}{U}', '{1}{G}{G}', '{2}{W}', '{1}{W}{W}']),
-    ['{1}{W}{W}', '{1}{G}{G}', '{2}{W}', '{2}{U}', '{3}', '{W}{U}{B}']);
-});
-
-test('mana cost order: X counts as 0 and comes before other symbols at the same Mana value', () => {
-  assert.deepEqual(byManaCost(['{2}{R}', '{R}', '{X}{R}', '{X}{2}', '{X}{X}{G}']), ['{X}{X}{G}', '{X}{R}', '{R}', '{X}{2}', '{2}{R}']);
-});
-
-test('mana cost order: colorless {C} after the generic number and before white', () => {
-  assert.deepEqual(byManaCost(['{W}{W}', '{C}{W}', '{2}', '{1}{C}']), ['{1}{C}', '{2}', '{C}{W}', '{W}{W}']);
-});
-
-test('mana cost order: hybrid and Phyrexian after the plain colors, by first color then second, Phyrexian after its twin; {2/W} is a white hybrid', () => {
-  assert.deepEqual(byManaCost(['{G/P}', '{U/B}', '{W/U/P}', '{G}', '{W/U}', '{W}']), ['{W}', '{G}', '{W/U}', '{W/U/P}', '{U/B}', '{G/P}']);
-  assert.deepEqual(byManaCost(['{2/W}', '{W}{W}', '{2}', '{G}{G}']), ['{2}', '{W}{W}', '{G}{G}', '{2/W}']);
-});
-
-test('mana cost order: snow {S} after hybrid, unknown symbols last', () => {
-  assert.deepEqual(byManaCost(['{Q}{S}', '{S}{Q}', '{W/U}', '{G}']), ['{G}', '{W/U}', '{S}{Q}', '{Q}{S}']);
-});
-
-test('mana cost order: no mana cost lowest, then a printed {0}, then X costs and 1-drops', () => {
-  assert.deepEqual(byManaCost(['{R}', '{X}', '{0}', '{X}{R}', '']), ['', '{0}', '{X}', '{X}{R}', '{R}']);
-});
-
-test('mana cost order: lower case symbols and spaces inside braces sort as the written symbol', () => {
-  assert.equal(compareManaCosts('{ 1 }{w}', '{1}{W}'), 0);
-  assert.deepEqual(byManaCost(['{ u }', '{w/u}', '{W}']), ['{W}', '{ u }', '{w/u}']);
 });

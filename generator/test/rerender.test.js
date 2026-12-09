@@ -75,6 +75,46 @@ test('re-render cards made with an older version', async (t) => {
   assert.equal((await store.cards.get(C)).renderVersion, '1.0.0');
 });
 
+test('cards whose saved image shows another symbol than the card shows now are outdated too', async (t) => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'rerender-sym-'));
+  const config = loadConfig([], { WORKSPACE: ws });
+  for (const d of Object.values(config.dirs)) fs.mkdirSync(d, { recursive: true });
+  const store = await createStore(config);
+  t.after(() => { store.close(); fs.rmSync(ws, { recursive: true, force: true }); });
+  let settings = {};
+  const symbols = { path: (id) => (id.startsWith('zesty/') ? `/sym/${id}` : null) };
+  const engine = { render: async () => Object.assign(await sharp({ create: { width: 20, height: 28, channels: 4, background: '#fff' } }).png().toBuffer(), { nameFit: 1 }) };
+  const renderer = new RenderService({ engine, placement: {}, uploads: { path: (id) => `/uploads/${id}` }, symbols, settings: { get: () => settings } });
+  const cards = new CardService({ cards: store.cards, cardImages: store.blobs.cardImages, renderer, version: '2.0.0' });
+  const rr = new RerenderService({ cards, version: '2.0.0', changesFile: path.join(ws, 'none.json') });
+  const card = (name, set, preset) => ({ name, footerOn: true, footer: { rarity: 'R', set }, setSymbolPreset: preset });
+  const pals = await cards.save(A, card('Pals', 'ABC', 'zesty/pals'));
+  await cards.save(B, card('Slice already', 'ABC', 'zesty/slice'));
+  await cards.save(C, card('Other set', 'XYZ', 'zesty/pals'));
+  assert.equal((await rr.status()).outdated, 0);
+
+  settings = { assignedSymbols: { ABC: 'zesty/slice' } };
+  let st = await rr.status();
+  assert.equal(st.outdated, 1); // only the card whose image would change; its own choice equals the Assigned symbol: current
+  assert.deepEqual(st.reasons, { version: 0, symbol: 1 });
+  assert.deepEqual(st.changes, []);
+  assert.equal((await store.cards.get(pals.id)).card.setSymbolPreset, 'zesty/pals'); // assigning never writes to cards
+
+  await rr.start();
+  while ((await rr.status()).job.running) await new Promise((r) => setTimeout(r, 20));
+  assert.equal((await rr.status()).outdated, 0); // current again after the re-render
+
+  settings = {}; // the assignment removed: the card shows its own choice again
+  assert.deepEqual((await rr.status()).reasons, { version: 0, symbol: 1 });
+
+  // cards rendered before images recorded their symbol count as outdated, and the reasons are counted separately
+  await store.cards.put(C, card('Never recorded', 'XYZ', 'zesty/pals'), '2026-01-01T00:00:00.000Z', '1.0.0');
+  await store.cards.put('dddddddddddddddd', card('No symbol recorded', 'XYZ', 'zesty/pals'), '2026-01-01T00:00:00.000Z');
+  st = await rr.status();
+  assert.deepEqual(st.reasons, { version: 2, symbol: 3 });
+  assert.equal(st.outdated, 3);
+});
+
 test('cards someone waits for jump the queue', async (t) => {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'rerender-q-'));
   const config = loadConfig([], { WORKSPACE: ws });

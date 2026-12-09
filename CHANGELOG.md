@@ -10,17 +10,30 @@
   With cards selected, **Overview** in the selection bar shows their statistics.
 - Card library: a **Set** dropdown next to the filter shows one set's cards in the Grid, Table and Overview. It starts
   at **All sets** each time the library opens.
-- Card library: with one set chosen, **Set symbol** next to the Set dropdown gives that set its own default symbol.
-  Cards of the set that are set to **Use default** show it instead of the default symbol.
-- Card library and Print: the **Set** dropdown shows each set's symbol beside its code and card count: the set's own
-  default symbol, else the design most of its cards use, else the default symbol. The Overview shows it in its heading
-  and in the Sets table.
+- Set symbols: a set can have an **assigned symbol**. Every card of the set shows it, tokens included, whatever symbol
+  the card chose; each card keeps its own choice and shows it again when the assignment is removed or the card moves to
+  another set. Assign, change or remove it with **Set symbol** next to the Card library's Set dropdown (one set chosen),
+  with **Assign to set ABC** in the editor's symbol picker, or with **Change** / **Remove** on the editor's Set symbol
+  field, which shows the assigned symbol locked. Bulk **Edit** says how many selected cards keep showing an assigned
+  symbol.
+- Set symbols: a set's assigned symbol shows beside its code in the Card library's and Print's **Set** dropdown, the
+  Overview, the Table's Set code column and the Set code suggestions (editor, bulk **Edit**, Table). A set without one
+  shows no symbol there.
+- Re-rendering: after an assigned symbol or the default symbol changes, or a theme is deleted, the cards whose saved
+  image shows an old symbol are re-rendered in the background, or you're asked first when automatic re-rendering is
+  off. Cards whose image went out of date before (an earlier default symbol change) are found too, and get an
+  **old symbol** tag in the Table.
 - Editor, bulk **Edit** and the Card library's Table: **Set code**, **Language**, **Artist** and **Copyright** suggest
   the 50 values your saved cards used most recently, newest first. Typing filters them, and picking one fills the field
   (in the Table, it saves the cell); any other value can still be typed. Set code and Language turn upper case as you
   type. **Import settings…** adds the settings file's suggested values after yours instead of replacing them.
 
 ### Changed
+- Set symbol picker: a group of Set symbols (Zesty, Studio, your own) is now a **theme**: **Upload theme**,
+  **Download theme**, **Delete theme**. Deleting a theme lists the sets that have one of its symbols assigned, with
+  their card counts, and removes those assignments.
+- Settings menu: **Re-render cards automatically** (was **Re-render cards after updates**) also covers cards that show
+  an old symbol.
 - Collector line: the **Set code** and **Language** are saved in upper case, whether a card is saved from the editor,
   changed in **Edit** or a Table cell, or imported. Saved cards keep what they have until they are saved again. **Import
   CSV** compares them the same way, so "abc" in the file is no change for a card with "ABC".
