@@ -1,6 +1,6 @@
 // Export of everything the user made or chose, for keeping a copy or moving to another computer:
 //   settings: preferences (library view, table columns, custom card types and subtypes) as one JSON file, which can
-//             be imported again;
+//             be imported again (its Remembered values are added to the current lists, not replacing them);
 //   backup:   one ZIP with the settings, every card and art library record (as JSON, whichever store is used), the
 //             uploaded images (card images, art, set symbols) and the rendered cards. Thumbnails, temporary files
 //             and logs are left out (they are rebuilt or not needed).
@@ -31,9 +31,8 @@ export class BackupService {
       throw badRequest('not a Card Studio settings file (export one with "Export settings")');
     }
     const { rememberedValues, rememberedValuesFilled, ...rest } = doc.settings;
-    this.settings.update(rest);
-    if (rememberedValues && typeof rememberedValues === 'object') await this.remembered.merge(rememberedValues);
-    return this.settings.get();
+    if (rememberedValues) await this.remembered.merge(rememberedValues); // first: if the one-time fill fails, nothing is imported
+    return this.settings.update(rest);
   }
 
   /** Everything as one ZIP: {name, data}. */

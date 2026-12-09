@@ -1,4 +1,5 @@
-// End-to-end: Remembered values are recorded when a card is saved or changed, and the one-time fill from saved cards.
+// End-to-end: Remembered values are recorded when a card is saved or changed, the one-time fill from saved cards, and
+// merged when a settings file is imported.
 // Starts the Studio on a temporary workspace (renders with Card Conjurer).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,7 +7,7 @@ import { startStudio } from './studio-helper.js';
 
 const card = (name, footer) => ({ name, mana: '{1}', type: 'Instant', oracle: '', template: 'regular', footerOn: true, footer: { rarity: 'C', ...footer } });
 
-test('Remembered values: recorded on save and on a change, codes upper case on the card, one-time fill', { timeout: 180_000 }, async (t) => {
+test('Remembered values: recorded on save and on a change, codes upper case on the card, one-time fill, merged on settings import', { timeout: 180_000 }, async (t) => {
   const studio = await startStudio();
   t.after(studio.stop);
   const { json } = studio;
@@ -55,4 +56,10 @@ test('Remembered values: recorded on save and on a change, codes upper case on t
   // a file without the lists leaves them unchanged
   assert.equal((await importFile({ libView: 'table' })).status, 200);
   assert.deepEqual(await remembered(), { set: ['QQQ', 'RRR'], language: ['EN'], artist: ['John Avon'], copyright: [] });
+
+  // a workspace never filled is filled from its saved cards first, then the file's values follow
+  assert.equal((await json('/api/settings', { method: 'POST', body: { rememberedValues: null, rememberedValuesFilled: null } })).status, 200);
+  const merged = (await importFile({ rememberedValues: { set: ['zzz'] } })).body;
+  assert.deepEqual(merged.rememberedValues, { set: ['QQQ', 'NEW', 'XYZ', 'ZZZ'], language: ['DE', 'EN'], artist: ['Rebecca Guay'], copyright: ['© Me'] });
+  assert.equal(merged.rememberedValuesFilled, true);
 });

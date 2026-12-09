@@ -1,5 +1,6 @@
 // Remembered values (GLOSSARY.md, docs/adr/0001-remembered-values-are-a-stored-list.md): the Set code, Language, Artist
-// and Copyright lists the Studio suggests, kept in the settings (rememberedValues). Every card save records its values.
+// and Copyright lists the Studio suggests, kept in the settings (rememberedValues). Every card save records its values;
+// an imported settings file adds its values after the current ones.
 // A workspace whose lists were never filled gets them from its saved cards once (rememberedValuesFilled marks it done).
 import { rememberCard, listsFromCards, mergeLists } from '../domain/remembered-values.js';
 import { createLogger } from '../util/logger.js';
@@ -28,13 +29,16 @@ export class RememberedValuesService {
 
   /** A card was saved: its values go to the top of the lists. */
   async record(card) {
-    await this.ensureFilled();
-    this.settings.update({ rememberedValues: rememberCard(this.settings.get().rememberedValues || {}, card) });
+    await this.#updateLists((lists) => rememberCard(lists, card));
   }
 
   /** A settings file's lists were imported: its values not already remembered go after the current ones. */
   async merge(lists) {
+    await this.#updateLists((current) => mergeLists(current, lists));
+  }
+
+  async #updateLists(change) {
     await this.ensureFilled();
-    this.settings.update({ rememberedValues: mergeLists(this.settings.get().rememberedValues || {}, lists) });
+    this.settings.update({ rememberedValues: change(this.settings.get().rememberedValues || {}) });
   }
 }

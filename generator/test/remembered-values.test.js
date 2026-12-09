@@ -65,7 +65,7 @@ test('a merged list keeps at most 10 values: the current ones first', () => {
   const current = { artist: Array.from({ length: 8 }, (_, i) => `Mine ${i + 1}`) };
   const file = { artist: ['Mine 2', 'File 1', 'File 2', 'File 3', 'File 4'] };
   assert.deepEqual(mergeLists(current, file).artist, [...current.artist, 'File 1', 'File 2']);
-  assert.deepEqual(mergeLists({ set: Array.from({ length: 10 }, (_, i) => `S${i}`) }, { set: ['NEW'] }).set.length, 10);
+  assert.equal(mergeLists({ set: Array.from({ length: 10 }, (_, i) => `S${i}`) }, { set: ['NEW'] }).set.length, 10);
 });
 
 test('a file without lists, or with a field missing or not a list, leaves those lists unchanged', () => {
