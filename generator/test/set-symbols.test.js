@@ -115,6 +115,20 @@ test('rendering: the card symbol, else the default symbol from the settings, els
   await r.render(card({ setSymbolPreset: 'gone/design' })); assert.match(got, /zest-z-rare\.svg$/); // deleted set → default
 });
 
+test('rendering: a card set to "Use default" takes its Set\'s default symbol before the global default', async () => {
+  let got;
+  const engine = { render: async (c, o) => { got = o.setSymbolPath; return Object.assign(Buffer.alloc(0), { nameFit: 1 }); } };
+  const settings = { defaultSetSymbol: 'zesty/zest-z', setDefaultSymbols: { ABC: 'zesty/wedge', OLD: 'gone/design' } };
+  const r = new RenderService({ engine, placement: {}, uploads: { path: (id) => `/uploads/${id}` }, symbols: s, settings: { get: () => settings } });
+  const card = (set, extra) => ({ name: 'X', footerOn: true, footer: { rarity: 'R', set }, ...extra });
+  await r.render(card('ABC')); assert.match(got, /wedge-rare\.svg$/);
+  await r.render(card(' abc ')); assert.match(got, /wedge-rare\.svg$/); // the Set code as the library groups it
+  await r.render(card('XYZ')); assert.match(got, /zest-z-rare\.svg$/); // no Set default: the global default
+  await r.render(card('OLD')); assert.match(got, /zest-z-rare\.svg$/); // its design was deleted: the global default
+  await r.render(card('ABC', { setSymbolPreset: 'zesty/zest-z' })); assert.match(got, /zest-z-rare\.svg$/); // the card's own choice wins
+  await r.render(card('ABC', { setSymbolId: 'abc.png' })); assert.equal(got, '/uploads/abc.png');
+});
+
 test('downloads a set or one design as a ZIP of re-uploadable files', async () => {
   const one = await s.zipSet('zesty', 'zest-z');
   assert.equal(one.name, 'zesty-zest-z-set-symbols.zip');

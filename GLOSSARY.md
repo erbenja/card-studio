@@ -15,8 +15,18 @@ The short code (e.g. "ABC") in a card's collector line that says which **Set** t
 _Avoid_: Set name, set ID
 
 **Symbol set**:
-A named group of uploaded set-symbol designs, one per rarity. It is artwork only and does not decide which **Set** a card belongs to.
+A named group of **Symbol designs**, built in or uploaded. It is artwork only and does not decide which **Set** a card belongs to.
 _Avoid_: Set (when you mean the symbol artwork)
+
+**Symbol design**:
+One set-symbol design in a **Symbol set**, with a variant for each rarity. A card shows the variant of its own rarity.
+_Avoid_: Preset
+
+**Default symbol**:
+The **Symbol design** (or, if none is chosen, the built-in star) shown by every card set to "Use default" whose **Set** has no **Set default symbol**.
+
+**Set default symbol**:
+The **Symbol design** a **Set** gives its cards that are set to "Use default", in place of the **Default symbol**. A card's own chosen symbol always wins.
 
 **Token**:
 A card made from a token frame. Tokens have no mana cost and do not count toward a **Set**'s card count.

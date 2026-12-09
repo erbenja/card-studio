@@ -4,11 +4,13 @@
 
 ### Added
 - Card library: an **Overview** view next to **Grid** and **Table** with statistics of the selected cards, or else of
-  every card the filter and set show: card count, card color and pips, mana curve, card type and rarity, plus a
-  per-set table when the cards come from several sets. Tokens are counted on their own.
+  every card the filter and set show: card count, card color (a donut chart) and pips, mana curve, card type and rarity
+  (each in its rarity's color), plus a per-set table when the cards come from several sets. Tokens are counted on their own.
   With cards selected, **Overview** in the selection bar shows their statistics.
 - Card library: a **Set** dropdown next to the filter shows one set's cards in the Grid, Table and Overview. It starts
   at **All sets** each time the library opens.
+- Card library: with one set chosen, **Set symbol** next to the Set dropdown gives that set its own default symbol.
+  Cards of the set that are set to **Use default** show it instead of the default symbol.
 
 ### Changed
 - Print: the set dropdown says **No set code** for cards without a set code (was **No set**).

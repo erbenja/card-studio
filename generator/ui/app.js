@@ -98,7 +98,7 @@ form.addEventListener('input', (e) => {
   const el = e.target;
   if (!el.name) return;
   setPath(state.card, el.name, el.type === 'checkbox' ? el.checked : el.value);
-  if (el.name === 'footerOn' || el.name === 'footer.rarity') updateFooterUI(); // the symbol thumbnail follows the rarity
+  if (['footerOn', 'footer.rarity', 'footer.set'].includes(el.name)) updateFooterUI(); // the symbol thumbnail follows the rarity and the Set's default
   if (el.name === 'name') updateTitle();
   if (el.name === 'type') updateTypeUI();
   if (el.name === 'oracle') scanTokens();
@@ -625,15 +625,18 @@ async function loadUsedSubtypes() {
 // Ready-made designs (set-symbols/ on the server): a card keeps the design and is drawn in its own rarity's variant.
 let symbolLib = [];
 let defaultSymbol = null; // design id used by cards set to "Use default" (settings.json defaultSetSymbol); null = the star
+let setDefaultSymbols = {}; // Set code → design id: a Set's default symbol, before the global one (settings.json setDefaultSymbols)
 const RARITY_VARIANT = { C: 'common', U: 'uncommon', R: 'rare', M: 'mythic', S: 'special' };
 const loadSymbols = async () => { try { symbolLib = await (await api('/api/set-symbols')).json(); } catch { symbolLib = []; } };
 const starUrl = (rarity) => `/api/default-set-symbol/${rarity || 'C'}`; // the default four-pointed star
 const symbolDesign = (id) => symbolLib.find((d) => d.id === id);
 const presetUrl = (id, rarity) => { const d = symbolDesign(id), v = RARITY_VARIANT[rarity || 'C']; return d ? d.variants[v] || (v === 'special' && d.variants.mythic) || Object.values(d.variants)[0] : null; }; // no special: mythic
-/** Thumbnail URL and label for a set symbol choice ({preset, id}) at a rarity. */
-function symbolView({ preset, id }, rarity) {
+/** Thumbnail URL and label for a set symbol choice ({preset, id}) at a rarity, on a card of Set code `set`. */
+function symbolView({ preset, id }, rarity, set = '') {
   if (preset && symbolDesign(preset)) return { url: presetUrl(preset, rarity), label: symbolDesign(preset).title };
   if (id && !preset) return { url: `/api/file/${id}`, label: 'Uploaded image' };
+  const sd = set && symbolDesign(setDefaultSymbols[set]); // the Set's default symbol (also skipped when its design was deleted)
+  if (sd) return { url: presetUrl(sd.id, rarity), label: `Default for set ${set}: ${sd.title}` };
   const d = defaultSymbol && symbolDesign(defaultSymbol); // the default (also for a design whose set was deleted)
   return d ? { url: presetUrl(defaultSymbol, rarity), label: `Default: ${d.title}` } : { url: starUrl(rarity), label: 'Default: star (colored by rarity)' };
 }
@@ -650,7 +653,7 @@ function updateFooterUI() {
   $('#footerFields').classList.toggle('disabled', !c.footerOn);
   if (/^[RM]$/.test(c.footer?.rarity || '') && c.footerOn !== false) tips.hint('holo-stamp', '#holoStampField', 'Holo stamp', 'Rare and mythic cards get a foil stamp under the text box: blank, or with the foil design.');
   $('#holoStampField').classList.toggle('off', !/^[RM]$/.test(c.footer?.rarity || '')); // only rare and mythic cards have the stamp; its place stays, so the fields don't jump
-  const v = symbolView({ preset: c.setSymbolPreset, id: c.setSymbolId }, c.footer?.rarity);
+  const v = symbolView({ preset: c.setSymbolPreset, id: c.setSymbolId }, c.footer?.rarity, setCode(c));
   $('#symbolThumb').hidden = !v.url;
   if (v.url) $('#symbolThumb').src = v.url;
   $('#symbolName').textContent = v.label;
@@ -672,9 +675,10 @@ function renderSymGrid(current) {
       + symbolLib.filter((d) => d.set === first.set).map((d) => tile(d.id, d.title, variantImgs(d), d.idea)).join('')).join('')
     + (symbolLib.length ? '' : '<p class="lib-empty">No set symbols yet. Use <b>Upload set</b> to add your own.</p>');
 }
-async function pickSymbol(current, rarity = 'R') {
+async function pickSymbol(current, rarity = 'R', title = 'Set symbol') {
   if (!symbolLib.length) await loadSymbols();
   renderSymGrid(current);
+  $('#symTitle').textContent = title;
   $('#symUpload').hidden = true;
   symDlg.showModal();
   tips.hint('symbol-picker', '#symGrid .sym-opt', 'Set symbols', 'Each card shows the design in its own rarity color. Hover a design to make it the default or download it; <b>Upload set</b> adds your own.');
@@ -987,6 +991,7 @@ function applySettings(s) {
   if (Array.isArray(s.customSubtypes)) customSubs = s.customSubtypes.filter((t) => typeof t === 'string');
   if (isToken(s.tokenTemplate)) tokenTemplate = s.tokenTemplate;
   defaultSymbol = typeof s.defaultSetSymbol === 'string' ? s.defaultSetSymbol : null;
+  setDefaultSymbols = s.setDefaultSymbols && typeof s.setDefaultSymbols === 'object' && !Array.isArray(s.setDefaultSymbols) ? s.setDefaultSymbols : {};
   if (typeof s.printGap === 'number' && s.printGap >= 0 && s.printGap <= 10) printGap = s.printGap;
   printMarks = s.printMarks !== false;
   printRerender = s.printRerender !== false;
@@ -1131,11 +1136,25 @@ const libEmpty = () => (libCards.length ? 'No cards match the filter.' : 'No sav
 const COLOR_LABEL = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green', Multicolor: 'Multicolor', Colorless: 'Colorless' };
 const RARITY_LABEL = Object.fromEntries(RARITIES), SET_RARITIES = RARITIES.slice(0, 4); // the per-set table splits C/U/R/M
 const pct = (n, total) => (total ? `${Math.round((n / total) * 100)}%` : '0%');
-/** Labelled horizontal bars: [key, label, count] rows, each bar as long as its share of the total. */
+/** Labelled horizontal bars: [key, label, count] rows, each bar as long as its share of the total; with a class
+ * prefix (cls), each bar and its label's dot take that key's color (cls-key). */
 const barList = (rows, total, cls = '') => `<div class="ov-bars">${rows.map(([key, label, n]) => `
-  <div class="ov-row"><span class="ov-label">${esc(label)}</span>
+  <div class="ov-row"><span class="ov-label">${cls ? `<span class="ov-pip ${cls}-${esc(key)}" aria-hidden="true"></span>` : ''}${esc(label)}</span>
     <span class="ov-track"><span class="ov-bar ${cls}${cls ? `-${esc(key)}` : ''}" style="width:${total ? (n / total) * 100 : 0}%"></span></span>
     <span class="ov-n">${n}</span><span class="ov-pct">${pct(n, total)}</span></div>`).join('')}</div>`;
+/** A donut of [key, label, count] rows (keys colored by cls-key), the total in its middle, and a legend with counts and shares. */
+function donut(rows, total, cls) {
+  const R = 40, C = 2 * Math.PI * R;
+  let at = 0;
+  const arcs = rows.filter(([, , n]) => n).map(([key, label, n]) => {
+    const len = (n / total) * C, arc = `<circle class="${cls}-${esc(key)}" r="${R}" cx="50" cy="50" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-at}"><title>${esc(label)}: ${n} (${pct(n, total)})</title></circle>`;
+    at += len; return arc;
+  }).join('');
+  return `<div class="ov-donut-wrap"><svg class="ov-donut" viewBox="0 0 100 100" role="img" aria-label="${rows.filter(([, , n]) => n).map(([, l, n]) => `${esc(l)} ${n}`).join(', ')}">
+    <circle class="ov-donut-track" r="${R}" cx="50" cy="50"/><g transform="rotate(-90 50 50)">${arcs}</g>
+    <text x="50" y="50" class="ov-donut-n">${total}</text><text x="50" y="63" class="ov-donut-sub">${total === 1 ? 'card' : 'cards'}</text></svg>
+    <div class="ov-legend">${rows.map(([key, label, n]) => `<div class="ov-legend-row${n ? '' : ' zero'}"><span class="ov-pip ${cls}-${esc(key)}" aria-hidden="true"></span><span class="ov-label">${esc(label)}</span><span class="ov-n">${n}</span><span class="ov-pct">${pct(n, total)}</span></div>`).join('')}</div></div>`;
+}
 function overviewHeading(s) {
   const set = $('#libSet').value, q = $('#libSearch').value.trim();
   const what = libSelected.size ? [plural(s.count, 'selected card')]
@@ -1149,7 +1168,7 @@ function renderOverview() {
   if (!s.count) { $('#libOverview').innerHTML = `${overviewHeading(s)}<div class="lib-empty">Only tokens here: they are left out of the statistics.</div>`; return; }
   $('#libOverview').innerHTML = overviewHeading(s) + `<div class="ov-cards">
     <section class="ov-card"><h4>Card color</h4>
-      ${barList(Object.entries(s.colors).map(([k, n]) => [k, COLOR_LABEL[k], n]), s.count, 'ov-c')}
+      ${donut(Object.entries(s.colors).map(([k, n]) => [k, COLOR_LABEL[k], n]), s.count, 'ov-c')}
       <p class="ov-pips" title="How many symbols of each color the mana costs have; a hybrid symbol counts for each of its colors">Pips: ${COLORS.map((k) => `<span class="ov-pip ov-c-${k}" aria-hidden="true"></span>${k} ${s.pips[k]}`).join(' · ')}</p>
     </section>
     <section class="ov-card"><h4>Mana curve</h4>
@@ -1164,7 +1183,7 @@ function renderOverview() {
       <p class="ov-note">A card with several types (Artifact Creature) counts under each, so these can add up to more than the card count.</p>
     </section>
     <section class="ov-card"><h4>Rarity</h4>
-      ${barList(Object.entries(s.rarities).map(([k, n]) => [k, RARITY_LABEL[k], n]), s.count)}
+      ${barList(Object.entries(s.rarities).map(([k, n]) => [k, RARITY_LABEL[k], n]), s.count, 'ov-r')}
     </section>
     ${s.sets.length > 1 ? `<section class="ov-card"><h4>Sets</h4>
       <table class="ov-sets"><thead><tr><th>Set code</th><th>Cards</th>${SET_RARITIES.map(([k, label]) => `<th title="${label}">${k}</th>`).join('')}</tr></thead>
@@ -1176,6 +1195,7 @@ function renderOverview() {
 function renderLib() {
   const table = libView === 'table', overview = libView === 'overview', cards = overview ? [] : shownCards();
   setSeg('#libView', libView);
+  updateLibSetSymbol();
   $('#libSortSel').hidden = table || overview; // the table sorts by its column headers; order doesn't matter in the Overview
   if (overview) tips.hint('overview', '#libSet', 'Statistics of your cards', 'Pick a set, filter or select cards: the Overview counts them by card color, mana curve, card type and rarity.');
   if (table) tips.hint('table-view', '#libTable thead th.c-name', 'Edit cards in place', 'Click a cell to change it; Enter saves and re-renders the card. <b>Columns</b> picks what is shown, <b>Export CSV</b> and <b>Import CSV</b> work with spreadsheets.');
@@ -1316,6 +1336,27 @@ $('#libView').addEventListener('click', (e) => setLibView(e.target.closest('butt
 $('#btnLibSelOverview').addEventListener('click', () => setLibView('overview'));
 $('#libSearch').addEventListener('input', renderLib);
 $('#libSet').addEventListener('change', renderLib);
+// A Set's default symbol: the button beside the Set dropdown shows it (rare) and picks it; only for one Set with a code
+function updateLibSetSymbol() {
+  const set = $('#libSet').value, b = $('#btnLibSetSymbol'), d = symbolDesign(setDefaultSymbols[set]);
+  b.classList.toggle('off', !set || set === '*'); // invisible, not removed: the search box and dropdowns don't shift
+  b.querySelector('img').src = d ? presetUrl(d.id, 'R') : symbolView({}, 'R').url;
+  b.title = `Default symbol for set ${set}: ${d ? d.title : `none, cards use the default symbol (${defaultTitle()})`}. Cards of the set that are set to “Use default” show it.`;
+}
+$('#btnLibSetSymbol').addEventListener('click', async () => {
+  const set = $('#libSet').value;
+  if (!set || set === '*') return;
+  const id = await pickSymbol(setDefaultSymbols[set] || '', 'R', `Default symbol for set ${set}`);
+  if (id === undefined) return;
+  const next = { ...setDefaultSymbols };
+  if (id) next[set] = id; else delete next[set];
+  setDefaultSymbols = next;
+  await saveSetting('setDefaultSymbols', Object.keys(next).length ? next : null);
+  updateLibSetSymbol(); updateFooterUI();
+  if (setCode(state.card) === set) render();
+  toast(id ? `Set ${set} now uses ${symbolDesign(id).title} for cards set to “Use default”. Saved cards show it when they are saved again.`
+    : `Set ${set} has no default symbol: its cards use the default symbol (${defaultTitle()}).`);
+});
 
 // Table columns: the menu lists every data column; hidden ones are remembered per browser. The checkbox, open and
 // actions columns always show.

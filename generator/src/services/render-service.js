@@ -39,12 +39,15 @@ export class RenderService {
         key: placementKey(card.sourceId, card.artId, template),
       });
     }
-    // a ready-made design in the card's rarity, an uploaded image, or the default: the design chosen as default in the
-    // settings (defaultSetSymbol), else (null) the built-in star. A design that no longer exists falls back to the default.
+    // a ready-made design in the card's rarity, an uploaded image, or a default: its Set's default symbol (settings
+    // setDefaultSymbols, by Set code), else the design chosen as default in the settings (defaultSetSymbol), else (null)
+    // the built-in star. A design that no longer exists falls back to the next default.
     const design = (id) => (id && this.symbols?.path(id, c.footer.rarity)) || null;
+    const settings = this.settings?.get() || {};
+    const setCode = String(card.footer?.set || '').trim().toUpperCase(); // as the Card library groups it (ui/card-stats.js)
     const setSymbolPath = !c.footer ? null
       : (card.setSymbolPreset && design(card.setSymbolPreset)) || (card.setSymbolId && !card.setSymbolPreset ? this.uploads.path(card.setSymbolId) : null)
-        || design(this.settings?.get().defaultSetSymbol);
+        || (setCode && design(settings.setDefaultSymbols?.[setCode])) || design(settings.defaultSetSymbol);
     const t0 = performance.now();
     try {
       const png = await this.engine.render(c, { artPath: art.artPath, template, setSymbolPath, artPlacement: art.artPlacement });
