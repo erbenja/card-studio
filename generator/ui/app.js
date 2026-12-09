@@ -1200,7 +1200,7 @@ function renderOverview() {
     <section class="ov-card"><h4>Rarity</h4>
       ${barList(Object.entries(s.rarities).map(([k, n]) => [k, RARITY_LABEL[k], n]), s.count, 'ov-r')}
     </section>
-    ${s.sets.length > 1 ? `<section class="ov-card"><h4>Sets</h4>
+    ${s.sets.length > 1 ? `<section class="ov-card ov-wide"><h4>Sets</h4>
       <table class="ov-sets"><thead><tr><th>Set code</th><th>Cards</th>${SET_RARITIES.map(([k, label]) => `<th title="${label}">${k}</th>`).join('')}</tr></thead>
       <tbody>${s.sets.map((r) => `<tr><td>${r.set ? `${setSymbolImg(r.set)}${esc(r.set)}` : '<span class="muted">No set code</span>'}</td><td>${r.count}</td>${SET_RARITIES.map(([k]) => `<td>${r.rarities[k]}</td>`).join('')}</tr>`).join('')}</tbody></table>
     </section>` : ''}
