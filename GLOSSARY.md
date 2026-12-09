@@ -34,6 +34,10 @@ The symbol the Studio shows for a **Set** (in the Set dropdown and the **Overvie
 **Token**:
 A card made from a token frame. Tokens have no mana cost and do not count toward a **Set**'s card count.
 
+**Remembered values**:
+The values of a collector-line field (**Set code**, Language, Artist, Copyright) that the Studio offers as suggestions: the 10 most recently used, newest first. A value is remembered when a card that has it is saved or imported, and stays remembered after no card has it any more, until 10 newer values push it out. Set code and Language are always upper case.
+_Avoid_: History, presets, options
+
 ### Card library
 
 **Card library**:

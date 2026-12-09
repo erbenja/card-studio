@@ -45,11 +45,13 @@ test('studio API', { timeout: 180_000 }, async (t) => {
   assert.equal(await hostStatus('localhost:' + port), 200);
 
   // preferences: stored in the workspace, so they outlive the port (the desktop app gets a new one at every start)
-  assert.deepEqual((await json('/api/settings')).body, {});
+  // (a new workspace starts with empty Remembered values, filled once from its saved cards: none)
+  const remembered = { rememberedValues: { set: [], language: [], artist: [], copyright: [] }, rememberedValuesFilled: true };
+  assert.deepEqual((await json('/api/settings')).body, remembered);
   assert.deepEqual((await json('/api/settings', { method: 'POST', body: { libView: 'table', libHiddenColumns: ['flavor', 'note'] } })).body,
-    { libView: 'table', libHiddenColumns: ['flavor', 'note'] });
-  assert.deepEqual((await json('/api/settings', { method: 'POST', body: { libView: null } })).body, { libHiddenColumns: ['flavor', 'note'] });
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(studio.ws, 'settings.json'), 'utf8')), { libHiddenColumns: ['flavor', 'note'] });
+    { ...remembered, libView: 'table', libHiddenColumns: ['flavor', 'note'] });
+  assert.deepEqual((await json('/api/settings', { method: 'POST', body: { libView: null } })).body, { ...remembered, libHiddenColumns: ['flavor', 'note'] });
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(studio.ws, 'settings.json'), 'utf8')), { ...remembered, libHiddenColumns: ['flavor', 'note'] });
   assert.equal((await json('/api/settings', { method: 'POST', body: ['x'] })).status, 400);
   assert.equal((await json('/api/settings', { method: 'POST', body: { '../x': 1 } })).status, 400);
 
@@ -147,7 +149,7 @@ test('studio API', { timeout: 180_000 }, async (t) => {
   const exported = (await json('/api/backup/settings')).body; // JSON, parsed by the helper
   assert.equal(exported.format, 'card-studio-settings'); assert.deepEqual(exported.settings.libHiddenColumns, ['flavor', 'note']);
   assert.deepEqual((await json('/api/backup/settings', { method: 'POST', body: { ...exported, settings: { customSubtypes: ['Zesty'] } } })).body,
-    { libHiddenColumns: ['flavor', 'note'], customSubtypes: ['Zesty'] });
+    { ...remembered, libHiddenColumns: ['flavor', 'note'], customSubtypes: ['Zesty'] });
   assert.equal((await json('/api/backup/settings', { method: 'POST', body: { libView: 'grid' } })).status, 400);
   const backup = (await json('/api/backup/download')).body, backupText = backup.toString('latin1');
   for (const name of ['manifest.json', 'settings.json', 'cards.json', 'art-library.json', `uploads/${up.body.id}`, `cards/${saved.id}.png`]) assert.ok(backupText.includes(name), name);

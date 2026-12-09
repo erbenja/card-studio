@@ -2,9 +2,13 @@
 import crypto from 'node:crypto';
 import sharp from 'sharp';
 import { applyPatch, summary } from '../domain/card.js';
+import { withUpperCaseCodes } from '../domain/remembered-values.js';
 import { cardsToCsv, planImport } from '../domain/card-table.js';
 import { badRequest, notFound } from '../domain/errors.js';
 import { CARD_SIZE } from '../domain/templates.js';
+import { createLogger } from '../util/logger.js';
+
+const log = createLogger('cards');
 
 const CARD_ID = /^[a-f0-9]{16}$/;
 export const isCardId = (id) => CARD_ID.test(id || '');
@@ -12,8 +16,9 @@ const assertId = (id) => { if (!isCardId(id)) throw badRequest('bad card id'); r
 const newId = () => crypto.randomBytes(8).toString('hex');
 
 export class CardService {
-  /** @param {{cards, cardImages, renderer: import('./render-service.js').RenderService, version: string}} deps */
-  constructor({ cards, cardImages, renderer, version = null }) { Object.assign(this, { cards, cardImages, renderer, version }); this.locks = new Map(); }
+  /** @param {{cards, cardImages, renderer: import('./render-service.js').RenderService, version: string,
+   *   remembered?: import('./remembered-values-service.js').RememberedValuesService}} deps */
+  constructor({ cards, cardImages, renderer, version = null, remembered = null }) { Object.assign(this, { cards, cardImages, renderer, version, remembered }); this.locks = new Map(); }
 
   /** Run fn with the card's writes serialized: a save and a background re-render of one card never interleave. */
   async locked(id, fn) {
@@ -34,14 +39,19 @@ export class CardService {
     return rec;
   }
 
-  /** Render and store. A missing or malformed id creates a new card. → {id, notes} */
+  /**
+   * Render and store; Set code and Language are stored in upper case, and the card's collector-line values are
+   * remembered (Remembered values). A missing or malformed id creates a new card. → {id, notes}
+   */
   async save(id, card) {
     id = isCardId(id) ? id : newId();
+    card = withUpperCaseCodes(card);
     const { png, notes } = await this.renderer.render(card);
     await this.locked(id, async () => {
       await this.writeImages(id, png);
       await this.cards.put(id, card, undefined, this.version);
     });
+    try { await this.remembered?.record(card); } catch (e) { log.warn('remembering values failed', { id, error: e.message }); } // the card is saved anyway
     return { id, notes };
   }
 
