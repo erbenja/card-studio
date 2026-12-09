@@ -55,6 +55,7 @@ async function api(path, opts = {}) {
     if (res.status >= 500) reportError('warn', `${opts.method || 'GET'} ${path} → ${res.status}: ${msg}`); // the server logs details too
     throw new Error(msg);
   }
+  if (opts.method === 'POST' && /^\/api\/cards(\/[^/]+\/patch)?$/.test(path)) rememberedChanged(); // a save: it records the Remembered values
   return res;
 }
 // Errors in the page go to the Studio's log files (Download logs), where they can be analyzed with the server side.
@@ -591,6 +592,34 @@ async function loadUsedSubtypes() {
   } catch { usedSubs = []; }
 }
 
+// ---------- Remembered values (GLOSSARY.md) ----------
+// Set code, Language, Artist and Copyright suggest the values recent saves used (settings rememberedValues). Each stays
+// a free text box; picking a suggestion fills it like typing would. Set code and Language are upper case as you type.
+let remembered = {}; // field → values, most recently used first
+const CODE_FIELDS = ['set', 'language'];
+let rememberedTimer = null;
+/** A card was saved or changed on the server: fetch the lists again (once for a burst of saves). */
+function rememberedChanged() {
+  clearTimeout(rememberedTimer);
+  rememberedTimer = setTimeout(async () => {
+    try { remembered = (await (await api('/api/settings')).json()).rememberedValues || {}; } catch { return; }
+    rememberedLists.forEach((l) => l.refresh());
+  }, 200);
+}
+const rememberedLists = ['set', 'language', 'artist', 'copyright'].map((k) => {
+  const input = form.querySelector(`input[name="footer.${k}"]`);
+  if (CODE_FIELDS.includes(k)) input.addEventListener('input', () => { // before the form's handler, which stores the value
+    const { selectionStart: a, selectionEnd: b } = input, up = input.value.toUpperCase();
+    if (up !== input.value) { input.value = up; input.setSelectionRange(a, b); }
+  });
+  const list = attachSuggestions(input, {
+    values: () => remembered[k] || [], label: `Remembered ${FIELD_LABELS[`footer.${k}`]} values`,
+    emptyText: (typed) => (typed ? 'No remembered values match' : 'No remembered values yet'),
+    onPick: (v) => { input.value = v; input.dispatchEvent(new Event('input', { bubbles: true })); list.close(); },
+  });
+  return list;
+});
+
 // ---------- footer / set symbol ----------
 // Ready-made designs (set-symbols/ on the server): a card keeps the design and is drawn in its own rarity's variant.
 let symbolLib = [];
@@ -958,6 +987,7 @@ function applySettings(s) {
   if (/^(added|name|size):-?1$/.test(s.artSort || '')) artSort = s.artSort;
   if (Array.isArray(s.libHiddenColumns)) { hiddenCols = new Set(s.libHiddenColumns.filter((c) => c !== 'name')); applyCols({ save: false }); }
   if (Array.isArray(s.customCardTypes)) customTypes = s.customCardTypes.filter((t) => typeof t === 'string');
+  if (s.rememberedValues && typeof s.rememberedValues === 'object') remembered = s.rememberedValues;
   if (Array.isArray(s.customSubtypes)) customSubs = s.customSubtypes.filter((t) => typeof t === 'string');
   if (isToken(s.tokenTemplate)) tokenTemplate = s.tokenTemplate;
   defaultSymbol = typeof s.defaultSetSymbol === 'string' ? s.defaultSetSymbol : null;
