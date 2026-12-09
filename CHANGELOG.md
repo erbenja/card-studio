@@ -31,6 +31,8 @@
   type. **Import settings…** adds the settings file's suggested values after yours instead of replacing them.
 
 ### Changed
+- Card editor: the **Set code** field and the **Set symbol** button beside it each take half the row, lined up with
+  the two columns of fields below them. Without an assigned symbol the button reads **Unassigned**, centered.
 - Set symbol picker: a group of Set symbols (Zesty, Studio, your own) is now a **theme**: **Upload theme**,
   **Download theme**, **Delete theme**. Deleting a theme lists the sets that have one of its symbols assigned, with
   their card counts, and removes those assignments.

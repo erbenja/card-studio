@@ -693,7 +693,7 @@ async function changeDefaultSymbol() {
   if (id !== undefined && (id || null) !== defaultSymbol) await setDefaultSymbol(id || null);
 }
 /** A Set symbol button (the Card library's beside the Set dropdown, the editor's beside the Set code) for Set `code`:
- *  the Assigned symbol in its rare variant, or an empty slot and "Assign symbol". Hidden (lib) or disabled (editor)
+ *  the Assigned symbol in its rare variant, or an empty slot and "Assign symbol" (the editor's: "Unassigned", centered). Hidden (lib) or disabled (editor)
  *  without a code. */
 function showSetSymbolButton(b, code) {
   const set = setKey(code), d = assignedTo(set);
