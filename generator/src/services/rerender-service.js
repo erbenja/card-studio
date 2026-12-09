@@ -7,11 +7,11 @@
 import fs from 'node:fs';
 import { compareVersions } from '../util/version.js';
 import { createLogger } from '../util/logger.js';
-import { isCardId } from './card-service.js';
 
 const log = createLogger('rerender');
 const MAX_CHANGES = 12; // lines of "what changed" shown at most
 const PAUSE_MS = 200;   // between two cards, so the machine breathes even when nobody renders
+const isOld = (old) => old.version || old.unrendered || old.symbol;
 
 export class RerenderService {
   /** @param {{cards: import('./card-service.js').CardService, version: string, changesFile: string}} deps */
@@ -20,13 +20,14 @@ export class RerenderService {
     this.queue = [];           // card ids waiting, in the order they will be rendered
     this.urgent = new Set();   // ids someone is waiting for (print, download): at the front, rendered without waiting
     this.current = null;       // id being rendered now
+    this.recheck = new Set();  // ids asked for while being rendered: queued again afterwards if still out of date
     this.run = null;           // {id, total, done, failed, stopped, running}: since the queue last started from empty
     this.worker = null;
   }
 
-  /** Cards whose image is out of date, most recently edited first: [{...record, old: {version, symbol}}]. */
+  /** Cards whose image is out of date, most recently edited first: [{...record, old: {version, unrendered, symbol}}]. */
   async outdated() {
-    return (await this.cards.cards.list()).map((r) => ({ ...r, old: this.cards.outdated(r) })).filter((r) => r.old.version || r.old.symbol);
+    return (await this.cards.listOutdated()).filter((r) => isOld(r.old));
   }
 
   /** What changed in rendering after `since` up to this version: [{version, changes: [text]}], newest first. */
@@ -46,8 +47,8 @@ export class RerenderService {
 
   /**
    * {version, outdated, reasons, since, changes, job, pending}: reasons = {version: cards made with another version,
-   * symbol: cards whose image shows another symbol} (a card can count for both); since = oldest version among the cards
-   * made with another version (null: unknown);
+   * unrendered: cards saved without rendering (a patch), symbol: cards whose image shows another symbol} (a card can
+   * count for two); since = oldest version among the cards made with another version (null: unknown);
    * job = the queue's progress; pending = how many of `ids` are still queued or being rendered; waiting = the ids of
    * every card queued or being rendered (the Library shows them as "Re-rendering…").
    */
@@ -58,7 +59,7 @@ export class RerenderService {
     const job = r && { id: r.id, total: r.total, done: r.done, failed: r.failed, running: r.running, stopped: r.stopped, queued: this.queue.length, urgent: this.urgent.size };
     const waiting = new Set(this.queue); if (this.current) waiting.add(this.current);
     const pending = Array.isArray(ids) ? ids.filter((id) => waiting.has(id)).length : undefined;
-    const reasons = { version: old.length, symbol: all.filter((r) => r.old.symbol).length };
+    const reasons = { version: old.length, symbol: all.filter((r) => r.old.symbol).length, unrendered: all.filter((r) => r.old.unrendered).length };
     return { version: this.version, outdated: all.length, reasons, since, changes: old.length ? this.changesSince(since) : [], job, pending, waiting: [...waiting] };
   }
 
@@ -70,14 +71,16 @@ export class RerenderService {
    * not added twice.
    */
   async start(only = null, { urgent = false, reason = null } = {}) {
-    const isOld = (old) => (reason === 'symbol' ? old.symbol : old.version || old.symbol);
+    const wanted = (old) => (reason === 'symbol' ? old.symbol : isOld(old));
     // the given cards in the order given (e.g. print order; looked up one by one, so a batch edit queuing its cards
     // one at a time doesn't read the whole library each time), else every old card, most recently edited first
     let old;
     if (Array.isArray(only)) {
       old = [];
-      for (const id of new Set(only)) { const rec = isCardId(id) && await this.cards.cards.get(id); if (rec && isOld(this.cards.outdated(rec))) old.push(id); }
-    } else old = (await this.outdated()).filter((r) => isOld(r.old)).map((r) => r.id);
+      for (const id of new Set(only)) { const o = await this.cards.outdatedOf(id); if (o && wanted(o)) old.push(id); }
+    } else old = (await this.outdated()).filter((r) => wanted(r.old)).map((r) => r.id);
+    // the card being rendered: looked at again once it's done (saved meanwhile, it may still be out of date)
+    if (this.current && old.includes(this.current)) this.recheck.add(this.current);
     const ids = old.filter((id) => id !== this.current);
     if (!this.run?.running) this.run = { id: (this.run?.id || 0) + 1, total: 0, done: 0, failed: 0, stopped: false, running: true };
     const queued = new Set(this.queue);
@@ -94,7 +97,7 @@ export class RerenderService {
 
   /** Empty the queue; the card being rendered finishes. */
   stop() {
-    if (this.run?.running) { this.run.stopped = true; this.queue = []; this.urgent.clear(); }
+    if (this.run?.running) { this.run.stopped = true; this.queue = []; this.urgent.clear(); this.recheck.clear(); }
     return { ok: true };
   }
 
@@ -109,6 +112,10 @@ export class RerenderService {
       catch (e) { this.run.failed++; log.warn('re-render failed', { id, error: e.message }); }
       this.run.done++;
       this.current = null;
+      if (this.recheck.delete(id)) {
+        const o = await this.cards.outdatedOf(id).catch(() => null);
+        if (o && isOld(o) && !this.queue.includes(id)) { this.queue.push(id); this.run.total++; }
+      }
       if (!urgent && !this.urgent.size) await new Promise((r) => setTimeout(r, PAUSE_MS));
     }
     this.run.running = false;

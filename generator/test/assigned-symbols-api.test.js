@@ -29,13 +29,13 @@ test('Assigned symbols: migrated on start, applied when rendering, kept off the 
   const saved = await json('/api/cards', { method: 'POST', body: { card: own } });
   assert.equal(saved.status, 200);
   assert.equal((await json(`/api/cards/${saved.body.id}`)).body.card.setSymbolPreset, 'zesty/zest-z');
-  assert.deepEqual((await rerender()).reasons, { version: 0, symbol: 0 });
+  assert.deepEqual((await rerender()).reasons, { version: 0, symbol: 0, unrendered: 0 });
 
   // removing the assignment: the card shows its own choice again, so its saved image shows an old symbol
   assert.equal((await json('/api/settings', { method: 'POST', body: { assignedSymbols: null } })).status, 200);
   assert.ok(assignedPng.equals(await renderPng(card('ABC', 'zesty/wedge')))); // it was drawn with the Assigned symbol
   assert.ok(!assignedPng.equals(await renderPng(own)));
-  assert.deepEqual((await rerender()).reasons, { version: 0, symbol: 1 });
+  assert.deepEqual((await rerender()).reasons, { version: 0, symbol: 1, unrendered: 0 });
   assert.equal((await json('/api/cards')).body[0].symbolOutdated, true); // the library knows which cards
   assert.equal((await json(`/api/cards/${saved.body.id}`)).body.symbolOutdated, true); // and so does the editor
 
@@ -45,7 +45,7 @@ test('Assigned symbols: migrated on start, applied when rendering, kept off the 
   assert.equal(imported.status, 200);
   assert.deepEqual(imported.body.assignedSymbols, { ABC: 'zesty/wedge' });
   assert.equal(imported.body.setDefaultSymbols, undefined);
-  assert.deepEqual((await rerender()).reasons, { version: 0, symbol: 0 }); // the saved image shows that symbol already
+  assert.deepEqual((await rerender()).reasons, { version: 0, symbol: 0, unrendered: 0 }); // the saved image shows that symbol already
 
   // deleting an uploaded Theme removes the assignments that use its symbols
   assert.equal((await json('/api/set-symbols/upload?set=My%20Theme&name=crown-r.svg', { method: 'POST', body: SVG })).status, 200);

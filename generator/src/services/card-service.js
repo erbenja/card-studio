@@ -14,11 +14,15 @@ const CARD_ID = /^[a-f0-9]{16}$/;
 export const isCardId = (id) => CARD_ID.test(id || '');
 const assertId = (id) => { if (!isCardId(id)) throw badRequest('bad card id'); return id; };
 const newId = () => crypto.randomBytes(8).toString('hex');
+/** The render version of a card saved without rendering (a patch): its image doesn't show its data yet. */
+export const UNRENDERED = 'unrendered';
 
 export class CardService {
   /** @param {{cards, cardImages, renderer: import('./render-service.js').RenderService, version: string,
-   *   remembered?: import('./remembered-values-service.js').RememberedValuesService}} deps */
-  constructor({ cards, cardImages, renderer, version = null, remembered = null }) { Object.assign(this, { cards, cardImages, renderer, version, remembered }); this.locks = new Map(); }
+   *   remembered?: import('./remembered-values-service.js').RememberedValuesService,
+   *   onUnrendered?: (id: string) => unknown}} deps  onUnrendered: a card was saved without rendering (wired to the
+   *   background re-render job, which draws it again) */
+  constructor({ cards, cardImages, renderer, version = null, remembered = null, onUnrendered = null }) { Object.assign(this, { cards, cardImages, renderer, version, remembered, onUnrendered }); this.locks = new Map(); }
 
   /** Run fn with the card's writes serialized: a save and a background re-render of one card never interleave. */
   async locked(id, fn) {
@@ -54,15 +58,35 @@ export class CardService {
       await this.writeImages(id, png);
       await this.cards.put(id, card, undefined, this.version, symbol ?? null);
     });
-    try { await this.remembered?.record(card); } catch (e) { log.warn('remembering values failed', { id, error: e.message }); } // the card is saved anyway
+    await this.remember(id, card);
     return { id, notes };
+  }
+
+  /** Remember the card's collector-line values (Remembered values); a failure is logged: the card is saved anyway. */
+  async remember(id, card) {
+    try { await this.remembered?.record(card); } catch (e) { log.warn('remembering values failed', { id, error: e.message }); }
   }
 
   /** The key of the symbol the card shows with the settings as they are now (null: the renderer doesn't tell). */
   symbolOf(card) { return this.renderer?.symbolOf?.(card) ?? null; }
 
-  /** Whether the stored image is out of date: another version rendered it, or it shows another symbol than the card does now. */
-  outdated(rec) { return { version: rec.renderVersion !== this.version, symbol: (rec.renderSymbol ?? null) !== this.symbolOf(rec.card) }; }
+  /**
+   * Whether the stored image is out of date: {version: another version rendered it, unrendered: the card was saved
+   * without rendering (a patch), symbol: it shows another symbol than the card does now}.
+   */
+  outdated(rec) {
+    const unrendered = rec.renderVersion === UNRENDERED;
+    return { version: !unrendered && rec.renderVersion !== this.version, unrendered, symbol: (rec.renderSymbol ?? null) !== this.symbolOf(rec.card) };
+  }
+
+  /** outdated() of saved card `id`, or null when there is no such card. */
+  async outdatedOf(id) {
+    const rec = isCardId(id) ? await this.cards.get(id) : null;
+    return rec ? this.outdated(rec) : null;
+  }
+
+  /** Every saved card with outdated() as `old`, most recently edited first: [{id, card, updated, renderVersion, …, old}]. */
+  async listOutdated() { return (await this.cards.list()).map((r) => ({ ...r, old: this.outdated(r) })); }
 
   async writeImages(id, png) {
     await this.cardImages.write(`${id}.png`, png);
@@ -84,7 +108,7 @@ export class CardService {
       if (!rec) throw notFound();
       if (rec.updated !== updated) return 'changed';
       const old = this.outdated(rec);
-      if (!old.version && !old.symbol) return 'current';
+      if (!old.version && !old.unrendered && !old.symbol) return 'current';
       await this.writeImages(id, png);
       await this.cards.setRenderVersion(id, this.version, this.symbolOf(rec.card));
       return 'ok';
@@ -104,7 +128,7 @@ export class CardService {
     const result = await this.locked(id, async () => {
       const now = await this.cards.get(id);
       if (!now) return 'gone';
-      if (now.updated !== rec.updated) return this.outdated(now).version ? 'again' : 'changed';
+      if (now.updated !== rec.updated) return this.outdated(now).unrendered ? 'again' : 'changed';
       await this.writeImages(id, png);
       await this.cards.setRenderVersion(id, this.version, symbol ?? null);
       return 'ok';
@@ -115,16 +139,17 @@ export class CardService {
   /**
    * Bulk edit / Cards table / CSV import (text, template, set symbol, collector fields): saved at once, without
    * rendering, so many cards never wait for renders. The stored image is then out of date, for the background re-render
-   * job (RerenderService) to draw again. Set code and Language are stored in upper case, collector-line values remembered.
+   * job to draw again (onUnrendered). Set code and Language are stored in upper case, collector-line values remembered.
    */
   async patch(id, patch) {
     const { card: old } = await this.get(id);
     const card = withUpperCaseCodes(applyPatch(old, patch));
     await this.locked(id, async () => {
       await this.cards.put(id, card);
-      await this.cards.clearRenderVersion(id);
+      await this.cards.markUnrendered(id);
     });
-    try { await this.remembered?.record(card); } catch (e) { log.warn('remembering values failed', { id, error: e.message }); }
+    await this.remember(id, card);
+    await this.onUnrendered?.(id);
     return { ok: true };
   }
 

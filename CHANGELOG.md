@@ -17,14 +17,14 @@
   the card chose; each card keeps its own choice and shows it again when the assignment is removed or the card moves to
   another set. Assign, change or remove it with **Set symbol** beside the editor's Set code (also for a code no saved
   card has yet) or next to the Card library's Set dropdown (one set chosen). The editor's Set symbol field then shows
-  the set's symbol read-only, with a note naming the card's own choice; it follows the Set code as you type. Bulk
-  **Edit** says how many selected cards keep showing an assigned symbol.
+  the symbol assigned to the set read-only, with a note naming the card's own choice; it follows the Set code as you
+  type. Bulk **Edit** says how many selected cards keep showing an assigned symbol.
 - Set symbols: a set's assigned symbol shows beside its code in the Card library's and Print's **Set** dropdown, the
   Overview, the Table's Set code column (in each card's rarity) and the Set code suggestions (editor, bulk **Edit**,
   Table). A set without one shows no symbol there.
 - Re-rendering: after an assigned symbol or the default symbol changes, or a theme is deleted, the cards whose saved
-  image shows an old symbol are re-rendered in the background, without asking. Cards whose image went out of date before (an earlier default symbol change) are found too, and get an
-  **old symbol** tag in the Table.
+  image shows an old symbol are re-rendered in the background, without asking. Cards whose image went out of date
+  before (an earlier default symbol change) are found too, and get an **old symbol** tag in the Table.
 - Editor, bulk **Edit** and the Card library's Table: **Set code**, **Language**, **Artist** and **Copyright** suggest
   the 50 values your saved cards used most recently, newest first. Typing filters them, and picking one fills the field
   (in the Table, it saves the cell); any other value can still be typed. Set code and Language turn upper case as you

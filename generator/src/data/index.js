@@ -1,5 +1,5 @@
 // Store factory: opens the SQLite database that holds the records.
-//   cards: CardRepository  list() get(id) put(id, card[, updated]) delete(id) setRenderVersion(id, version, symbol) clearRenderVersion(id)
+//   cards: CardRepository  list() get(id) put(id, card[, updated]) delete(id) setRenderVersion(id, version, symbol) markUnrendered(id)
 //   art:   ArtRepository   list() get(id) findByHash(hash) add(item) remove(id) rename(id, name)
 //   blobs: images as files (uploads, card renders, art thumbnails)
 //   db:    the node:sqlite handle itself (only the dev tool cli/db.js uses it)

@@ -31,7 +31,9 @@ export function createServices({ config, store, engine, ocr, ccRoot }) {
   const symbols = new SetSymbolService({ dir: config.setSymbolsDir, userDir: config.dirs.setSymbols, settings });
   const render = new RenderService({ engine, placement, uploads, symbols, settings });
   const remembered = new RememberedValuesService({ settings, cards: store.cards });
-  const cards = new CardService({ cards: store.cards, cardImages: blobs.cardImages, renderer: render, version: VERSION, remembered });
+  let rerender = null; // a card saved without rendering (Bulk Edit, Table, CSV import) is queued for the background re-render job
+  const cards = new CardService({ cards: store.cards, cardImages: blobs.cardImages, renderer: render, version: VERSION, remembered, onUnrendered: (id) => rerender.start([id]) });
+  rerender = new RerenderService({ cards, version: VERSION, changesFile: path.join(ROOT, 'src', 'render-changes.json') });
   let matcher = null;
   const library = new ArtLibraryService({ art: store.art, uploads: blobs.uploads, artThumbs: blobs.artThumbs, cards: store.cards, onRemove: (id) => matcher?.forget(id) });
   matcher = new ArtMatchingService({ library, uploads });
@@ -39,7 +41,7 @@ export function createServices({ config, store, engine, ocr, ccRoot }) {
   return {
     uploads, render, cards, library, pairing, symbols,
     dbQuery: new DbQueryService({ file: config.files.sqlite, db: store.db }),
-    rerender: new RerenderService({ cards, version: VERSION, changesFile: path.join(ROOT, 'src', 'render-changes.json') }),
+    rerender,
     extract: new ExtractService({ ocr, uploads, pairing, library, workDir: config.workspace, cropsDir: config.dirs.crops }),
     exports: new ExportService({ cards: store.cards, cardImages: blobs.cardImages, art: store.art, uploads: blobs.uploads }),
     assets: new AssetService({ uiDir: config.uiDir, ccRoot, version: VERSION }),

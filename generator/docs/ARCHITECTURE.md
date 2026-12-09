@@ -62,9 +62,9 @@ sequenceDiagram
   EP->>Cards: patch(id, body)
   Cards->>Repo: get(id)
   Cards->>Domain: applyPatch(card, patch)
-  Cards->>Repo: put(id, card), clearRenderVersion(id)  (saved at once, not rendered: the image is now out of date)
+  Cards->>Repo: put(id, card), markUnrendered(id)  (saved at once, not rendered: the image is now out of date)
+  Cards->>Rerender: onUnrendered(id) → start([id])  (queued for the background re-render job)
   Cards-->>EP: {ok: true}
-  EP->>Rerender: start([id])  (queued for the background re-render job)
   EP-->>Router: value → JSON 200
 ```
 
@@ -74,11 +74,7 @@ An endpoint is a few lines:
 // server/endpoints/cards.patch.js
 import { readJson } from '../http.js';
 export default { method: 'POST', path: '/api/cards/:id/patch',
-  handler: async ({ params, req, services }) => {
-    const r = await services.cards.patch(params.id, await readJson(req));
-    await services.rerender.start([params.id]);
-    return r;
-  } };
+  handler: async ({ params, req, services }) => services.cards.patch(params.id, await readJson(req)) };
 ```
 
 Handlers return plain values (sent as JSON) or `binary(data, type, headers)` / `file({data, type}, maxAge)`.

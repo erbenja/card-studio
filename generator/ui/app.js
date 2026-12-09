@@ -723,7 +723,7 @@ function updateFooterUI() {
   $('#symbolLockNote').classList.toggle('off', !locked);
   if (locked) {
     const own = c.setSymbolPreset && symbolDesign(c.setSymbolPreset) ? symbolDesign(c.setSymbolPreset).title : c.setSymbolId && !c.setSymbolPreset ? 'an uploaded image' : 'Use default';
-    $('#symbolLockNote').textContent = `Every card of set ${shown.assignedTo} shows the set's symbol. Change or remove it with the Set symbol button beside the Set code. This card's own choice (${own}) comes back if the assignment is removed.`;
+    $('#symbolLockNote').textContent = `Every card of set ${shown.assignedTo} shows the symbol assigned to the set: change or remove it with Set symbol beside the Set code. This card's own choice (${own}) comes back once it's removed.`;
     tips.hint('assigned-symbol', '#symbolLockNote', 'Assigned symbol', `Every card of set ${esc(shown.assignedTo)} shows this symbol. The <b>Set symbol</b> button beside the Set code changes or removes it for the whole set.`);
   }
   showSetSymbolButton($('#btnSetSymbol'), $('#fieldSet').value);
@@ -750,7 +750,7 @@ function renderSymGrid(current) {
   const first = mode === 'set'
     ? (current ? tile('', 'Remove assignment', '<span class="sym-none">No assigned symbol</span>', `Set ${set}'s cards show their own symbols, or the default symbol (now: ${defaultTitle()})`, false) : '')
     : mode === 'default' ? tile('', 'Star', stars, 'The built-in four-pointed star, colored by rarity')
-    : tile('', 'Use default', def ? variantImgs(def) : ['C', 'U', 'R', 'M'].map((r) => `<img src="${starUrl(r)}" alt="">`).join(''), `Follows the default symbol (now: ${defaultTitle()})`, false);
+    : tile('', 'Use default', def ? variantImgs(def) : stars, `Follows the default symbol (now: ${defaultTitle()})`, false);
   $('#symGrid').innerHTML = first
     + themes.map((t) => `<h3 class="sym-set">${esc(t.setTitle)}${t.custom ? ` <span class="muted">· uploaded</span>` : ''} <button type="button" class="link-btn" data-dl-set="${esc(t.set)}" title="Every Set symbol of this Theme in all rarities, as a ZIP (it can be uploaded again)">Download theme</button>${t.custom ? `<button type="button" class="link-btn danger" data-del-set="${esc(t.set)}" data-title="${esc(t.setTitle)}">Delete theme</button>` : ''}</h3>`
       + symbolLib.filter((d) => d.set === t.set).map((d) => tile(d.id, d.title, variantImgs(d), d.idea)).join('')).join('')
@@ -1161,7 +1161,10 @@ function clickSelect(e, grid, selected, anchorRef, sel) {
 const libAnchor = { id: null }, artAnchor = { id: null };
 // a card's thumbnail URL: changes when the card is edited or re-rendered, so the browser never shows an old one
 /** A small tag (Cards table) on cards whose image an older version rendered (they print and download with the older look). */
-const oldTag = (c) => (c.symbolOutdated && !(config.version && c.renderVersion !== config.version)
+const UNRENDERED = 'unrendered'; // the render version of a card saved without rendering (Bulk Edit, Table, CSV import)
+const oldTag = (c) => (c.renderVersion === UNRENDERED
+  ? '<span class="old-tag" title="Changed since its image was rendered, and not re-rendered yet (the re-render was stopped or failed). Settings menu → Re-render old cards">old</span>'
+  : c.symbolOutdated && !(config.version && c.renderVersion !== config.version)
   ? '<span class="old-tag" title="Its image shows an old symbol: its Set\'s assigned symbol or the default symbol changed since. Settings menu → Re-render old cards">old symbol</span>'
   : config.version && c.renderVersion !== config.version
   ? `<span class="old-tag" title="Rendered with ${c.renderVersion ? `v${esc(c.renderVersion)}` : 'an older version'}, this is v${esc(config.version)}: its image may look different from how this version draws it. Settings menu → Re-render old cards">${c.renderVersion ? `v${esc(c.renderVersion)}` : 'old'}</span>` : '');
@@ -1545,8 +1548,7 @@ $('#importApply').addEventListener('click', async () => {
   const updates = importPlan?.updates || [];
   if (!updates.length) return;
   importDlg.close(); importPlan = null; // saved at once, re-rendered in the background: nothing to wait for
-  const failed = await patchCards(updates.map((u) => ({ id: u.id, name: u.name, patch: u.patch })));
-  toast(`Updated ${plural(updates.length - failed.length, 'card')}${failed.length ? ` · ${failed.length} failed: ${failed[0]}` : ''}`, failed.length ? 'error' : undefined);
+  await patchCards(updates.map((u) => ({ id: u.id, name: u.name, patch: u.patch })));
 });
 
 // ---------- Cards table: edit in place ----------
@@ -1676,7 +1678,7 @@ async function refreshEditor(ids) {
 /**
  * Save changes to many cards (Bulk Edit, CSV import): each is saved at once, without rendering, and the server queues
  * it for the background re-render job. The library then shows the new data, the old images tagged "Re-rendering…".
- * items: [{id, name, patch}] → the failures, as "name: message".
+ * items: [{id, name, patch}]. Ends with a toast: how many were updated, and the first failure.
  */
 async function patchCards(items) {
   const failed = [];
@@ -1692,7 +1694,7 @@ async function patchCards(items) {
   await refreshEditor(items.map((u) => u.id));
   await watchRerender();
   if (lib.open) await openLibrary();
-  return failed;
+  toast(`Updated ${plural(items.length - failed.length, 'card')}${failed.length ? ` · ${failed.length} failed: ${failed[0]}` : ''}`, failed.length ? 'error' : undefined);
 }
 
 // ---------- bulk edit (selected cards) ----------
@@ -1765,8 +1767,7 @@ $('#bulkApply').addEventListener('click', async () => {
   if (bulkOn('rulesScale')) base.rulesScale = Math.min(140, Math.max(60, Number(bulkForm.rulesScale.value) || 100)) / 100;
   const numbered = bulkOn('number');
   bulkDlg.close(); // saved at once, re-rendered in the background: nothing to wait for
-  const failed = await patchCards(cards.map((c, k) => ({ id: c.id, name: c.name || 'Untitled', patch: { ...base, footer: { ...footer, ...(numbered ? { number: bulkNumber(k) } : {}) } } })));
-  toast(`Updated ${plural(cards.length - failed.length, 'card')}${failed.length ? ` · ${failed.length} failed: ${failed[0]}` : ''}`, failed.length ? 'error' : undefined);
+  await patchCards(cards.map((c, k) => ({ id: c.id, name: c.name || 'Untitled', patch: { ...base, footer: { ...footer, ...(numbered ? { number: bulkNumber(k) } : {}) } } })));
 });
 $('#btnLibSelEdit').addEventListener('click', openBulk);
 
@@ -2439,9 +2440,10 @@ function changesHtml(changes) {
 }
 /** Why cards are out of date, from the re-render status: "3 cards made with an older version · 2 show an old symbol". */
 function outdatedText(st) {
-  const { version = st.outdated, symbol = 0 } = st.reasons || {};
+  const { version = st.outdated, symbol = 0, unrendered = 0 } = st.reasons || {};
   return [version && `${plural(version, 'card')} made with an older version${st.since ? ` (v${st.since} or later)` : ''}`,
-    symbol && `${version ? symbol : plural(symbol, 'card')} ${symbol === 1 ? 'shows' : 'show'} an old symbol`].filter(Boolean).join(' · ');
+    unrendered && `${version ? unrendered : plural(unrendered, 'card')} changed since ${unrendered === 1 ? 'its image was' : 'their images were'} rendered`,
+    symbol && `${version || unrendered ? symbol : plural(symbol, 'card')} ${symbol === 1 ? 'shows' : 'show'} an old symbol`].filter(Boolean).join(' · ');
 }
 /** The re-render dialog: `body` above the list of what changed in how cards are drawn (changes: none, no list). */
 function openRerenderDialog(st, title, body, changes = st.changes) {
