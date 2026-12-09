@@ -1197,7 +1197,7 @@ function renderOverview() {
     </section>
     <section class="ov-panel"><h4>Card type</h4>
       ${barList(Object.entries(s.types).map(([k, n]) => [k, k, n]), s.count)}
-      <p class="ov-note">A card with several types (Artifact Creature) counts under each, so these can add up to more than the card count.</p>
+      <p class="ov-note">A card with several types (Artifact Creature) counts under each.</p>
     </section>
     <section class="ov-panel"><h4>Rarity</h4>
       ${barList(Object.entries(s.rarities).map(([k, n]) => [k, RARITY_LABEL[k], n]), s.count, 'ov-r')}
