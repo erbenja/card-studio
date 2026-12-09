@@ -172,7 +172,7 @@ async function openInstance(base, files, driver, verbose) {
       token = { names: TOKEN_FRAMES[color], stampLetter: color === 'L' ? 'C' : color, text: c.tokenText || '' };
     }
     const result = await page.evaluate(async ({ c, artUrl, tpl, footer, symbolUrl, artPlacement, rulesInset, TITLE_GAP, token }) => {
-      const stamped = !!footer && /^[RM]$/.test(footer.rarity); // rare/mythic: holo stamp under the text box
+      const stamped = !!footer && /^[RM]$/.test(footer.rarity) && c.holoStamp !== 'none'; // rare/mythic: holo stamp under the text box, unless turned off
       // the cost Card Conjurer picks frames from: Phyrexian marks removed (see autoFrame below)
       const framePickCost = (mana) => (mana || '').replace(/\{([^}]*)\}/g, (sym, inner) => `{${inner.split('/').filter((p) => p.toUpperCase() !== 'P').join('/')}}`);
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

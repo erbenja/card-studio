@@ -687,7 +687,7 @@ async function changeAssignment(set) {
 function updateFooterUI() {
   const c = state.card;
   $('#footerFields').classList.toggle('disabled', !c.footerOn);
-  if (/^[RM]$/.test(c.footer?.rarity || '') && c.footerOn !== false) tips.hint('holo-stamp', '#holoStampField', 'Holo stamp', 'Rare and mythic cards get a foil stamp under the text box: blank, or with the foil design.');
+  if (/^[RM]$/.test(c.footer?.rarity || '') && c.footerOn !== false) tips.hint('holo-stamp', '#holoStampField', 'Holo stamp', 'Rare and mythic cards get a foil stamp under the text box: blank, with the foil design, or none.');
   $('#holoStampField').classList.toggle('off', !/^[RM]$/.test(c.footer?.rarity || '')); // only rare and mythic cards have the stamp; its place stays, so the fields don't jump
   // a card in a Set with an Assigned symbol shows it, locked: Change / Remove take the place of the card's own buttons
   const shown = shownSymbol({ ...c, footerOn: true }), locked = !!shown.assignedTo;
@@ -1176,7 +1176,7 @@ const saveSetting = (key, value) => api('/api/settings', { method: 'POST', heade
   .catch((e) => toast(`Couldn't save the setting: ${e.message}`, 'error'));
 let libView = 'grid';
 let libSort = { key: 'updated', dir: -1 };
-const HOLO_STAMPS = [['blank', 'Blank'], ['design', 'With design']];
+const HOLO_STAMPS = [['blank', 'Blank'], ['design', 'With design'], ['none', 'None']];
 const RARITIES = [['C', 'Common'], ['U', 'Uncommon'], ['R', 'Rare'], ['M', 'Mythic'], ['S', 'Special']];
 const FRAMES = [['regular', 'Regular'], ['borderless', 'Borderless'], ['token', 'Token'], ['token-full', 'Token, full art'], ['token-borderless', 'Token, borderless']];
 const TABLE_KEYS = ['name', 'mana', 'type', 'oracle', 'flavor', 'pt', 'template', 'footer.rarity', 'holoStamp', 'footer.number', 'footer.set',
@@ -1184,7 +1184,7 @@ const TABLE_KEYS = ['name', 'mana', 'type', 'oracle', 'flavor', 'pt', 'template'
 const artState = (c) => (c.needsArt ? 'missing' : c.artId ? 'yes' : 'none');
 /** A table cell's value as shown: selects show the default the renderer uses for an empty value. */
 const cellValue = (c, key) => (key === 'template' ? c.template || 'regular' : key === 'footer.rarity' ? c.footer?.rarity || 'C'
-  : key === 'holoStamp' ? (c.holoStamp === 'design' ? 'design' : 'blank')
+  : key === 'holoStamp' ? (HOLO_STAMPS.some(([v]) => v === c.holoStamp) ? c.holoStamp : 'blank')
   : key === 'art' ? artState(c) : String(getPath(c, key) ?? ''));
 /** The cards filtered by the search text and the set ('*' all, '' cards without a set code), in the library's sort order. */
 function shownCards(search = $('#libSearch').value, set = $('#libSet').value) {

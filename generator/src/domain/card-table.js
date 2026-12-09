@@ -10,6 +10,7 @@ import { badRequest } from './errors.js';
 import { TEMPLATES } from './templates.js';
 import { toCsv, parseCsv } from '../util/csv.js';
 import { asStored } from './remembered-values.js';
+import { holoStampOf } from './card.js';
 
 export const TABLE_COLUMNS = [
   { key: 'id', header: 'id', label: 'Id', aliases: ['card id'] },
@@ -39,7 +40,7 @@ const get = (card, key) => (key.startsWith('footer.') ? card.footer?.[key.slice(
 function current(card, key) {
   if (key === 'template') return card.template || 'regular';
   if (key === 'footer.rarity') return card.footer?.rarity || 'C';
-  if (key === 'holoStamp') return card.holoStamp === 'design' ? 'design' : 'blank';
+  if (key === 'holoStamp') return holoStampOf(card.holoStamp);
   return String(get(card, key) ?? '');
 }
 
@@ -59,10 +60,10 @@ function parseValue(key, raw) {
     if (!r) throw new Error(`rarity must be C, U, R, M or S (or common, uncommon, rare, mythic, special), not "${v}"`);
     return r;
   }
-  if (key === 'holoStamp') { // blank or design (also yes/no): only rare and mythic cards show it
+  if (key === 'holoStamp') { // blank, design (also yes/no: with design or not) or none: only rare and mythic cards show it
     if (!v) return undefined;
-    const h = { blank: 'blank', no: 'blank', none: 'blank', design: 'design', 'with design': 'design', yes: 'design' }[v.toLowerCase()];
-    if (!h) throw new Error(`holo stamp must be "blank" or "design", not "${v}"`);
+    const h = { blank: 'blank', no: 'blank', design: 'design', 'with design': 'design', yes: 'design', none: 'none', 'no stamp': 'none', off: 'none' }[v.toLowerCase()];
+    if (!h) throw new Error(`holo stamp must be "blank", "design" or "none", not "${v}"`);
     return h;
   }
   if (key.startsWith('footer.')) return asStored(key.slice(7), v); // Set code and Language upper case, as saves store them

@@ -207,9 +207,9 @@
               <option value="M">Mythic</option><option value="S">Special</option>
             </select>
           </label>
-          <label class="field" id="holoStampField" title="The foil stamp under the text box of rare and mythic cards">
+          <label class="field" id="holoStampField" title="The foil stamp under the text box of rare and mythic cards (None: no stamp)">
             <span>Holo stamp</span>
-            <select name="holoStamp"><option value="blank">Blank</option><option value="design">With design</option></select>
+            <select name="holoStamp"><option value="blank">Blank</option><option value="design">With design</option><option value="none">None</option></select>
           </label>
           <label class="field"><span>Number</span><input name="footer.number" placeholder="0001"></label>
           <label class="field"><span>Set code</span><input name="footer.set" placeholder="ABC"></label>
@@ -317,7 +317,7 @@
         <option value="M">Mythic</option><option value="S">Special</option>
       </select>
       <label class="bk"><input type="checkbox" data-f="holoStamp"><span>Holo stamp</span></label>
-      <div class="row gap"><select name="holoStamp"><option value="blank">Blank</option><option value="design">With design</option></select><span class="muted">shown on rare and mythic cards</span></div>
+      <div class="row gap"><select name="holoStamp"><option value="blank">Blank</option><option value="design">With design</option><option value="none">None</option></select><span class="muted">shown on rare and mythic cards</span></div>
       <label class="bk"><input type="checkbox" data-f="language"><span>Language</span></label>
       <input name="language" placeholder="EN">
       <label class="bk"><input type="checkbox" data-f="artist"><span>Artist</span></label>

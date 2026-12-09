@@ -60,15 +60,16 @@ test('import rejects bad values per row and files without a name column', () => 
   assert.throws(() => planImport(recs, ''), /empty/);
 });
 
-test('holo stamp column: exported as blank or design, imported (yes/no too), empty cells keep it', () => {
-  const rows = parseCsv(cardsToCsv([{ id: 'h', card: { name: 'H', holoStamp: 'design', footer: { rarity: 'R' } } }, { id: 'k', card: { name: 'K', footer: {} } }]));
+test('holo stamp column: exported as blank, design or none, imported (yes/no too), empty cells keep it', () => {
+  const rows = parseCsv(cardsToCsv([{ id: 'h', card: { name: 'H', holoStamp: 'design', footer: { rarity: 'R' } } }, { id: 'k', card: { name: 'K', footer: {} } }, { id: 'n', card: { name: 'N', holoStamp: 'none', footer: {} } }]));
   const col = rows[0].indexOf('holo stamp');
-  assert.deepEqual([rows[1][col], rows[2][col]], ['design', 'blank']);
+  assert.deepEqual([rows[1][col], rows[2][col], rows[3][col]], ['design', 'blank', 'none']);
+  assert.deepEqual(planImport([{ id: 'n', card: { name: 'N', footer: {} } }], 'name,holo stamp\nN,None\n').updates.map((u) => u.patch), [{ holoStamp: 'none' }]);
   const plan = planImport([{ id: 'h', card: { name: 'H', footer: {} } }, { id: 'k', card: { name: 'K', holoStamp: 'design', footer: {} } }, { id: 'e', card: { name: 'E', holoStamp: 'design', footer: {} } }],
     'name,holo stamp\nH,yes\nK,Blank\nE,\n');
   assert.deepEqual(plan.updates.map((u) => [u.name, u.patch]), [['H', { holoStamp: 'design' }], ['K', { holoStamp: 'blank' }]]);
   assert.deepEqual(plan.unchanged.map((u) => u.name), ['E']);
-  assert.match(planImport([{ id: 'h', card: { name: 'H', footer: {} } }], 'name,holo\nH,shiny\n').errors[0].message, /blank.*design/);
+  assert.match(planImport([{ id: 'h', card: { name: 'H', footer: {} } }], 'name,holo\nH,shiny\n').errors[0].message, /blank.*design.*none/);
 });
 
 test('import compares Set code and Language as saves store them: trimmed, upper case', () => {

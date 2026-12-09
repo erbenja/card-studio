@@ -121,6 +121,13 @@ test('studio API', { timeout: 180_000 }, async (t) => {
   const rareDesign = await render({ mana: '{1}{U}{R}', type: 'Creature — Elf', footerOn: true, footer: { ...card.footer, rarity: 'R' }, holoStamp: 'design' });
   assert.equal(rareDesign.status, 200);
   assert.ok(await ovalInk(rareDesign.body) > (await ovalInk(rareRender.body)) + 10, 'the holo stamp with design has a pattern in the oval');
+  // holoStamp 'none': a rare without the stamp tab and oval, drawn there exactly like an uncommon
+  const stampArea = async (png) => sharp(png).extract({ left: 860, top: 2530, width: 290, height: 150 }).raw().toBuffer();
+  const rareNone = await render({ mana: '{1}{U}{R}', type: 'Creature — Elf', footerOn: true, footer: { ...card.footer, rarity: 'R' }, holoStamp: 'none' });
+  const uncommon = await render({ mana: '{1}{U}{R}', type: 'Creature — Elf', footerOn: true, footer: { ...card.footer, rarity: 'U' } });
+  assert.equal(rareNone.status, 200);
+  assert.ok((await stampArea(rareNone.body)).equals(await stampArea(uncommon.body)), 'holoStamp none draws no stamp');
+  assert.ok(!(await stampArea(rareRender.body)).equals(await stampArea(uncommon.body)), 'the stamp area check sees the stamp');
   // Czech and Turkish letters in the rules font: MPlantin drew ř ě ž č ť ď ň ů ý ğ ş İ blank (tools/patch-card-fonts.py
   // adds them). Rules text made only of those letters must put ink in the text box, as much as plain letters do.
   const rulesInk = async (png) => {

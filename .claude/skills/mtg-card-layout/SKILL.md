@@ -70,7 +70,7 @@ loading** — that's why the fitting code sits just before `drawFrames()/drawTex
 - Box = CC's rules box inset by `RULES_INSET` (top 0.009, bottom 0.008); base size 0.0364, `lineSpacing` −0.024.
 - **Text size**: `card.rulesScale` (0.6–1.4, default 1) multiplies the size. It's a maximum: CC still shrinks text
   that doesn't fit, so nothing is ever cut off.
-- **Holo stamp** (rarity R or M): the box ends at `stamp` (0.9055) so text stays above the stamp tab.
+- **Holo stamp** (rarity R or M, unless `holoStamp` is 'none'): the box ends at `stamp` (0.9055) so text stays above the stamp tab.
 - **P/T box** (cards with P/T): the P/T box covers the box's bottom-right corner (`tpl.ptBox`). The rules are first
   drawn on a scratch canvas with CC's `writeText`; if any ink falls in the zone from `ptBox + (0.008, 0.006)` to the
   box's bottom-right, the box ends at `ptBox.y + 0.004` and CC shrinks the text. Text that clears the corner keeps
@@ -99,7 +99,7 @@ loading** — that's why the fitting code sits just before `drawFrames()/drawTex
 - Line 1 (y 0.9377): `rarity number   note`; line 2 (y 0.9548): `set • language  ✒artist`; right side: `© year`
   (or copyright). CC's own trademark / website lines are removed.
 - Rare/mythic get the holo stamp (tab colored from the frame's pinline + foil oval: `card.holoStamp` 'blank' → CC's
-  `gray.png` outline, 'design' → `stamp.png` pattern; the frame keeps the name "Gray Holo Stamp", which CC filters on). Two-color cards (gold or hybrid,
+  `gray.png` outline, 'design' → `stamp.png` pattern, 'none' → no tab and no oval, like other rarities; the frame keeps the name "Gray Holo Stamp", which CC filters on). Two-color cards (gold or hybrid,
   whose pinline is split) get a split tab: left color, right color masked with CC's `maskRightHalf.png`, like the pinline;
   three or more colors use the gold tab.
 

@@ -4,10 +4,15 @@
 //   rulesScale: text size of the rules text box (1 = normal), tokenColor (token templates: W U B R G M A L, '' = auto), tokenText (full-art token box: none/short/regular/tall, '' = auto), art: artId, artName, artInfo, artMode ('fit' | 'match'), artScale (1 = fit / matched size), artOffsetX/Y (card px),
 //   source (opened from a card image): sourceId, sourceTemplate, cropId,
 //   collector line: footerOn, footer { rarity, number, set, language, artist, year, note, copyright },
-//   holoStamp: the foil oval on rare/mythic cards, 'blank' (default) or 'design' (Card Conjurer's holo pattern),
+//   holoStamp: the stamp on rare/mythic cards, 'blank' (default: the foil oval as an outline), 'design' (Card Conjurer's
+//     holo pattern in the oval) or 'none' (no stamp tab or oval: the text box ends where it does on other rarities),
 //   set symbol: setSymbolPreset (a ready-made design, 'set/design', in the card's rarity) or setSymbolId (an uploaded image).
 import { TEMPLATES, TOKEN_FRAMES, TOKEN_TEXT } from './templates.js';
 import { badRequest } from './errors.js';
+
+/** The holo stamp choices of rare and mythic cards; anything else reads as 'blank'. */
+export const HOLO_STAMPS = ['blank', 'design', 'none'];
+export const holoStampOf = (v) => (HOLO_STAMPS.includes(v) ? v : 'blank');
 
 export const FOOTER_FIELDS = ['rarity', 'number', 'set', 'language', 'artist', 'year', 'note', 'copyright'];
 export const footerDefaults = () => ({ year: String(new Date().getFullYear()), language: 'EN', rarity: 'C' });
@@ -46,7 +51,7 @@ export function tokenColor(card) {
 export function toRenderText(card) {
   const footer = renderFooter(card);
   return { name: card.name || '', mana: card.mana || '', type: card.type || '', rules: rulesText(card), rulesScale: rulesScale(card), pt: card.pt || '', artist: footer?.artist || '', footer,
-    holoStamp: card.holoStamp === 'design' ? 'design' : 'blank',
+    holoStamp: holoStampOf(card.holoStamp),
     ...(TEMPLATES[card.template]?.token ? { tokenColor: tokenColor(card), tokenText: TOKEN_TEXT.includes(card.tokenText) ? card.tokenText : '' } : {}) };
 }
 
@@ -56,7 +61,7 @@ export const needsArt = (card) => !!card.sourceId && (!card.artId || card.artId 
 /** Library listing entry: what the Cards grid and table show (no art or source details). */
 export const summary = (id, card, updated, renderVersion = null) => ({
   id, name: card.name, type: card.type, mana: card.mana, oracle: card.oracle || '', flavor: card.flavor || '', pt: card.pt || '',
-  template: card.template || 'regular', holoStamp: card.holoStamp === 'design' ? 'design' : 'blank', footerOn: card.footerOn !== false,
+  template: card.template || 'regular', holoStamp: holoStampOf(card.holoStamp), footerOn: card.footerOn !== false,
   footer: Object.fromEntries(FOOTER_FIELDS.map((k) => [k, card.footer?.[k] ?? ''])),
   updated, renderVersion, needsArt: needsArt(card), artId: card.artId || null, thumb: `/api/cards/${id}/thumb`,
   setSymbolPreset: card.setSymbolPreset || null, // the chosen Symbol design (null: Use default, or an uploaded image)
@@ -70,7 +75,7 @@ export function applyPatch(card, patch = {}) {
   for (const k of TEXT_FIELDS) if (patch[k] !== undefined) next[k] = String(patch[k]);
   if (patch.rulesScale !== undefined) next.rulesScale = rulesScale({ rulesScale: patch.rulesScale });
   if (patch.tokenColor !== undefined) next.tokenColor = TOKEN_FRAMES[patch.tokenColor] ? patch.tokenColor : '';
-  if (patch.holoStamp !== undefined) next.holoStamp = patch.holoStamp === 'design' ? 'design' : 'blank';
+  if (patch.holoStamp !== undefined) next.holoStamp = holoStampOf(patch.holoStamp);
   if (patch.tokenText !== undefined) next.tokenText = TOKEN_TEXT.includes(patch.tokenText) ? patch.tokenText : '';
   if (patch.template !== undefined) {
     if (!TEMPLATES[patch.template]) throw badRequest('unknown template');

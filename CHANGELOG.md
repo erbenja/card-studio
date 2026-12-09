@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+- Collector info: **Holo stamp** has a third choice, **None**, for rare and mythic cards with no stamp at all: no tab
+  and no oval under the text box, which then uses its full height. Also in bulk **Edit**, the Card library table and
+  CSV import/export (`holo stamp`: none).
 - Card library: an **Overview** view next to **Grid** and **Table** with statistics of the selected cards, or else of
   every card the filter and set show: card count, card color (a donut chart) and pips, mana curve, card type and
   rarity (each in its rarity's color), plus a per-set table when the cards come from several sets. Tokens are counted
