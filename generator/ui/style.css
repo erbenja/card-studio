@@ -332,6 +332,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ov-sets th:first-child, .ov-sets td:first-child { text-align: left; }
 .ov-sets th { color: var(--muted); font-weight: 600; font-size: 12px; }
 .ov-sets .muted { color: var(--muted); }
+#btnLibSelOverview.off { visibility: hidden; } /* in the Overview: keeps its place in the selection bar */
 .lib-table-wrap { padding: 0 18px 18px; overflow-x: auto; }
 .lib-table thead th { z-index: 2; box-shadow: 0 1px 0 var(--line); }
 .lib-table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: 13px; }

@@ -1069,7 +1069,8 @@ function updateLibSel() {
   $('#btnLibSelect').hidden = libSelecting || libView === 'table'; // the table has its own checkboxes
   const n = libSelected.size, shown = shownCards();
   $('#libSelCount').textContent = `${n} selected`;
-  $('#btnLibSelZip').disabled = $('#btnLibSelPrint').disabled = $('#btnLibSelDel').disabled = $('#btnLibSelEdit').disabled = !n;
+  $('#btnLibSelOverview').classList.toggle('off', libView === 'overview'); // invisible, not removed: the bar doesn't shift
+  $('#btnLibSelOverview').disabled = $('#btnLibSelZip').disabled = $('#btnLibSelPrint').disabled = $('#btnLibSelDel').disabled = $('#btnLibSelEdit').disabled = !n;
   const allShown = shown.length > 0 && shown.every((c) => libSelected.has(c.id));
   $('#btnLibSelAll').textContent = allShown ? 'Select none' : 'Select all';
   for (const el of $('#libGrid').querySelectorAll('.lib-item')) {
@@ -1305,13 +1306,14 @@ $('#btnLibSelZip').addEventListener('click', async (e) => {
 });
 $('#btnLibSelPrint').addEventListener('click', () => openPrint([...libSelected]));
 $('#btnLibrary').addEventListener('click', openLibrary);
-$('#libView').addEventListener('click', (e) => {
-  const v = e.target.closest('button[data-value]')?.dataset.value;
+function setLibView(v) {
   if (!v || v === libView) return;
   libView = v; saveSetting('libView', v);
   if (v === 'table') libSelecting = libSelecting || libSelected.size > 0;
   renderLib();
-});
+}
+$('#libView').addEventListener('click', (e) => setLibView(e.target.closest('button[data-value]')?.dataset.value));
+$('#btnLibSelOverview').addEventListener('click', () => setLibView('overview'));
 $('#libSearch').addEventListener('input', renderLib);
 $('#libSet').addEventListener('change', renderLib);
 
