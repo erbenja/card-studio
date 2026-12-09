@@ -19,8 +19,8 @@
 ### Changed
 - Print: the set dropdown says **No set code** for cards without a set code (was **No set**).
 - Card library: the Table's **Mana** column is now **Mana cost**, and sorting by mana cost (Table header, the grid's
-  **Sort** menu and so Print's order) goes by Mana value, then symbol by symbol: generic number first (smaller first),
-  then colorless, WUBRG, hybrid and Phyrexian, snow. `{W}` now comes before `{1}{W}` and `{2}` before `{10}`; cards
+  **Sort** menu and so Print's order) goes by Mana value, then symbol by symbol: X first, then the generic number
+  (smaller first), colorless, WUBRG, hybrid and Phyrexian, snow. `{W}` now comes before `{1}{W}` and `{2}` before `{10}`; cards
   with no mana cost come first, just before `{0}`, and last when sorting the other way.
 
 ## v1.2.2 — 2026-12-01

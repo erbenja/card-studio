@@ -1,5 +1,6 @@
 // Statistics for the Card library's Overview: card count, Card color, Pip count, Mana curve, card type, rarity and
-// per-set rows, worked out from the card summaries /api/cards returns (see GLOSSARY.md for the terms). No DOM here.
+// per-set rows, worked out from the card summaries /api/cards returns (see GLOSSARY.md for the terms); and the
+// library's mana cost sort order. No DOM here.
 
 export const COLORS = ['W', 'U', 'B', 'R', 'G'];
 const CURVE = ['0', '1', '2', '3', '4', '5', '6', '7+'];
@@ -16,60 +17,53 @@ export const setCode = (c) => (c.footer?.set || '').trim().toUpperCase();
 
 const zero = (keys) => Object.fromEntries(keys.map((k) => [k, 0]));
 
+/** A mana cost string's symbols as written: trimmed, upper case, without braces. */
+const symbols = (mana) => [...String(mana ?? '').matchAll(/\{([^}]*)\}/g)].map(([, raw]) => raw.trim().toUpperCase());
+
+/** One mana symbol, read: what it adds to the Mana value, its colored pips, and its rank in the mana cost order
+ * (compared element by element): X/Y/Z, generic number (smaller first), C, W U B R G, hybrid and Phyrexian (by their
+ * colors, Phyrexian after its twin), S, unknown. */
+function readSymbol(sym) {
+  const parts = sym.split('/');
+  if (['X', 'Y', 'Z'].includes(sym)) return { value: 0, pips: [], rank: [0] };
+  if (/^\d+$/.test(sym)) return { value: Number(sym), pips: [], rank: [1, Number(sym)] };
+  if (sym === 'C') return { value: 1, pips: [], rank: [2] }; // colorless mana: not a color
+  if (COLORS.includes(sym)) return { value: 1, pips: [sym], rank: [3 + COLORS.indexOf(sym)] };
+  if (parts.length === 2 && parts[0] === '2' && COLORS.includes(parts[1])) return { value: 2, pips: [parts[1]], rank: [8, COLORS.indexOf(parts[1])] }; // {2/W}: a white hybrid
+  if (parts.length >= 2 && parts.every((p) => COLORS.includes(p) || p === 'P')) { // hybrid {W/U}, Phyrexian {W/P}, {W/U/P}
+    const pips = parts.filter((p) => p !== 'P'), colors = pips.map((p) => COLORS.indexOf(p));
+    return { value: 1, pips, rank: [8, colors[0] ?? -1, colors[1] ?? -1, parts.includes('P') ? 1 : 0] };
+  }
+  if (sym === 'S') return { value: 1, pips: [], rank: [9] }; // snow: not a color
+  return { value: 0, pips: [], rank: [10] }; // unknown symbols add nothing
+}
+
 /** A mana cost string's symbols, read: its Mana value and the colored pips (a hybrid symbol has two colors). */
 export function readMana(mana = '') {
   let value = 0;
   const pips = [];
-  for (const [, raw] of String(mana).matchAll(/\{([^}]*)\}/g)) {
-    const sym = raw.trim().toUpperCase();
-    const parts = sym.split('/');
-    if (/^\d+$/.test(sym)) value += Number(sym);
-    else if (COLORS.includes(sym)) { value += 1; pips.push(sym); }
-    else if (sym === 'C' || sym === 'S') value += 1; // colorless mana, snow: not colors
-    else if (parts.length === 2 && parts[0] === '2' && COLORS.includes(parts[1])) { value += 2; pips.push(parts[1]); } // {2/W}
-    else if (parts.length >= 2 && parts.every((p) => COLORS.includes(p) || p === 'P')) { // hybrid {W/U}, Phyrexian {W/P}, {W/U/P}
-      value += 1; pips.push(...parts.filter((p) => p !== 'P'));
-    } // X, Y, Z and unknown symbols add nothing
-  }
+  for (const sym of symbols(mana)) { const r = readSymbol(sym); value += r.value; pips.push(...r.pips); }
   return { value, pips };
 }
 
-/** The Card library's order of two mana cost strings (ascending), for sorting: no mana cost first, then lower Mana value;
- * at the same Mana value a printed {0} first, then the symbols compared one by one as written (see symbolRank), the
+/** The Card library's order of two mana cost strings (ascending), for sorting: no mana cost first, then a printed {0},
+ * then lower Mana value; at the same Mana value the symbols are compared one by one as written (see readSymbol), the
  * shorter cost first when one runs out. 0 for costs that sort the same. */
 export function compareManaCosts(a = '', b = '') {
   const sa = symbols(a), sb = symbols(b);
-  const head = (s) => (!s.length ? 0 : s.length === 1 && s[0] === '0' ? 1 : 2); // no cost, {0}, any other cost
-  const value = head(sa) - head(sb) || readMana(a).value - readMana(b).value;
-  if (value) return value;
-  const x = sa.map(symbolRank), y = sb.map(symbolRank);
-  for (let i = 0; i < Math.min(x.length, y.length); i++) {
-    for (let j = 0; j < Math.max(x[i].length, y[i].length); j++) {
-      const d = (x[i][j] ?? -1) - (y[i][j] ?? -1);
+  const costKind = (s) => (!s.length ? 0 : s.length === 1 && s[0] === '0' ? 1 : 2); // no cost, {0}, any other cost
+  const ra = sa.map(readSymbol), rb = sb.map(readSymbol);
+  const manaValue = (r) => r.reduce((n, x) => n + x.value, 0);
+  const first = costKind(sa) - costKind(sb) || manaValue(ra) - manaValue(rb);
+  if (first) return first;
+  for (let i = 0; i < Math.min(ra.length, rb.length); i++) {
+    const x = ra[i].rank, y = rb[i].rank;
+    for (let j = 0; j < Math.max(x.length, y.length); j++) {
+      const d = (x[j] ?? -1) - (y[j] ?? -1);
       if (d) return d;
     }
   }
-  return x.length - y.length; // the shorter cost first
-}
-
-/** A mana cost string's symbols as written: trimmed, upper case, without braces. */
-const symbols = (mana) => [...String(mana).matchAll(/\{([^}]*)\}/g)].map(([, raw]) => raw.trim().toUpperCase());
-
-/** A symbol's place in the mana cost order, compared element by element: X/Y/Z, generic number (smaller first), C, W U B R G, hybrid and
- * Phyrexian (by their colors), S, unknown. */
-function symbolRank(sym) {
-  if (['X', 'Y', 'Z'].includes(sym)) return [0];
-  if (/^\d+$/.test(sym)) return [1, Number(sym)];
-  if (sym === 'C') return [2];
-  if (COLORS.includes(sym)) return [3 + COLORS.indexOf(sym)];
-  const parts = sym.split('/');
-  if (parts.length === 2 && parts[0] === '2' && COLORS.includes(parts[1])) return [8, COLORS.indexOf(parts[1])]; // {2/W}: a white hybrid
-  if (parts.length >= 2 && parts.every((p) => COLORS.includes(p) || p === 'P')) { // hybrid {W/U}, Phyrexian {W/P}, {W/U/P}
-    const colors = parts.filter((p) => p !== 'P').map((p) => COLORS.indexOf(p));
-    return [8, colors[0] ?? -1, colors[1] ?? -1, parts.includes('P') ? 1 : 0];
-  }
-  if (sym === 'S') return [9];
-  return [10];
+  return ra.length - rb.length; // the shorter cost first
 }
 
 /** The card types (of the eight) in a type line: the words before the em dash (or " - "); supertypes are ignored. */
