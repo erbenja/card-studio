@@ -1,0 +1,67 @@
+// Statistics for the Card library's Overview: card count, Card color, Pip count, Mana curve, card type, rarity and
+// per-set rows, worked out from the card summaries /api/cards returns (see GLOSSARY.md for the terms). No DOM here.
+
+export const COLORS = ['W', 'U', 'B', 'R', 'G'];
+const CURVE = ['0', '1', '2', '3', '4', '5', '6', '7+'];
+export const TYPES = ['Creature', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Land', 'Planeswalker', 'Battle'];
+
+export const RARITIES = ['C', 'U', 'R', 'M', 'S'];
+/** A Token: a card made from a token frame (token, token-full, token-borderless). */
+export const isToken = (template) => typeof template === 'string' && template.startsWith('token');
+/** A card's rarity as the collector line prints it: empty is Common. */
+const rarityOf = (c) => (RARITIES.includes(c.footer?.rarity) ? c.footer.rarity : 'C');
+
+/** A card's Set code as the library groups it: trimmed, upper case; '' for a card without one. */
+export const setCode = (c) => (c.footer?.set || '').trim().toUpperCase();
+
+const zero = (keys) => Object.fromEntries(keys.map((k) => [k, 0]));
+
+/** A mana cost string's symbols, read: its Mana value and the colored pips (a hybrid symbol has two colors). */
+export function readMana(mana = '') {
+  let value = 0;
+  const pips = [];
+  for (const [, raw] of String(mana).matchAll(/\{([^}]*)\}/g)) {
+    const sym = raw.trim().toUpperCase();
+    const parts = sym.split('/');
+    if (/^\d+$/.test(sym)) value += Number(sym);
+    else if (COLORS.includes(sym)) { value += 1; pips.push(sym); }
+    else if (sym === 'C' || sym === 'S') value += 1; // colorless mana, snow: not colors
+    else if (parts.length === 2 && parts[0] === '2' && COLORS.includes(parts[1])) { value += 2; pips.push(parts[1]); } // {2/W}
+    else if (parts.length === 2 && COLORS.includes(parts[0]) && parts[1] === 'P') { value += 1; pips.push(parts[0]); } // {W/P}
+    else if (parts.length >= 2 && parts.every((p) => COLORS.includes(p) || p === 'P')) { // hybrid {W/U}, {W/U/P}
+      value += 1; pips.push(...parts.filter((p) => p !== 'P'));
+    } // X, Y, Z and unknown symbols add nothing
+  }
+  return { value, pips };
+}
+
+/** The card types (of the eight) in a type line: the words before the em dash (or " - "); supertypes are ignored. */
+export function cardTypes(type = '') {
+  const words = String(type).split(/\s+[—–]\s*|\s+-\s+|—/)[0].toLowerCase().split(/\s+/);
+  return TYPES.filter((t) => words.includes(t.toLowerCase()));
+}
+
+/** The Overview of a list of card summaries. */
+export function cardStats(cards) {
+  const s = { count: 0, tokens: 0, colors: zero([...COLORS, 'Multicolor', 'Colorless']), pips: zero(COLORS), curve: zero(CURVE), types: zero([...TYPES, 'No type']), rarities: zero(RARITIES) };
+  const sets = new Map();
+  for (const c of cards) {
+    if (isToken(c.template)) { s.tokens++; continue; }
+    s.count++;
+    s.rarities[rarityOf(c)]++;
+    const code = setCode(c);
+    if (!sets.has(code)) sets.set(code, { set: code, count: 0, rarities: zero(RARITIES) });
+    const row = sets.get(code);
+    row.count++; row.rarities[rarityOf(c)]++;
+    const { value, pips } = readMana(c.mana);
+    for (const p of pips) s.pips[p]++;
+    const colors = new Set(pips);
+    s.colors[colors.size > 1 ? 'Multicolor' : colors.size ? [...colors][0] : 'Colorless']++;
+    const types = cardTypes(c.type);
+    for (const t of types.length ? types : ['No type']) s.types[t]++;
+    if (!(types.includes('Land') && !String(c.mana || '').trim())) s.curve[value >= 7 ? '7+' : String(value)]++; // lands with no cost are off the curve
+  }
+  // set codes in order (numbers in them compared as numbers), cards without one last
+  s.sets = [...sets.values()].sort((a, b) => !a.set - !b.set || a.set.localeCompare(b.set, undefined, { numeric: true }));
+  return s;
+}

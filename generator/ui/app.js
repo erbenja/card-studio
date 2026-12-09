@@ -2,6 +2,7 @@
 // pair hi-res art, save to the library, download the PNG.
 import { randomCard } from './random-card.js';
 import { textHelpHtml, textHelpText, TEXT_HELP_EXAMPLE } from './text-help.js';
+import { cardStats, setCode, isToken, COLORS } from './card-stats.js';
 import { createTips } from './tips.js';
 
 const $ = (s) => document.querySelector(s);
@@ -232,7 +233,6 @@ $('#templateSeg').addEventListener('click', (e) => {
   setTemplate(v);
 });
 // token frames: Bordered / Full art / Borderless are three templates behind the one Token button
-const isToken = (t) => typeof t === 'string' && t.startsWith('token');
 let tokenTemplate = 'token'; // the token frame used last (settings), for the Token button and Make token
 function setTemplate(v) {
   const was = state.card.template;
@@ -979,7 +979,7 @@ $('#moreMenu').addEventListener('toggle', (e) => { // under its button, right-al
 });
 /** Settings from the workspace (startup, or an imported settings file) into the UI. */
 function applySettings(s) {
-  if (s.libView === 'table' || s.libView === 'grid') libView = s.libView;
+  if (['grid', 'table', 'overview'].includes(s.libView)) libView = s.libView;
   if (typeof s.libSort?.key === 'string' && Math.abs(s.libSort.dir) === 1) libSort = { key: s.libSort.key, dir: s.libSort.dir };
   if (/^(added|name|size):-?1$/.test(s.artSort || '')) artSort = s.artSort;
   if (Array.isArray(s.libHiddenColumns)) { hiddenCols = new Set(s.libHiddenColumns.filter((c) => c !== 'name')); applyCols({ save: false }); }
@@ -1082,6 +1082,7 @@ function updateLibSel() {
   }
   const all = $('#libTableAll'), some = shown.some((c) => libSelected.has(c.id));
   all.checked = allShown; all.indeterminate = some && !allShown;
+  if (libView === 'overview') renderOverview();
 }
 
 // Grid (card images) or Table (card data, editable in place); both show the same filtered list.
@@ -1100,9 +1101,11 @@ const artState = (c) => (c.needsArt ? 'missing' : c.artId ? 'yes' : 'none');
 const cellValue = (c, key) => (key === 'template' ? c.template || 'regular' : key === 'footer.rarity' ? c.footer?.rarity || 'C'
   : key === 'holoStamp' ? (c.holoStamp === 'design' ? 'design' : 'blank')
   : key === 'art' ? artState(c) : String(getPath(c, key) ?? ''));
-function shownCards(search = $('#libSearch').value) { // filtered by the search text, in the library's sort order
+/** The cards filtered by the search text and the set ('*' all, '' cards without a set code), in the library's sort order. */
+function shownCards(search = $('#libSearch').value, set = $('#libSet').value) {
   const q = search.trim().toLowerCase();
-  const list = q ? libCards.filter((c) => [c.name, c.mana, c.type, c.oracle, c.flavor, c.pt, ...Object.values(c.footer || {})].join('\n').toLowerCase().includes(q)) : [...libCards];
+  const list = libCards.filter((c) => (set === '*' || setCode(c) === set)
+    && (!q || [c.name, c.mana, c.type, c.oracle, c.flavor, c.pt, ...Object.values(c.footer || {})].join('\n').toLowerCase().includes(q)));
   const { key, dir } = libSort; // one order for grid and table (Sort menu, or a table column header)
   return list.sort((a, b) => {
     const x = cellValue(a, key), y = cellValue(b, key);
@@ -1110,19 +1113,78 @@ function shownCards(search = $('#libSearch').value) { // filtered by the search 
     return dir * x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' });
   });
 }
+/** A Set dropdown (Card library, Print): every Set code the saved cards use, with how many cards; keeps the choice when it still exists. */
+function fillSets(sel) {
+  const counts = new Map();
+  for (const c of libCards) counts.set(setCode(c), (counts.get(setCode(c)) || 0) + 1);
+  const sets = [...counts.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const keep = sel.value;
+  sel.innerHTML = `<option value="*">All sets (${libCards.length})</option>` + sets.map((k) => `<option value="${esc(k)}">${esc(k)} (${counts.get(k)})</option>`).join('')
+    + (counts.get('') ? `<option value="">No set code (${counts.get('')})</option>` : '');
+  sel.value = [...sel.options].some((o) => o.value === keep) ? keep : '*';
+}
+const libBody = () => $(libView === 'table' ? '#libRows' : libView === 'overview' ? '#libOverview' : '#libGrid');
+const libEmpty = () => (libCards.length ? 'No cards match the filter.' : 'No saved cards yet. Start one with <b>New card</b>; <b>Save</b> keeps it here.');
+
+// ---------- Overview: statistics of the selected cards (all of them, hidden ones too), or else of the shown cards ----------
+const COLOR_LABEL = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green', Multicolor: 'Multicolor', Colorless: 'Colorless' };
+const RARITY_LABEL = Object.fromEntries(RARITIES);
+const pct = (n, total) => (total ? `${Math.round((n / total) * 100)}%` : '0%');
+/** Labelled horizontal bars: [key, label, count] rows, each bar as long as its share of the total. */
+const barList = (rows, total, cls = '') => `<div class="ov-bars">${rows.map(([key, label, n]) => `
+  <div class="ov-row"><span class="ov-label">${esc(label)}</span>
+    <span class="ov-track"><span class="ov-bar ${cls}${cls ? `-${esc(key)}` : ''}" style="width:${total ? (n / total) * 100 : 0}%"></span></span>
+    <span class="ov-n">${n}</span><span class="ov-pct">${pct(n, total)}</span></div>`).join('')}</div>`;
+function overviewHeading(n, s) {
+  const set = $('#libSet').value, q = $('#libSearch').value.trim();
+  const what = libSelected.size ? [`${plural(n, 'selected card')}`]
+    : [set === '*' ? (q ? '' : 'All sets') : set ? `Set ${esc(set)}` : 'No set code', q ? `matching “${esc(q)}”` : '', plural(n, 'card')].filter(Boolean);
+  return `<h3 class="ov-title">${what.join(' · ')}${s.tokens ? ` <span class="ov-tokens">+ ${plural(s.tokens, 'token')}</span>` : ''}</h3>`;
+}
+function renderOverview() {
+  const counted = libSelected.size ? libCards.filter((c) => libSelected.has(c.id)) : shownCards();
+  if (!counted.length) { $('#libOverview').innerHTML = `<div class="lib-empty">${libEmpty()}</div>`; return; }
+  const s = cardStats(counted), curveTotal = Object.values(s.curve).reduce((a, b) => a + b, 0), curveMax = Math.max(1, ...Object.values(s.curve));
+  $('#libOverview').innerHTML = overviewHeading(s.count, s) + `<div class="ov-cards">
+    <section class="ov-card"><h4>Card color</h4>
+      ${barList(Object.entries(s.colors).map(([k, n]) => [k, COLOR_LABEL[k], n]), s.count, 'ov-c')}
+      <p class="ov-pips" title="How many symbols of each color the mana costs have; a hybrid symbol counts for each of its colors">Pips: ${COLORS.map((k) => `<span class="ov-pip ov-c-${k}" aria-hidden="true"></span>${k} ${s.pips[k]}`).join(' · ')}</p>
+    </section>
+    <section class="ov-card"><h4>Mana curve</h4>
+      <div class="ov-curve">${Object.entries(s.curve).map(([k, n]) => `
+        <div class="ov-col" title="Mana value ${k}: ${plural(n, 'card')} (${pct(n, curveTotal)})"><span class="ov-n">${n}</span>
+          <span class="ov-col-track"><span class="ov-col-bar" style="height:${(n / curveMax) * 100}%"></span></span>
+          <span class="ov-label">${k}</span><span class="ov-pct">${pct(n, curveTotal)}</span></div>`).join('')}</div>
+      <p class="ov-note">Lands with no mana cost are left out.</p>
+    </section>
+    <section class="ov-card"><h4>Card type</h4>
+      ${barList(Object.entries(s.types).map(([k, n]) => [k, k, n]), s.count)}
+      <p class="ov-note">A card with several types (Artifact Creature) counts under each, so these can add up to more than the card count.</p>
+    </section>
+    <section class="ov-card"><h4>Rarity</h4>
+      ${barList(Object.entries(s.rarities).map(([k, n]) => [k, RARITY_LABEL[k], n]), s.count)}
+    </section>
+    ${s.sets.length > 1 ? `<section class="ov-card"><h4>Sets</h4>
+      <table class="ov-sets"><thead><tr><th>Set code</th><th>Cards</th>${RARITIES.slice(0, 4).map(([k, label]) => `<th title="${label}">${k}</th>`).join('')}</tr></thead>
+      <tbody>${s.sets.map((r) => `<tr><td>${r.set ? esc(r.set) : '<span class="muted">No set code</span>'}</td><td>${r.count}</td>${RARITIES.slice(0, 4).map(([k]) => `<td>${r.rarities[k]}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    </section>` : ''}
+  </div>`;
+}
+
 function renderLib() {
-  const table = libView === 'table', cards = shownCards();
+  const table = libView === 'table', overview = libView === 'overview', cards = overview ? [] : shownCards();
   setSeg('#libView', libView);
-  $('#libSortSel').hidden = table; // the table sorts by its column headers
+  $('#libSortSel').hidden = table || overview; // the table sorts by its column headers; order doesn't matter in the Overview
+  if (overview) tips.hint('overview', '#libSet', 'Statistics of your cards', 'Pick a set, filter or select cards: the Overview counts them by card color, mana curve, card type and rarity.');
   if (table) tips.hint('table-view', '#libTable thead th.c-name', 'Edit cards in place', 'Click a cell to change it; Enter saves and re-renders the card. <b>Columns</b> picks what is shown, <b>Export CSV</b> and <b>Import CSV</b> work with spreadsheets.');
   const sortVal = `${libSort.key}:${libSort.dir}`;
   if ([...$('#libSortSel').options].some((o) => o.value === sortVal)) $('#libSortSel').value = sortVal;
-  $('#libGrid').hidden = table; $('#libTableWrap').hidden = $('#libTableNew').hidden = !table;
+  $('#libGrid').hidden = libView !== 'grid'; $('#libOverview').hidden = !overview; $('#libTableWrap').hidden = $('#libTableNew').hidden = !table;
   for (const b of ['#btnLibCols', '#btnLibExport', '#btnLibImport']) $(b).hidden = !table;
-  const empty = libCards.length ? 'No cards match the filter.' : 'No saved cards yet. Start one with <b>New card</b>; <b>Save</b> keeps it here.';
+  const empty = libEmpty();
   // the library is where the app opens: a blank card to start a new one, and the card left in the editor if unsaved
   const draft = unsaved() && !state.id ? state.card.name || 'Untitled' : null;
-  if (table) {
+  if (overview) { /* updateLibSel draws it: it follows the selection */ } else if (table) {
     for (const th of $('#libTable').querySelectorAll('th[data-sort]')) th.setAttribute('aria-sort', th.dataset.sort === libSort.key ? (libSort.dir > 0 ? 'ascending' : 'descending') : 'none');
     // New card (and an unsaved draft) above the table, where it stays while the rows scroll
     $('#libTableNew').innerHTML = `<button type="button" class="btn small" data-new><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>New card</button>${draft ? `<button type="button" class="btn small ghost" data-continue>Continue “${esc(draft)}” (not saved)</button>` : ''}`;
@@ -1163,12 +1225,14 @@ const tableRow = (c) => `
     <td class="c-act"><span class="row-state"></span><button class="row-del" data-del="${c.id}" aria-label="Delete ${esc(c.name || 'card')}" title="Delete">✕</button></td>
   </tr>`;
 async function openLibrary() {
-  if (!lib.open) { libSelecting = false; libSelected.clear(); $('#libSearch').value = ''; lib.showModal(); }
-  if (!libCards.length) $(libView === 'table' ? '#libRows' : '#libGrid').innerHTML = libView === 'table' ? '<tr><td colspan="20" class="lib-empty">Loading…</td></tr>' : '<div class="lib-empty">Loading…</div>';
+  // the filter and the Set start empty at every opening, so a forgotten one never hides cards
+  if (!lib.open) { libSelecting = false; libSelected.clear(); $('#libSearch').value = ''; $('#libSet').value = '*'; lib.showModal(); }
+  if (!libCards.length) libBody().innerHTML = libView === 'table' ? '<tr><td colspan="20" class="lib-empty">Loading…</td></tr>' : '<div class="lib-empty">Loading…</div>';
   try {
     libCards = await (await api('/api/cards')).json();
     for (const id of [...libSelected]) if (!libCards.some((c) => c.id === id)) libSelected.delete(id);
-  } catch (e) { libCards = []; $(libView === 'table' ? '#libRows' : '#libGrid').innerHTML = `<div class="lib-empty">${esc(e.message)}</div>`; return; }
+  } catch (e) { libCards = []; libBody().innerHTML = `<div class="lib-empty">${esc(e.message)}</div>`; return; }
+  fillSets($('#libSet'));
   renderLib();
 }
 async function deleteCards(ids) {
@@ -1248,6 +1312,7 @@ $('#libView').addEventListener('click', (e) => {
   renderLib();
 });
 $('#libSearch').addEventListener('input', renderLib);
+$('#libSet').addEventListener('change', renderLib);
 
 // Table columns: the menu lists every data column; hidden ones are remembered per browser. The checkbox, open and
 // actions columns always show.
@@ -2411,27 +2476,18 @@ function sheetLayout(gap) {
 const printGapValue = () => Math.min(10, Math.max(0, Math.round((Number($('#printGap').value) || 0) * 2) / 2));
 const printCopies = () => Math.min(20, Math.max(1, Math.round(Number($('#printCopies').value) || 1)));
 function printOrder() { // the selected cards in print order (printIds follows printSel: new ones last, in library order)
-    const sorted = shownCards(''), byId = new Map(sorted.map((c) => [c.id, c]));
+    const sorted = shownCards('', '*'), byId = new Map(sorted.map((c) => [c.id, c]));
     printIds = printIds.filter((id) => printSel.has(id) && byId.has(id));
     const have = new Set(printIds);
     for (const c of sorted) if (printSel.has(c.id) && !have.has(c.id)) printIds.push(c.id);
     return printIds.map((id) => byId.get(id));
   }
-const cardSet = (c) => (c.footer?.set || '').trim().toUpperCase();
 /** The cards the print window lists: the search text and the chosen set ('*' all, '' cards without a set). */
 function printShown() {
   const set = $('#printSet').value;
-  return shownCards($('#printSearch').value).filter((c) => set === '*' || cardSet(c) === set);
+  return shownCards($('#printSearch').value, set);
 }
-function fillPrintSets() { // every set the saved cards use, with how many cards; keeps the choice when it still exists
-  const counts = new Map();
-  for (const c of libCards) counts.set(cardSet(c), (counts.get(cardSet(c)) || 0) + 1);
-  const sets = [...counts.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  const sel = $('#printSet'), keep = sel.value;
-  sel.innerHTML = `<option value="*">All sets (${libCards.length})</option>` + sets.map((k) => `<option value="${esc(k)}">${esc(k)} (${counts.get(k)})</option>`).join('')
-    + (counts.get('') ? `<option value="">No set (${counts.get('')})</option>` : '');
-  sel.value = [...sel.options].some((o) => o.value === keep) ? keep : '*';
-}
+const fillPrintSets = () => fillSets($('#printSet'));
 function renderPrintGrid() {
   const cards = printShown();
   $('#printGrid').innerHTML = cards.length ? cards.map((c) => `

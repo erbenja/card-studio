@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Card library: an **Overview** view next to **Grid** and **Table** with statistics of the shown cards (or of the
+  selected ones): card count, card color and pips, mana curve, card type and rarity, plus a per-set table when the
+  cards come from several sets. Tokens are counted on their own.
+- Card library: a **Set** dropdown next to the filter shows one set's cards in the Grid, Table and Overview. It starts
+  at **All sets** each time the library opens.
+
+### Changed
+- Print: the set dropdown says **No set code** for cards without a set code (was **No set**).
+
 ## v1.2.2 — 2026-12-01
 
 Fixes the badge by the card name, which still said "Unsaved changes" after saving.

@@ -458,8 +458,10 @@
       <div class="segmented small" id="libView" role="radiogroup" aria-label="View">
         <button type="button" data-value="grid" role="radio" title="Card images">Grid</button>
         <button type="button" data-value="table" role="radio" title="Card data in a table, editable in place">Table</button>
+        <button type="button" data-value="overview" role="radio" title="Statistics of the shown cards: card color, mana curve, card type and rarity">Overview</button>
       </div>
       <input type="search" class="lib-search" id="libSearch" placeholder="Filter cards…" aria-label="Filter cards" autofocus>
+      <select class="lib-sort" id="libSet" aria-label="Set" title="Show only the cards of one set"><option value="*">All sets</option></select>
       <select class="lib-sort" id="libSortSel" aria-label="Sort cards" title="Sort cards">
         <option value="updated:-1">Last edited</option><option value="updated:1">Oldest edit</option>
         <option value="name:1">Name A–Z</option><option value="name:-1">Name Z–A</option>
@@ -495,6 +497,7 @@
     </div>
     </div>
     <div class="lib-grid" id="libGrid"></div>
+    <div class="lib-overview" id="libOverview" hidden></div>
     <div class="lib-table-new" id="libTableNew" hidden></div>
     <div class="lib-table-wrap" id="libTableWrap" hidden>
       <table class="lib-table" id="libTable">
