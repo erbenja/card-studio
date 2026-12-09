@@ -38,9 +38,13 @@ export async function startStudio({ settings = null } = {}) {
   return { ws, port, url, json, stop };
 }
 
-/** Whether Google Chrome can be launched (the UI tests skip without it). */
-export async function hasChrome() {
-  try { await (await chromium.launch({ channel: 'chrome', headless: true })).close(); return true; } catch { return false; }
+/**
+ * The `skip` option for a browser (UI) test: false to run it, or why it skips. It skips when SKIP_BROWSER_TESTS is set
+ * (the release workflow sets it, to keep its tests within a few minutes) and when Google Chrome can't be launched.
+ */
+export async function browserTestSkip() {
+  if (process.env.SKIP_BROWSER_TESTS) return 'browser tests are off (SKIP_BROWSER_TESTS)';
+  try { await (await chromium.launch({ channel: 'chrome', headless: true })).close(); return false; } catch { return 'needs Google Chrome'; }
 }
 
 /**

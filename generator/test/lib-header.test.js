@@ -2,9 +2,9 @@
 // CSV menu. Driven like a user in Chrome. Skips without Chrome.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startStudio, hasChrome, openStudioPage } from './studio-helper.js';
+import { startStudio, browserTestSkip, openStudioPage } from './studio-helper.js';
 
-const chrome = await hasChrome();
+const skip = await browserTestSkip();
 
 /** The visible controls of the Card library header, with their vertical middle, and how many lines the title takes. */
 const headerLayout = (page) => page.$eval('#library .lib-head', (head) => {
@@ -31,7 +31,7 @@ async function assertOneRow(page, width, ids, what = '') {
 }
 const TABLE_HEADER = ['libView', 'libSearch', 'libSet', 'btnLibCols', 'btnLibCsv', 'btnLibZip', 'btnLibClose'];
 
-test('Card library header: one row in Table view at 1280 and 1440, CSV menu', { skip: !chrome && 'needs Google Chrome', timeout: 180_000 }, async (t) => {
+test('Card library header: one row in Table view at 1280 and 1440, CSV menu', { skip, timeout: 180_000 }, async (t) => {
   const studio = await startStudio();
   t.after(studio.stop);
   const card = { name: 'One', mana: '{1}', type: 'Instant', oracle: '', template: 'regular', footerOn: true, footer: { rarity: 'C', set: 'AAA' } };

@@ -2,11 +2,11 @@
 // a user in Chrome. Skips without Chrome.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startStudio, hasChrome, openStudioPage } from './studio-helper.js';
+import { startStudio, browserTestSkip, openStudioPage } from './studio-helper.js';
 
-const chrome = await hasChrome();
+const skip = await browserTestSkip();
 
-test('Subtype suggestions: filter, keyboard, click, Esc, messages and placement', { skip: !chrome && 'needs Google Chrome', timeout: 180_000 }, async (t) => {
+test('Subtype suggestions: filter, keyboard, click, Esc, messages and placement', { skip, timeout: 180_000 }, async (t) => {
   const studio = await startStudio();
   t.after(studio.stop);
   const { page, errors, close } = await openStudioPage(studio);

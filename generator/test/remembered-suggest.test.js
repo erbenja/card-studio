@@ -2,11 +2,11 @@
 // (GLOSSARY.md) through the Studio's own suggestion list. Driven like a user in Chrome. Skips without Chrome.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startStudio, hasChrome, openStudioPage } from './studio-helper.js';
+import { startStudio, browserTestSkip, openStudioPage } from './studio-helper.js';
 
-const chrome = await hasChrome();
+const skip = await browserTestSkip();
 
-test('Remembered values: suggested in the editor, picked, typed, and up to date after a save', { skip: !chrome && 'needs Google Chrome', timeout: 180_000 }, async (t) => {
+test('Remembered values: suggested in the editor, picked, typed, and up to date after a save', { skip, timeout: 180_000 }, async (t) => {
   const studio = await startStudio();
   t.after(studio.stop);
   const card = (name, footer) => ({ name, mana: '{1}', type: 'Instant', oracle: '', template: 'regular', footerOn: true, footer: { rarity: 'C', ...footer } });
@@ -102,7 +102,7 @@ async function libraryWith(t, cards) {
   return { studio, page, errors };
 }
 
-test('Remembered values: suggested in the bulk Edit dialog, picked and typed', { skip: !chrome && 'needs Google Chrome', timeout: 180_000 }, async (t) => {
+test('Remembered values: suggested in the bulk Edit dialog, picked and typed', { skip, timeout: 180_000 }, async (t) => {
   const { page, errors } = await libraryWith(t, [['One', 'abc', 'John Avon'], ['Two', 'XYZ', 'Rebecca Guay']]);
   await page.check('#libTableAll');
   await page.click('#btnLibSelEdit');
@@ -160,7 +160,7 @@ test('Remembered values: suggested in the bulk Edit dialog, picked and typed', {
   assert.deepEqual(errors, []);
 });
 
-test('Remembered values: suggested in Table cells, and picking one saves the cell', { skip: !chrome && 'needs Google Chrome', timeout: 180_000 }, async (t) => {
+test('Remembered values: suggested in Table cells, and picking one saves the cell', { skip, timeout: 180_000 }, async (t) => {
   const { studio, page, errors } = await libraryWith(t, [['One', 'abc', 'John Avon'], ['Two', 'XYZ', 'Rebecca Guay']]);
   const ids = Object.fromEntries((await studio.json('/api/cards')).body.map((c) => [c.name, c.id]));
   const cell = (name, k) => page.locator(`#libRows tr[data-id="${ids[name]}"] input[data-k="footer.${k}"]`);

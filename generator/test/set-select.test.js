@@ -1,11 +1,11 @@
 // Browser test: the Card library's Set dropdown (ui/set-select.js), driven like a user in Chrome. Skips without Chrome.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startStudio, hasChrome, openStudioPage } from './studio-helper.js';
+import { startStudio, browserTestSkip, openStudioPage } from './studio-helper.js';
 
-const chrome = await hasChrome();
+const skip = await browserTestSkip();
 
-test('Card library Set dropdown: Assigned symbols, keyboard, type-to-jump, Esc and a click outside', { skip: !chrome && 'needs Google Chrome', timeout: 180_000 }, async (t) => {
+test('Card library Set dropdown: Assigned symbols, keyboard, type-to-jump, Esc and a click outside', { skip, timeout: 180_000 }, async (t) => {
   const studio = await startStudio({ settings: { assignedSymbols: { AAA: 'zesty/zest-z' } } });
   t.after(studio.stop);
   const card = (name, set, extra = {}) => ({ name, mana: '{1}', type: 'Instant', oracle: '', template: 'regular', footerOn: true, footer: { rarity: 'C', set }, ...extra });

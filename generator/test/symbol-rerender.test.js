@@ -3,11 +3,11 @@
 // only those cards. Driven like a user in Chrome. Skips without Chrome.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startStudio, hasChrome, openStudioPage } from './studio-helper.js';
+import { startStudio, browserTestSkip, openStudioPage } from './studio-helper.js';
 
-const chrome = await hasChrome();
+const skip = await browserTestSkip();
 
-test('symbol changes start the background re-render without a prompt', { skip: !chrome && 'needs Google Chrome', timeout: 300_000 }, async (t) => {
+test('symbol changes start the background re-render without a prompt', { skip, timeout: 300_000 }, async (t) => {
   const studio = await startStudio();
   t.after(studio.stop);
   const [own, assigned, newDefault] = (await studio.json('/api/set-symbols')).body.map((d) => d.id);
