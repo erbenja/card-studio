@@ -663,22 +663,26 @@ function updateFooterUI() {
 const symDlg = $('#symDlg');
 const variantImgs = (d) => Object.entries(d.variants).filter(([v]) => v !== 'special').map( // the picker shows common…mythic
   ([v, u]) => `<img src="${u}" alt="${v}" title="${v}">`).join('');
+let symForSet = ''; // the picker is choosing this Set's default symbol (no ☆ Default buttons: those change the global one)
 function renderSymGrid(current) {
   const sets = [...new Map(symbolLib.map((d) => [d.set, d])).values()]; // first design of each set: its title, custom flag
-  const tile = (id, title, imgs, idea = '', canDefault = true) => `<div class="sym-cell"><button type="button" class="sym-opt${id === (current || '') ? ' current' : ''}" data-id="${esc(id)}" title="${esc(idea)}">
+  const tile = (id, title, imgs, idea = '', canDefault = !symForSet) => `<div class="sym-cell"><button type="button" class="sym-opt${id === (current || '') ? ' current' : ''}" data-id="${esc(id)}" title="${esc(idea)}">
     <span class="sym-vars">${imgs}</span><span class="sym-title">${esc(title)}</span></button>${id || !canDefault ? `<button type="button" class="sym-dl" data-dl="${esc(id || (symbolDesign(defaultSymbol) ? defaultSymbol : 'star'))}" aria-label="Download ${esc(id ? title : defaultTitle())}" title="Download ${id ? 'this design' : 'the default symbol'} (all rarities, as a ZIP)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M4.8 7 8 10.2 11.2 7M3 13h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : ''}${canDefault ? `<button type="button" class="sym-def${id === defaultSymbol ? ' on' : ''}" data-default="${esc(id)}" title="${id === defaultSymbol ? 'This is the default symbol' : 'Make this the default symbol (for every card set to “Use default”)'}">${id === defaultSymbol ? '★' : '☆'} Default</button>` : ''}</div>`;
   const def = defaultSymbol && symbolDesign(defaultSymbol);
   $('#symDefaultName').textContent = defaultTitle();
   $('#symDefaultReset').hidden = !defaultSymbol;
-  $('#symGrid').innerHTML = tile('', 'Use default', def ? variantImgs(def) : ['C', 'U', 'R', 'M'].map((r) => `<img src="${starUrl(r)}" alt="">`).join(''), `Follows the default symbol (now: ${defaultTitle()})`, false)
+  $('#symGrid').innerHTML = tile('', 'Use default', def ? variantImgs(def) : ['C', 'U', 'R', 'M'].map((r) => `<img src="${starUrl(r)}" alt="">`).join(''), symForSet ? `No default for set ${symForSet}: its cards follow the default symbol (now: ${defaultTitle()})` : `Follows the default symbol (now: ${defaultTitle()})`, false)
     + sets.map((first) => `<h3 class="sym-set">${esc(first.setTitle)}${first.custom ? ` <span class="muted">· uploaded</span>` : ''} <button type="button" class="link-btn" data-dl-set="${esc(first.set)}" title="Every design of this set in all rarities, as a ZIP (it can be uploaded again)">Download set</button>${first.custom ? `<button type="button" class="link-btn danger" data-del-set="${esc(first.set)}" data-title="${esc(first.setTitle)}">Delete set</button>` : ''}</h3>`
       + symbolLib.filter((d) => d.set === first.set).map((d) => tile(d.id, d.title, variantImgs(d), d.idea)).join('')).join('')
     + (symbolLib.length ? '' : '<p class="lib-empty">No set symbols yet. Use <b>Upload set</b> to add your own.</p>');
 }
-async function pickSymbol(current, rarity = 'R', title = 'Set symbol') {
+/** forSet: pick that Set's default symbol (Set code) instead of a card's symbol. */
+async function pickSymbol(current, rarity = 'R', forSet = '') {
   if (!symbolLib.length) await loadSymbols();
+  symForSet = forSet;
   renderSymGrid(current);
-  $('#symTitle').textContent = title;
+  $('#symTitle').textContent = forSet ? `Default symbol for set ${forSet}` : 'Set symbol';
+  $('.sym-default-line').hidden = !!forSet;
   $('#symUpload').hidden = true;
   symDlg.showModal();
   tips.hint('symbol-picker', '#symGrid .sym-opt', 'Set symbols', 'Each card shows the design in its own rarity color. Hover a design to make it the default or download it; <b>Upload set</b> adds your own.');
@@ -1337,16 +1341,19 @@ $('#btnLibSelOverview').addEventListener('click', () => setLibView('overview'));
 $('#libSearch').addEventListener('input', renderLib);
 $('#libSet').addEventListener('change', renderLib);
 // A Set's default symbol: the button beside the Set dropdown shows it (rare) and picks it; only for one Set with a code
+const oneSet = () => { const set = $('#libSet').value; return set === '*' ? '' : set; };
 function updateLibSetSymbol() {
-  const set = $('#libSet').value, b = $('#btnLibSetSymbol'), d = symbolDesign(setDefaultSymbols[set]);
-  b.classList.toggle('off', !set || set === '*'); // invisible, not removed: the search box and dropdowns don't shift
-  b.querySelector('img').src = d ? presetUrl(d.id, 'R') : symbolView({}, 'R').url;
+  const set = oneSet(), b = $('#btnLibSetSymbol'), d = symbolDesign(setDefaultSymbols[set]);
+  b.classList.toggle('off', !set); // invisible, not removed: the search box and dropdowns don't shift
+  if (set) tips.hint('set-symbol', '#btnLibSetSymbol', 'A symbol for this set', 'Give the set its own default symbol: its cards set to “Use default” show it.');
+  b.querySelector('img').src = symbolView({}, 'R', set).url;
   b.title = `Default symbol for set ${set}: ${d ? d.title : `none, cards use the default symbol (${defaultTitle()})`}. Cards of the set that are set to “Use default” show it.`;
 }
 $('#btnLibSetSymbol').addEventListener('click', async () => {
-  const set = $('#libSet').value;
-  if (!set || set === '*') return;
-  const id = await pickSymbol(setDefaultSymbols[set] || '', 'R', `Default symbol for set ${set}`);
+  const set = oneSet();
+  if (!set) return;
+  const id = await pickSymbol(setDefaultSymbols[set] || '', 'R', set);
+  updateLibSetSymbol(); // also after Cancel: the picker can delete a design or change the global default
   if (id === undefined) return;
   const next = { ...setDefaultSymbols };
   if (id) next[set] = id; else delete next[set];
