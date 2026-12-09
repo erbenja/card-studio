@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## v1.3.0 — 2026-12-09
+
+- **Overview**: statistics for a set or your selection in the Card library: color, mana curve, card type and rarity.
+- **Set dropdown** in the Card library to show one set's cards, with each set's symbol beside its code.
+- **Assigned symbols**: give a set one symbol that all its cards show, from **Set symbol** beside the Set code.
+- **Suggested values** for Set code, Language, Artist and Copyright, from the cards you saved.
+- **Faster bulk changes**: bulk **Edit**, Table edits and CSV import save at once and re-render cards in the background.
+
+Plus a **None** holo stamp choice, the default symbol in the Settings menu, a one-row Table header, sorting by mana cost and smaller library improvements.
 
 ### Added
 - Collector info: **Holo stamp** has a third choice, **None**, for rare and mythic cards with no stamp at all: no tab
