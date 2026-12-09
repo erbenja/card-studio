@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import { compareVersions } from '../util/version.js';
 import { createLogger } from '../util/logger.js';
+import { isCardId } from './card-service.js';
 
 const log = createLogger('rerender');
 const MAX_CHANGES = 12; // lines of "what changed" shown at most
@@ -47,7 +48,8 @@ export class RerenderService {
    * {version, outdated, reasons, since, changes, job, pending}: reasons = {version: cards made with another version,
    * symbol: cards whose image shows another symbol} (a card can count for both); since = oldest version among the cards
    * made with another version (null: unknown);
-   * job = the queue's progress; pending = how many of `ids` are still queued or being rendered.
+   * job = the queue's progress; pending = how many of `ids` are still queued or being rendered; waiting = the ids of
+   * every card queued or being rendered (the Library shows them as "Re-rendering…").
    */
   async status(ids = null) {
     const all = await this.outdated(), old = all.filter((r) => r.old.version);
@@ -57,18 +59,26 @@ export class RerenderService {
     const waiting = new Set(this.queue); if (this.current) waiting.add(this.current);
     const pending = Array.isArray(ids) ? ids.filter((id) => waiting.has(id)).length : undefined;
     const reasons = { version: old.length, symbol: all.filter((r) => r.old.symbol).length };
-    return { version: this.version, outdated: all.length, reasons, since, changes: old.length ? this.changesSince(since) : [], job, pending };
+    return { version: this.version, outdated: all.length, reasons, since, changes: old.length ? this.changesSince(since) : [], job, pending, waiting: [...waiting] };
   }
 
   /**
    * Queue outdated cards for re-rendering: all of them, or those of `only` (ids). urgent: someone waits for these
    * (print, download), so they go to the front of the queue, even when it is already running, and render without
-   * waiting for a quiet moment. Cards already queued are not added twice.
+   * waiting for a quiet moment. reason 'symbol': only cards whose image shows an old symbol (after an Assigned symbol
+   * or the Default symbol changed; cards only made with another version wait for the user). Cards already queued are
+   * not added twice.
    */
-  async start(only = null, { urgent = false } = {}) {
-    const old = (await this.outdated()).map((r) => r.id), isOld = new Set(old);
-    // the given cards in the order given (e.g. print order), else every old card, most recently edited first
-    const ids = [...new Set(Array.isArray(only) ? only.filter((id) => isOld.has(id)) : old)].filter((id) => id !== this.current);
+  async start(only = null, { urgent = false, reason = null } = {}) {
+    const isOld = (old) => (reason === 'symbol' ? old.symbol : old.version || old.symbol);
+    // the given cards in the order given (e.g. print order; looked up one by one, so a batch edit queuing its cards
+    // one at a time doesn't read the whole library each time), else every old card, most recently edited first
+    let old;
+    if (Array.isArray(only)) {
+      old = [];
+      for (const id of new Set(only)) { const rec = isCardId(id) && await this.cards.cards.get(id); if (rec && isOld(this.cards.outdated(rec))) old.push(id); }
+    } else old = (await this.outdated()).filter((r) => isOld(r.old)).map((r) => r.id);
+    const ids = old.filter((id) => id !== this.current);
     if (!this.run?.running) this.run = { id: (this.run?.id || 0) + 1, total: 0, done: 0, failed: 0, stopped: false, running: true };
     const queued = new Set(this.queue);
     this.run.total += ids.filter((id) => !queued.has(id)).length;

@@ -113,6 +113,13 @@ test('cards whose saved image shows another symbol than the card shows now are o
   st = await rr.status();
   assert.deepEqual(st.reasons, { version: 2, symbol: 3 });
   assert.equal(st.outdated, 3);
+
+  // after a symbol change only the cards showing an old symbol are queued: a card only made with another version waits
+  await store.cards.put(B, card('Old version, right symbol', 'ABC', 'zesty/slice'), '2026-01-03T00:00:00.000Z', '1.0.0', 'setSymbol:zesty/slice');
+  st = await rr.start(null, { reason: 'symbol' });
+  assert.equal(st.job.total, 3);
+  while ((await rr.status()).job.running) await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual((await rr.status()).reasons, { version: 1, symbol: 0 });
 });
 
 test('cards someone waits for jump the queue', async (t) => {
@@ -175,4 +182,40 @@ test('background renders wait while the user renders', async () => {
   assert.deepEqual(order, ['user']); // the background one waits for the user's render
   release(); await user; await bg;
   assert.deepEqual(order, ['user', 'background']);
+});
+
+test('a patch saves without rendering: the card is out of date and the job re-renders it', async (t) => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'rerender-patch-'));
+  const config = loadConfig([], { WORKSPACE: ws });
+  for (const d of Object.values(config.dirs)) fs.mkdirSync(d, { recursive: true });
+  const store = await createStore(config);
+  t.after(() => { store.close(); fs.rmSync(ws, { recursive: true, force: true }); });
+  const png = await sharp({ create: { width: 20, height: 28, channels: 4, background: '#fff' } }).png().toBuffer();
+  const rendered = [];
+  let gate = null;
+  const renderer = { render: async (card) => { rendered.push(card.name); if (gate) await gate; return { png, notes: [] }; } };
+  const cards = new CardService({ cards: store.cards, cardImages: store.blobs.cardImages, renderer, version: '2.0.0' });
+  const rr = new RerenderService({ cards, version: '2.0.0', changesFile: path.join(ws, 'none.json') });
+  await cards.save(A, { name: 'Bolt' });
+  await cards.save(B, { name: 'Shock' });
+  rendered.length = 0;
+
+  await cards.patch(A, { name: 'Lightning Bolt' });
+  assert.deepEqual(rendered, []); // saved at once, not rendered
+  assert.equal((await cards.get(A)).card.name, 'Lightning Bolt');
+  assert.equal((await rr.status()).outdated, 1);
+  assert.equal((await cards.list()).find((c) => c.id === A).renderVersion === '2.0.0', false);
+
+  let open; gate = new Promise((r) => { open = r; });
+  const st = await rr.start([A]);
+  assert.deepEqual(st.waiting, [A]); // queued or being rendered: the Library shows "Re-rendering…"
+  await new Promise((r) => setTimeout(r, 20));
+  await cards.patch(A, { name: 'Bolt of Lightning' }); // patched again while it renders: rendered once more
+  await rr.start([A]);
+  open(); gate = null;
+  while ((await rr.status()).job.running) await new Promise((r) => setTimeout(r, 20));
+  st.after = await rr.status();
+  assert.equal(st.after.outdated, 0);
+  assert.deepEqual(st.after.waiting, []);
+  assert.deepEqual(rendered, ['Lightning Bolt', 'Bolt of Lightning']);
 });

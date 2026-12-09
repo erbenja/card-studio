@@ -46,8 +46,8 @@ npm run db -- help      # look into / change studio.db: cards, art, raw SQL (dev
   preview, and pinch / ⌘-scroll on it to zoom. Uncovered edges are reported (filled from the original card when
   the art is matched to one). Reset returns to 100% with no offset.
 - **Table** in Cards (next to Grid): every saved card as a row of data, no images: name, mana, type, rules text, flavor,
-  P/T, frame, collector fields, art status, last change. Click a cell to edit it; Enter or leaving the cell saves and
-  re-renders that card (Shift+Enter: new line in rules and flavor, Esc: undo). Click a header to sort; the filter box
+  P/T, frame, collector fields, art status, last change. Click a cell to edit it; Enter or leaving the cell saves
+  that card at once, and its image is re-rendered in the background (Shift+Enter: new line in rules and flavor, Esc: undo). Click a header to sort; the filter box
   searches all text (it also filters the Grid). Row checkboxes (Shift-click for a range) feed the same Edit… / Download /
   Delete bar; the eye icon next to the checkbox opens a card in the editor. **Columns** picks which columns the table shows.
   **Export CSV** downloads every card's data (id, name, mana, type, rules, flavor, P/T, frame, rarity, number, set,
@@ -55,7 +55,7 @@ npm run db -- help      # look into / change studio.db: cards, art, raw SQL (dev
   tab separated) and shows what would change before anything is written. Rows pair with saved cards by the `id` column
   when present, otherwise by name (case-insensitive); names shared by several cards are skipped as ambiguous, and names
   with no card are listed as not found. Paired cards get the file's values for the columns in the file (other fields
-  stay; an empty cell empties a field, except frame and rarity), then are re-rendered. The view (Grid or Table) and the columns are saved in
+  stay; an empty cell empties a field, except frame and rarity): they are saved at once and re-rendered in the background. The view (Grid or Table) and the columns are saved in
   `workspace/settings.json`, so they stay the same after restarting the Studio or the desktop app.
 - **Start**: the app opens on the card library. Its first tile, **New card**, starts a blank card; a card left
   unsaved in the editor shows as a second tile to continue it. (In the table view these are buttons above the rows.)
@@ -108,13 +108,18 @@ npm run db -- help      # look into / change studio.db: cards, art, raw SQL (dev
 - **Set symbol** (Collector info): **Choose symbol…** picks a ready-made design from `set-symbols/` (19 Zesty designs
   and 6 Studio designs drawn from the app itself); a card keeps the design and is drawn in the variant of its own rarity (common, uncommon, rare, mythic,
   special; an uploaded design without a special variant uses its mythic one), so changing the rarity changes the symbol's color. **Upload symbol…** uses your own image as it
-  is; **Use default** goes back to the star. Bulk edit has the same choices. To add a set of designs, put
+  is; **Use default** goes back to the default symbol (the star, or the one picked under **Default symbol…** in the
+  settings menu). Bulk edit has the same choices. The **Set symbol** button beside the Set code (and beside the Set
+  dropdown in Cards) assigns a symbol to the whole set: every card of the set shows it, tokens included, and the card's
+  own field shows it read-only until the assignment is removed. Cards whose image then shows an old symbol are
+  re-rendered in the background. To add a set of designs, put
   `<design>-common|uncommon|rare|mythic|special.svg` files in `set-symbols/<set>/` (optional `options.json` for titles);
   `node tools/make-zesty-symbols.js` and `node tools/make-studio-symbols.js` regenerate the shipped ones (shared drawing
   style in `tools/set-symbols-lib.js`).
 - **Select** in Cards: tick cards to download them as a ZIP, delete them, or **Edit…** them together: set code, set
   symbol, border style, rarity, language, artist, year, note, copyright, and numbering as a series (start, digits, in the
-  order selected / by name / as listed). Only ticked fields change; each card is re-rendered. **Select** in the Art library: tick art to
+  order selected / by name / as listed). Only ticked fields change; the cards are saved at once and re-rendered in the background (the
+  card library tags them **Re-rendering…** until their new image is in). **Select** in the Art library: tick art to
   **Download** it (one piece as its original file, several as a ZIP, under the names they were added with) or delete it;
   if any card uses art being deleted, a confirmation lists those cards (they keep their art, it just leaves the library).
 - **Save** (⌘S) keeps the card in the card library; **Download PNG** saves the 2010×2814 render.

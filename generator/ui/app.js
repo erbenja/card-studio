@@ -680,16 +680,38 @@ async function assignSymbol(code, id) {
 }
 /** Open the picker for Set `set`'s Assigned symbol, and assign, change or remove it. */
 async function changeAssignment(set) {
-  const id = await pickSymbol(assignedSymbols[set] || '', 'R', set);
-  refreshSetSymbols(); updateFooterUI(); // also after Cancel: the picker can delete a Theme or change the default
+  set = setKey(set);
+  if (!set) return;
+  const id = await pickSymbol(assignedSymbols[set] || '', { mode: 'set', set });
+  refreshSetSymbols(); updateFooterUI(); // also after Cancel: the picker can delete a Theme
   if (id !== undefined) await assignSymbol(set, id || null);
+}
+/** Open the picker for the Default symbol (Settings menu), and change it. */
+async function changeDefaultSymbol() {
+  const id = await pickSymbol(defaultSymbol || '', { mode: 'default' });
+  refreshSetSymbols(); updateFooterUI();
+  if (id !== undefined && (id || null) !== defaultSymbol) await setDefaultSymbol(id || null);
+}
+/** A Set symbol button (the Card library's beside the Set dropdown, the editor's beside the Set code) for Set `code`:
+ *  the Assigned symbol in its rare variant, or an empty slot and "Assign symbol". Hidden (lib) or disabled (editor)
+ *  without a code. */
+function showSetSymbolButton(b, code) {
+  const set = setKey(code), d = assignedTo(set);
+  const img = b.querySelector('img'), [has, none] = b.querySelectorAll('span');
+  img.classList.toggle('off', !d); // no icon without an assignment; its place stays
+  if (d) img.src = presetUrl(d.id, 'R');
+  has.classList.toggle('off', !d); none.classList.toggle('off', !!d);
+  b.title = !set ? 'Type a Set code first: then you can assign a Set symbol to the set'
+    : d ? `Set ${set}'s assigned symbol: ${d.title}. Every card of the set shows it. Click to change or remove it.`
+    : `Assign a Set symbol to set ${set}: every card of the set shows it, tokens included`;
 }
 function updateFooterUI() {
   const c = state.card;
   $('#footerFields').classList.toggle('disabled', !c.footerOn);
   if (/^[RM]$/.test(c.footer?.rarity || '') && c.footerOn !== false) tips.hint('holo-stamp', '#holoStampField', 'Holo stamp', 'Rare and mythic cards get a foil stamp under the text box: blank, with the foil design, or none.');
   $('#holoStampField').classList.toggle('off', !/^[RM]$/.test(c.footer?.rarity || '')); // only rare and mythic cards have the stamp; its place stays, so the fields don't jump
-  // a card in a Set with an Assigned symbol shows it, locked: Change / Remove take the place of the card's own buttons
+  // a card in a Set with an Assigned symbol shows it, read-only: a note takes the place of the card's own buttons. The
+  // card's own choice can only be changed while its Set has no Assigned symbol (GLOSSARY.md: Assigned symbol).
   const shown = shownSymbol({ ...c, footerOn: true }), locked = !!shown.assignedTo;
   const v = locked ? { url: presetUrl(shown.id, c.footer?.rarity), label: `Assigned to set ${shown.assignedTo}: ${symbolDesign(shown.id).title}` }
     : symbolView({ preset: c.setSymbolPreset, id: c.setSymbolId }, c.footer?.rarity);
@@ -697,30 +719,38 @@ function updateFooterUI() {
   if (v.url) $('#symbolThumb').src = v.url;
   $('#symbolName').textContent = v.label;
   $('#symbolOwn').classList.toggle('off', locked); // invisible, not removed: the field keeps its size
-  $('#symbolAssigned').classList.toggle('off', !locked);
   for (const b of $('#symbolOwn').querySelectorAll('button')) b.disabled = locked;
-  for (const b of $('#symbolAssigned').querySelectorAll('button')) b.disabled = !locked;
-  if (locked) tips.hint('assigned-symbol', '#symbolAssigned', 'Assigned symbol', `Every card of set ${esc(shown.assignedTo)} shows this symbol. <b>Change</b> or <b>Remove</b> it for the whole set; the card keeps its own choice for later.`);
-  if (locked) { $('#symbolAssigned').dataset.set = shown.assignedTo; $('#btnSymbolAssignedChange').title = `Assign another symbol to set ${shown.assignedTo}`; $('#btnSymbolAssignedRemove').title = `Remove set ${shown.assignedTo}'s assigned symbol: its cards show their own symbols again`; }
+  $('#symbolLockNote').classList.toggle('off', !locked);
+  if (locked) {
+    const own = c.setSymbolPreset && symbolDesign(c.setSymbolPreset) ? symbolDesign(c.setSymbolPreset).title : c.setSymbolId && !c.setSymbolPreset ? 'an uploaded image' : 'Use default';
+    $('#symbolLockNote').textContent = `Every card of set ${shown.assignedTo} shows the set's symbol. Change or remove it with the Set symbol button beside the Set code. This card's own choice (${own}) comes back if the assignment is removed.`;
+    tips.hint('assigned-symbol', '#symbolLockNote', 'Assigned symbol', `Every card of set ${esc(shown.assignedTo)} shows this symbol. The <b>Set symbol</b> button beside the Set code changes or removes it for the whole set.`);
+  }
+  showSetSymbolButton($('#btnSetSymbol'), $('#fieldSet').value);
+  $('#btnSetSymbol').disabled = !setKey($('#fieldSet').value);
+  $('#menuDefaultSymbolNote').textContent = `Now: ${defaultTitle()}. Shown by every card set to “Use default” whose set has no assigned symbol`;
   $('#btnSymbolReset').hidden = !c.setSymbolPreset && !c.setSymbolId;
 }
-// the picker: resolves to a Set symbol id, '' for "Use default" (for a Set: remove its assignment), or undefined when
-// cancelled; for a card with a Set code, {assign: id} when "Assign to set ABC" was ticked
+// the picker: resolves to a Set symbol id, '' (a card: "Use default"; a Set: remove its assignment; the Default symbol:
+// the star), or undefined when cancelled. Its mode says what it changes: 'card' (the card's own symbol, or several
+// cards' in Bulk Edit), 'set' (a Set's Assigned symbol) or 'default' (the Default symbol: only there ☆ Default buttons)
 const symDlg = $('#symDlg');
 const variantImgs = (d) => Object.entries(d.variants).filter(([v]) => v !== 'special').map( // the picker shows common…mythic
   ([v, u]) => `<img src="${u}" alt="${v}" title="${v}">`).join('');
-let symForSet = ''; // the picker is choosing this Set's Assigned symbol (no ☆ Default buttons: those change the global one)
+let symMode = { mode: 'card', set: '' }; // what the open picker changes
 function renderSymGrid(current) {
   const themes = [...new Map(symbolLib.map((d) => [d.set, d])).values()]; // first symbol of each Theme: its title, custom flag
-  const assigning = !symForSet && $('#symAssign').checked; // picking a symbol for the card's Set: no "Use default"
-  const tile = (id, title, imgs, idea = '', canDefault = !symForSet) => `<div class="sym-cell"><button type="button" class="sym-opt${id === (current || '') ? ' current' : ''}" data-id="${esc(id)}" title="${esc(idea)}">
+  const { mode, set } = symMode;
+  const tile = (id, title, imgs, idea = '', canDefault = mode === 'default') => `<div class="sym-cell"><button type="button" class="sym-opt${id === (current || '') ? ' current' : ''}" data-id="${esc(id)}" title="${esc(idea)}">
     <span class="sym-vars">${imgs}</span><span class="sym-title">${esc(title)}</span></button>${id || !canDefault ? `<button type="button" class="sym-dl" data-dl="${esc(id || (symbolDesign(defaultSymbol) ? defaultSymbol : 'star'))}" aria-label="Download ${esc(id ? title : defaultTitle())}" title="Download ${id ? 'this Set symbol' : 'the default symbol'} (all rarities, as a ZIP)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M4.8 7 8 10.2 11.2 7M3 13h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : ''}${canDefault ? `<button type="button" class="sym-def${id === defaultSymbol ? ' on' : ''}" data-default="${esc(id)}" title="${id === defaultSymbol ? 'This is the default symbol' : 'Make this the default symbol (for every card set to “Use default”)'}">${id === defaultSymbol ? '★' : '☆'} Default</button>` : ''}</div>`;
   const def = defaultSymbol && symbolDesign(defaultSymbol);
   $('#symDefaultName').textContent = defaultTitle();
   $('#symDefaultReset').hidden = !defaultSymbol;
-  const first = symForSet
-    ? (current ? tile('', 'Remove assignment', '<span class="sym-none">No assigned symbol</span>', `Set ${symForSet}'s cards show their own symbols, or the default symbol (now: ${defaultTitle()})`, false) : '')
-    : assigning ? '' : tile('', 'Use default', def ? variantImgs(def) : ['C', 'U', 'R', 'M'].map((r) => `<img src="${starUrl(r)}" alt="">`).join(''), `Follows the default symbol (now: ${defaultTitle()})`, false);
+  const stars = ['C', 'U', 'R', 'M'].map((r) => `<img src="${starUrl(r)}" alt="">`).join('');
+  const first = mode === 'set'
+    ? (current ? tile('', 'Remove assignment', '<span class="sym-none">No assigned symbol</span>', `Set ${set}'s cards show their own symbols, or the default symbol (now: ${defaultTitle()})`, false) : '')
+    : mode === 'default' ? tile('', 'Star', stars, 'The built-in four-pointed star, colored by rarity')
+    : tile('', 'Use default', def ? variantImgs(def) : ['C', 'U', 'R', 'M'].map((r) => `<img src="${starUrl(r)}" alt="">`).join(''), `Follows the default symbol (now: ${defaultTitle()})`, false);
   $('#symGrid').innerHTML = first
     + themes.map((t) => `<h3 class="sym-set">${esc(t.setTitle)}${t.custom ? ` <span class="muted">· uploaded</span>` : ''} <button type="button" class="link-btn" data-dl-set="${esc(t.set)}" title="Every Set symbol of this Theme in all rarities, as a ZIP (it can be uploaded again)">Download theme</button>${t.custom ? `<button type="button" class="link-btn danger" data-del-set="${esc(t.set)}" data-title="${esc(t.setTitle)}">Delete theme</button>` : ''}</h3>`
       + symbolLib.filter((d) => d.set === t.set).map((d) => tile(d.id, d.title, variantImgs(d), d.idea)).join('')).join('')
@@ -744,22 +774,18 @@ async function deleteTheme(set, title) {
   checkOldSymbols();
   return true;
 }
-/** forSet: pick that Set's Assigned symbol (Set code) instead of a card's symbol. cardSet: the card's Set code, which
- *  the picker offers to assign the chosen symbol to. */
-async function pickSymbol(current, rarity = 'R', forSet = '', { cardSet = '' } = {}) {
+/** Pick a Set symbol: mode 'card' (title: "Symbol for this card", or for `cards` cards), 'set' (Set `set`'s Assigned
+ *  symbol) or 'default' (the Default symbol). */
+async function pickSymbol(current, { mode = 'card', set = '', cards = 1 } = {}) {
   if (!symbolLib.length) await loadSymbols();
-  symForSet = forSet;
-  const assignTo = forSet ? '' : setKey(cardSet);
-  $('#symAssignLine').hidden = !assignTo;
-  $('#symAssign').checked = false;
-  $('#symAssignLabel').textContent = `Assign to set ${assignTo}`;
+  symMode = { mode, set: setKey(set) };
   renderSymGrid(current);
-  $('#symTitle').textContent = forSet ? `Assign a symbol to set ${forSet}` : 'Set symbol';
-  $('.sym-default-line').hidden = !!forSet;
+  $('#symTitle').textContent = mode === 'set' ? `Symbol for set ${symMode.set}` : mode === 'default' ? 'Default symbol'
+    : cards > 1 ? `Symbol for ${cards} cards` : 'Symbol for this card';
+  $('.sym-default-line').hidden = mode !== 'default';
   $('#symUpload').hidden = true;
   symDlg.showModal();
-  tips.hint('symbol-picker', '#symGrid .sym-opt', 'Set symbols', 'Each card shows the Set symbol in its own rarity color. Hover one to make it the default or download it; <b>Upload theme</b> adds your own.');
-  if (assignTo) tips.hint('assign-to-set', '#symAssignLine', 'Assign to the set', `Tick <b>Assign to set ${esc(assignTo)}</b>, then pick a Set symbol: every card of the set shows it, tokens included.`);
+  tips.hint('symbol-picker', '#symGrid .sym-opt', 'Set symbols', 'Each card shows the Set symbol in its own rarity color. Hover one to download it; <b>Upload theme</b> adds your own.');
   ($('#symGrid .sym-opt.current') || $('#symGrid .sym-opt'))?.focus();
   return new Promise((resolve) => {
     const done = (v) => { symDlg.close(); cleanup(); resolve(v); };
@@ -771,22 +797,20 @@ async function pickSymbol(current, rarity = 'R', forSet = '', { cardSet = '' } =
         return saveAs(`/api/set-symbols-zip/${encodeURIComponent(set)}${design ? `?design=${encodeURIComponent(design)}` : ''}`);
       }
       const def = e.target.closest('[data-default]');
-      if (def) { await setDefaultSymbol(def.dataset.default); return renderSymGrid(current); }
+      if (def) { await setDefaultSymbol(def.dataset.default); current = defaultSymbol || ''; return renderSymGrid(current); }
       const del = e.target.closest('[data-del-set]');
       if (del) { if (await deleteTheme(del.dataset.delSet, del.dataset.title)) renderSymGrid(current); return; }
       const b = e.target.closest('.sym-opt');
-      if (b) done(assignTo && $('#symAssign').checked && b.dataset.id ? { assign: b.dataset.id } : b.dataset.id);
+      if (b) done(b.dataset.id);
     };
-    const toggle = () => renderSymGrid(current);
     const cancel = () => done(undefined), esc_ = (e) => { e.preventDefault(); done(undefined); };
-    const cleanup = () => { $('#symGrid').removeEventListener('click', click); $('#symCancel').removeEventListener('click', cancel); symDlg.removeEventListener('cancel', esc_); $('#symAssign').removeEventListener('change', toggle); };
-    $('#symGrid').addEventListener('click', click); $('#symCancel').addEventListener('click', cancel); symDlg.addEventListener('cancel', esc_); $('#symAssign').addEventListener('change', toggle);
+    const cleanup = () => { $('#symGrid').removeEventListener('click', click); $('#symCancel').removeEventListener('click', cancel); symDlg.removeEventListener('cancel', esc_); };
+    $('#symGrid').addEventListener('click', click); $('#symCancel').addEventListener('click', cancel); symDlg.addEventListener('cancel', esc_);
   });
 }
 $('#btnSymbolPick').addEventListener('click', async () => {
-  const id = await pickSymbol(state.card.setSymbolPreset, state.card.footer?.rarity, '', { cardSet: setCode(state.card) });
+  const id = await pickSymbol(state.card.setSymbolPreset);
   if (id === undefined) return;
-  if (id?.assign) { state.card.footerOn = true; fillForm(); changed({ now: true }); return assignSymbol(setCode(state.card), id.assign); }
   Object.assign(state.card, { setSymbolPreset: id || null, setSymbolId: null });
   if (id) state.card.footerOn = true;
   fillForm(); changed({ now: true });
@@ -799,10 +823,11 @@ $('#fileSymbol').addEventListener('change', async (e) => {
   catch (err) { toast(`Symbol upload failed: ${err.message}`, 'error'); }
 });
 $('#btnSymbolReset').addEventListener('click', () => { Object.assign(state.card, { setSymbolId: null, setSymbolPreset: null }); updateFooterUI(); changed({ now: true }); });
-// the locked field of a card in a Set with an Assigned symbol: change or remove the Set's assignment
-$('#btnSymbolAssignedChange').addEventListener('click', () => changeAssignment($('#symbolAssigned').dataset.set));
-$('#btnSymbolAssignedRemove').addEventListener('click', () => assignSymbol($('#symbolAssigned').dataset.set, null));
-$('#symDefaultReset').addEventListener('click', async () => { await setDefaultSymbol(null); renderSymGrid(state.card.setSymbolPreset); });
+// the Set symbol button beside the Set code: the Assigned symbol of the code typed (saved cards or not); it follows the
+// code as it is typed (the form's input handler calls updateFooterUI), and so does the card's Set symbol field
+$('#btnSetSymbol').addEventListener('click', () => changeAssignment($('#fieldSet').value));
+$('#symDefaultReset').addEventListener('click', async () => { await setDefaultSymbol(null); renderSymGrid(''); });
+$('#menuDefaultSymbol').addEventListener('click', () => { $('#moreMenu').hidePopover(); changeDefaultSymbol(); });
 // Upload a whole Theme: several images (<design>-<rarity>.svg|png|webp|jpg) or a ZIP, into a Theme named in the dialog
 $('#symUploadToggle').addEventListener('click', () => { const box = $('#symUpload'); box.hidden = !box.hidden; if (!box.hidden) $('#symSetName').focus(); });
 $('#symSetFiles').addEventListener('click', () => {
@@ -1140,6 +1165,12 @@ const oldTag = (c) => (c.symbolOutdated && !(config.version && c.renderVersion !
   ? '<span class="old-tag" title="Its image shows an old symbol: its Set\'s assigned symbol or the default symbol changed since. Settings menu → Re-render old cards">old symbol</span>'
   : config.version && c.renderVersion !== config.version
   ? `<span class="old-tag" title="Rendered with ${c.renderVersion ? `v${esc(c.renderVersion)}` : 'an older version'}, this is v${esc(config.version)}: its image may look different from how this version draws it. Settings menu → Re-render old cards">${c.renderVersion ? `v${esc(c.renderVersion)}` : 'old'}</span>` : '');
+let rerenderWaiting = new Set(); // ids of the cards the job has queued or is rendering: tagged "Re-rendering…" in the library
+/** The library's tag for a card: "Re-rendering…" while the background re-render job has it queued or is rendering it (it
+ *  shows its old image meanwhile), else the old tag (table only: grid false) when its image is out of date. */
+const cardTag = (c, { grid = false } = {}) => (rerenderWaiting.has(c.id)
+  ? '<span class="rr-tag" title="Its image is drawn again in the background; until then it shows the old one"><span class="spin" aria-hidden="true"></span>Re-rendering…</span>'
+  : grid ? '' : oldTag(c));
 const thumbSrc = (c) => `${c.thumb}?v=${encodeURIComponent(`${c.updated}-${c.renderVersion || ''}-${c.renderSymbol || ''}`)}`;
 
 // ---------- library ----------
@@ -1287,7 +1318,7 @@ function renderLib() {
   updateLibSetSymbol();
   $('#libSortSel').hidden = table || overview; // the table sorts by its column headers; order doesn't matter in the Overview
   if (overview) tips.hint('overview', '#libSet', 'Statistics of your cards', 'Pick a set, filter or select cards: the Overview counts them by card color, mana curve, card type and rarity.');
-  if (table) tips.hint('table-view', '#libTable thead th.c-name', 'Edit cards in place', 'Click a cell to change it; Enter saves and re-renders the card. <b>Columns</b> picks what is shown, the <b>CSV</b> menu exports and imports spreadsheets.');
+  if (table) tips.hint('table-view', '#libTable thead th.c-name', 'Edit cards in place', 'Click a cell to change it; Enter saves the card, and its image is re-rendered in the background. <b>Columns</b> picks what is shown, the <b>CSV</b> menu exports and imports spreadsheets.');
   const sortVal = `${libSort.key}:${libSort.dir}`;
   if ([...$('#libSortSel').options].some((o) => o.value === sortVal)) $('#libSortSel').value = sortVal;
   $('#libGrid').hidden = libView !== 'grid'; $('#libOverview').hidden = !overview; $('#libTableWrap').hidden = $('#libTableNew').hidden = !table;
@@ -1308,6 +1339,7 @@ function renderLib() {
       <div class="lib-item" role="button" tabindex="0" data-id="${c.id}">
         <img src="${thumbSrc(c)}" alt="" loading="lazy">
         <span class="check" aria-hidden="true">✓</span>
+        <span class="rr-slot">${cardTag(c, { grid: true })}</span>
         <span class="name">${esc(c.name || 'Untitled')}</span>
         <span class="when">${new Date(c.updated).toLocaleString()}</span>
         <button class="del" data-del="${c.id}" aria-label="Delete ${esc(c.name || 'card')}" title="Delete">✕</button>
@@ -1343,7 +1375,7 @@ const tableRow = (c) => `
     <td class="c-open"><button class="row-open" data-open aria-label="Open ${esc(c.name || 'Untitled')} in the editor" title="Open in the editor"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="8" r="2.1" fill="currentColor"/></svg></button></td>
     ${TABLE_KEYS.map((key) => `<td class="c-${key.replace('footer.', '')}"${key.startsWith('footer.') && !c.footerOn ? ' title="Collector info is off for this card: editing a collector field turns it on"' : ''}>${tableCell(c, key)}</td>`).join('')}
     <td class="c-art">${ART_BADGE[artState(c)]}</td>
-    <td class="c-when">${new Date(c.updated).toLocaleString()}${oldTag(c)}</td>
+    <td class="c-when">${new Date(c.updated).toLocaleString()}${cardTag(c)}</td>
     <td class="c-act"><span class="row-state"></span><button class="row-del" data-del="${c.id}" aria-label="Delete ${esc(c.name || 'card')}" title="Delete">✕</button></td>
   </tr>`;
 async function openLibrary() {
@@ -1440,14 +1472,10 @@ $('#libSet').addEventListener('change', renderLib);
 // for one Set with a code
 const oneSet = () => { const set = $('#libSet').value; return set === '*' ? '' : set; };
 function updateLibSetSymbol() {
-  const set = oneSet(), b = $('#btnLibSetSymbol'), d = assignedTo(set);
+  const set = oneSet(), b = $('#btnLibSetSymbol');
   b.classList.toggle('off', !set); // invisible, not removed: the search box and dropdowns don't shift
   if (set) tips.hint('set-symbol', '#btnLibSetSymbol', 'A symbol for this set', 'Assign a Set symbol to the set: every card of the set shows it, tokens included, until you remove it.');
-  const img = b.querySelector('img');
-  img.classList.toggle('off', !d); // no icon without an assignment; its place stays
-  if (d) img.src = presetUrl(d.id, 'R');
-  b.title = d ? `Set ${set}'s assigned symbol: ${d.title}. Every card of the set shows it. Click to change or remove it.`
-    : `Assign a Set symbol to set ${set}: every card of the set shows it`;
+  showSetSymbolButton(b, set);
 }
 $('#btnLibSetSymbol').addEventListener('click', () => { if (oneSet()) changeAssignment(oneSet()); });
 
@@ -1480,7 +1508,7 @@ placeMenuUnder('#libCsvMenu', '#btnLibCsv');
 $('#menuLibExport').addEventListener('click', () => { $('#libCsvMenu').hidePopover(); saveAs('/api/cards/export/csv'); }); // named by the server
 $('#menuLibImport').addEventListener('click', () => { $('#libCsvMenu').hidePopover(); $('#fileLibImport').click(); });
 const importDlg = $('#importDlg');
-let importPlan = null, importRunning = false;
+let importPlan = null;
 $('#fileLibImport').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
@@ -1507,36 +1535,18 @@ function showImport(fileName, p) {
       p.ambiguous.map((r) => `<li>${line(r)}${esc(r.name)} <span class="muted">(${r.count} cards)</span></li>`))
     + section(`Errors (${p.errors.length})`, 'err', p.errors.map((r) => `<li>${line(r)}${r.name ? `<b>${esc(r.name)}</b>: ` : ''}${esc(r.message)}</li>`))
     + (p.ignored.length ? `<p class="muted">Ignored columns: ${p.ignored.map(esc).join(', ')}</p>` : '')
-    + (n ? '<p class="muted">Each updated card is re-rendered. Columns not in the file stay as they are; an empty cell empties the field (an empty frame or rarity keeps it).</p>' : '');
+    + (n ? '<p class="muted">The cards are saved at once and re-rendered in the background. Columns not in the file stay as they are; an empty cell empties the field (an empty frame or rarity keeps it).</p>' : '');
   $('#importApply').textContent = n ? `Update ${plural(n, 'card')}` : 'Update cards';
   $('#importApply').disabled = !n;
-  $('#importProgress').hidden = true;
   importDlg.showModal();
 }
-$('#importCancel').addEventListener('click', () => { if (!importRunning) importDlg.close(); });
-importDlg.addEventListener('cancel', (e) => { if (importRunning) e.preventDefault(); });
+$('#importCancel').addEventListener('click', () => importDlg.close());
 $('#importApply').addEventListener('click', async () => {
   const updates = importPlan?.updates || [];
   if (!updates.length) return;
-  importRunning = true; $('#importApply').disabled = $('#importCancel').disabled = true;
-  $('#importProgress').hidden = false;
-  let done = 0, next = 0; const failed = [];
-  const progress = () => { $('#importBar').style.width = `${((done + failed.length) / updates.length) * 100}%`; $('#importCount').textContent = `${done} of ${updates.length} updated${failed.length ? ` · ${failed.length} failed` : ''}`; };
-  progress();
-  const worker = async () => {
-    while (next < updates.length) {
-      const u = updates[next++];
-      try { await api(`/api/cards/${u.id}/patch`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(u.patch) }); done++; }
-      catch (err) { failed.push(`${u.name}: ${err.message}`); }
-      progress();
-    }
-  };
-  try { await Promise.all(Array.from({ length: Math.min(BATCH_JOBS, updates.length) }, worker)); }
-  finally { importRunning = false; $('#importCancel').disabled = false; }
-  await refreshEditor(updates.map((u) => u.id));
-  toast(`Updated ${plural(done, 'card')}${failed.length ? ` · ${failed.length} failed: ${failed[0]}` : ''}`, failed.length ? 'error' : undefined);
-  importDlg.close(); importPlan = null;
-  openLibrary();
+  importDlg.close(); importPlan = null; // saved at once, re-rendered in the background: nothing to wait for
+  const failed = await patchCards(updates.map((u) => ({ id: u.id, name: u.name, patch: u.patch })));
+  toast(`Updated ${plural(updates.length - failed.length, 'card')}${failed.length ? ` · ${failed.length} failed: ${failed[0]}` : ''}`, failed.length ? 'error' : undefined);
 });
 
 // ---------- Cards table: edit in place ----------
@@ -1558,7 +1568,7 @@ async function commitCell(el) {
   if (footer) { c.footerOn = true; el.closest('tr').classList.remove('footer-off'); }
   const patch = footer ? { footer: { [key.slice(7)]: value } } : { [key]: value };
   rowPending.set(id, (rowPending.get(id) || 0) + 1);
-  rowState(id, '<span class="spin"></span>', '', 'Saving and re-rendering…');
+  rowState(id, '<span class="spin"></span>', '', 'Saving…');
   const run = (rowChains.get(id) || Promise.resolve()).then(() =>
     api(`/api/cards/${id}/patch`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }));
   rowChains.set(id, run.catch(() => {}));
@@ -1575,9 +1585,10 @@ async function commitCell(el) {
   }
   if (!left) {
     rowState(id, '✓', 'ok', 'Saved');
-    const when = rowEl(id)?.querySelector('.c-when'); if (when) when.textContent = new Date(c.updated).toLocaleString();
     setTimeout(() => { if (!rowPending.has(id) && rowEl(id)?.querySelector('.row-state.ok')) rowState(id); }, 1500);
   }
+  rerenderWaiting.add(id); showCardTags([id]); // queued by the save: re-rendered in the background
+  watchRerender();
   refreshEditor([id]);
 }
 const libRows = $('#libRows');
@@ -1662,9 +1673,31 @@ async function refreshEditor(ids) {
   fillForm(); saveDraft(); render();
 }
 
+/**
+ * Save changes to many cards (Bulk Edit, CSV import): each is saved at once, without rendering, and the server queues
+ * it for the background re-render job. The library then shows the new data, the old images tagged "Re-rendering…".
+ * items: [{id, name, patch}] → the failures, as "name: message".
+ */
+async function patchCards(items) {
+  const failed = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const { id, name, patch } = items[next++];
+      try { await api(`/api/cards/${id}/patch`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }); }
+      catch (err) { failed.push(`${name}: ${err.message}`); }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(BATCH_JOBS, items.length) }, worker));
+  await refreshEditor(items.map((u) => u.id));
+  await watchRerender();
+  if (lib.open) await openLibrary();
+  return failed;
+}
+
 // ---------- bulk edit (selected cards) ----------
 const bulkDlg = $('#bulkDlg'), bulkForm = $('#bulkForm');
-let bulkSymbol = { preset: null, id: null }, bulkTemplate = 'regular', bulkRunning = false;
+let bulkSymbol = { preset: null, id: null }, bulkTemplate = 'regular';
 const bulkOn = (f) => bulkForm.querySelector(`[data-f="${f}"]`).checked;
 const tick = (f) => { bulkForm.querySelector(`[data-f="${f}"]`).checked = true; updateBulk(); };
 function bulkOrder() { // selected cards in numbering order
@@ -1680,7 +1713,7 @@ function bulkOrder() { // selected cards in numbering order
 const bulkNumber = (k) => String((Number(bulkForm.numStart.value) || 0) + k).padStart(Math.min(6, Math.max(1, Number(bulkForm.numDigits.value) || 1)), '0');
 function updateBulk() {
   const n = libSelected.size, any = [...bulkForm.querySelectorAll('[data-f]')].some((c) => c.checked);
-  $('#bulkApply').disabled = bulkRunning || !any;
+  $('#bulkApply').disabled = !any;
   $('#bulkTitle').textContent = `Edit ${plural(n, 'card')}`;
   const cards = bulkOrder();
   $('#bulkNumPreview').textContent = cards.length ? `${cards[0].name || "Untitled"} → ${bulkNumber(0)}${cards.length > 1 ? ` … ${bulkNumber(cards.length - 1)}` : ''}` : '';
@@ -1698,7 +1731,6 @@ function openBulk() {
   if (!libSelected.size) return;
   bulkForm.reset(); bulkSymbol = { preset: null, id: null }; bulkTemplate = 'regular';
   bulkForm.year.placeholder = String(new Date().getFullYear());
-  $('#bulkProgress').hidden = true;
   updateBulk(); bulkDlg.showModal();
 }
 // Remembered values: picking one is like typing it (it ticks the field)
@@ -1719,11 +1751,10 @@ $('#fileBulkSymbol').addEventListener('change', async (e) => {
 });
 $('#btnBulkSymbolDefault').addEventListener('click', () => { bulkSymbol = { preset: null, id: null }; tick('symbol'); });
 $('#btnBulkSymbolPick').addEventListener('click', async () => {
-  const id = await pickSymbol(bulkSymbol.preset);
+  const id = await pickSymbol(bulkSymbol.preset, { cards: libSelected.size });
   if (id !== undefined) { bulkSymbol = { preset: id || null, id: null }; tick('symbol'); }
 });
-$('#bulkCancel').addEventListener('click', () => { if (!bulkRunning) bulkDlg.close(); });
-bulkDlg.addEventListener('cancel', (e) => { if (bulkRunning) e.preventDefault(); });
+$('#bulkCancel').addEventListener('click', () => bulkDlg.close());
 $('#bulkApply').addEventListener('click', async () => {
   const cards = bulkOrder();
   const base = {}, footer = {};
@@ -1733,26 +1764,9 @@ $('#bulkApply').addEventListener('click', async () => {
   if (bulkOn('holoStamp')) base.holoStamp = bulkForm.holoStamp.value;
   if (bulkOn('rulesScale')) base.rulesScale = Math.min(140, Math.max(60, Number(bulkForm.rulesScale.value) || 100)) / 100;
   const numbered = bulkOn('number');
-  bulkRunning = true; updateBulk();
-  $('#bulkProgress').hidden = false;
-  let done = 0, failed = 0, next = 0;
-  const progress = () => { $('#bulkBar').style.width = `${((done + failed) / cards.length) * 100}%`; $('#bulkCount').textContent = `${done} of ${cards.length} updated${failed ? ` · ${failed} failed` : ''}`; };
-  progress();
-  const worker = async () => {
-    while (next < cards.length) {
-      const k = next++;
-      const patch = { ...base, footer: { ...footer, ...(numbered ? { number: bulkNumber(k) } : {}) } };
-      try { await api(`/api/cards/${cards[k].id}/patch`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }); done++; }
-      catch { failed++; }
-      progress();
-    }
-  };
-  try { await Promise.all(Array.from({ length: Math.min(BATCH_JOBS, cards.length) }, worker)); }
-  finally { bulkRunning = false; }
-  await refreshEditor(cards.map((c) => c.id));
-  toast(`Updated ${plural(done, 'card')}${failed ? ` · ${failed} failed` : ''}`, failed ? 'error' : undefined);
-  bulkDlg.close();
-  openLibrary();
+  bulkDlg.close(); // saved at once, re-rendered in the background: nothing to wait for
+  const failed = await patchCards(cards.map((c, k) => ({ id: c.id, name: c.name || 'Untitled', patch: { ...base, footer: { ...footer, ...(numbered ? { number: bulkNumber(k) } : {}) } } })));
+  toast(`Updated ${plural(cards.length - failed.length, 'card')}${failed.length ? ` · ${failed.length} failed: ${failed[0]}` : ''}`, failed.length ? 'error' : undefined);
 });
 $('#btnLibSelEdit').addEventListener('click', openBulk);
 
@@ -2325,6 +2339,32 @@ $('#btnUpdateLater').addEventListener('click', () => { updateDismissed = updateO
 let dbLastQuery = '';
 let lastVersion = null, autoRerender = false, rerenderTimer = null, rerenderShown = null, rerenderHiddenRun = null; // the run whose pill was hidden
 let rerenderLastJob = null; // the latest progress, to redraw it when a window opens or closes
+let rerenderAnnounce = new Set(); // runs the user started on purpose (Re-render old cards): their end is announced
+/** Redraw the library's tags (and thumbnails) of cards `ids` in place: the table keeps its focus and edits. */
+function showCardTags(ids) {
+  if (!lib.open) return;
+  for (const id of ids) {
+    const c = libCards.find((x) => x.id === id);
+    if (!c) continue;
+    const item = $('#libGrid').querySelector(`.lib-item[data-id="${id}"]`);
+    if (item) { item.querySelector('.rr-slot').innerHTML = cardTag(c, { grid: true }); const img = item.querySelector('img'); if (!img.src.endsWith(thumbSrc(c))) img.src = thumbSrc(c); }
+    const when = rowEl(id)?.querySelector('.c-when');
+    if (when) when.innerHTML = `${new Date(c.updated).toLocaleString()}${cardTag(c)}`;
+  }
+}
+/** The job's queue changed (st.waiting): cards it has finished get their new image and lose the tag. */
+async function syncWaiting(st) {
+  const now = new Set(st.waiting || []), done = [...rerenderWaiting].filter((id) => !now.has(id)), added = [...now].filter((id) => !rerenderWaiting.has(id));
+  rerenderWaiting = now;
+  if (!lib.open || (!done.length && !added.length)) return;
+  if (done.length) {
+    try {
+      const fresh = new Map((await (await api('/api/cards')).json()).map((c) => [c.id, c]));
+      libCards = libCards.map((c) => (done.includes(c.id) && fresh.has(c.id) ? { ...c, ...fresh.get(c.id) } : c));
+    } catch { /* the next poll tries again */ }
+  }
+  showCardTags([...done, ...added]);
+}
 function compareVersions(a, b) { // same as src/util/version.js: part by part as numbers; a missing version is older
   if (!a || !b) return (a ? 1 : 0) - (b ? 1 : 0);
   const pa = a.split('.').map((n) => parseInt(n, 10) || 0), pb = b.split('.').map((n) => parseInt(n, 10) || 0);
@@ -2418,22 +2458,17 @@ function showRerenderDialog(st, { afterUpdate = true } = {}) {
     `${outdatedText(st)}. Re-render ${st.outdated === 1 ? 'it' : 'them'} so ${st.outdated === 1 ? 'it looks' : 'they look'} the way v${st.version} draws cards?`);
 }
 /**
- * After an Assigned symbol, the Default symbol or the Themes changed: if saved images now show an old symbol,
- * re-render them in the background (automatic re-render on) or ask first.
+ * After an Assigned symbol, the Default symbol or the Themes changed: saved images that now show an old symbol are
+ * re-rendered in the background, without asking (cards only made with an older version wait for the user).
  */
 async function checkOldSymbols() {
-  let st;
-  try { st = await rerenderStatus(); } catch { return; }
-  if (!st.reasons?.symbol) return;
-  if (autoRerender || st.job?.running) return startRerender().catch((e) => toast(`Re-render failed: ${e.message}`, 'error'));
-  const others = st.outdated - st.reasons.symbol;
-  openRerenderDialog(st, 'Re-render cards', `${plural(st.reasons.symbol, 'card')} ${st.reasons.symbol === 1 ? 'shows' : 'show'} an old symbol. Re-render ${st.reasons.symbol === 1 ? 'it' : 'them'} now?`
-    + (others > 0 ? ` ${plural(others, 'other card')} made with an older version ${others === 1 ? 'is' : 'are'} re-rendered too.` : ''), []);
+  try { const st = await rerenderPost({ action: 'start', reason: 'symbol' }); if (st.job?.running) watchRerender(st); }
+  catch (e) { toast(`Re-render failed: ${e.message}`, 'error'); }
 }
 function setAutoRerender(on) { autoRerender = on; $('#optAutoRerender').checked = on; saveSetting('autoRerender', on); }
 async function startRerender() {
   const st = await (await api('/api/rerender', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'start' }) })).json();
-  if (st.job?.running) watchRerender(st);
+  if (st.job?.running) { rerenderAnnounce.add(st.job.id); watchRerender(st); }
 }
 function showRerenderPill(job) {
   $('#rerenderPillText').textContent = `· ${job.done} of ${job.total}${job.urgent ? ` · ${job.urgent} needed now first` : ''}`;
@@ -2452,13 +2487,15 @@ async function showRerenderAgain() {
 async function watchRerender(st) {
   clearTimeout(rerenderTimer);
   try { st ??= await rerenderStatus(); } catch { rerenderTimer = setTimeout(() => watchRerender(), 5000); return; }
+  await syncWaiting(st);
   const job = st.job;
   if (job?.running) { showRerenderPill(job); rerenderTimer = setTimeout(() => watchRerender(), 2000); return; }
   rerenderLastJob = null; $('#rerenderPill').hidden = $('#rerenderMini').hidden = true; syncDock();
   if (!job || rerenderShown === job.id) return; // this run's end was told already
   rerenderShown = job.id;
-  if (lib.open) openLibrary(); // new thumbnails
   if (rerenderWaits && !job.failed && !job.stopped) return; // whoever waited tells the user
+  // a run the user didn't start on purpose (batch saves, symbol changes) ends quietly: the library's tags tell
+  if (!rerenderAnnounce.has(job.id) && !job.failed && !job.stopped) return;
   const ok = job.done - job.failed;
   toast(job.stopped ? `Re-rendering stopped: ${plural(ok, 'card')} done, the rest can be re-rendered from the settings menu`
     : job.failed ? `Re-rendered ${plural(ok, 'card')}; ${job.failed} failed (see Download logs)` : `Re-rendered ${plural(ok, 'card')} with v${st.version}`, job.failed ? 'error' : '');

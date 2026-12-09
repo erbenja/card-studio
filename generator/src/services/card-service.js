@@ -1,4 +1,4 @@
-// Saved cards: each save renders the card and keeps the record, the full PNG and a 300 px thumbnail together.
+// Saved cards: each save renders the card (a patch doesn't: see patch) and keeps the record, the full PNG and a 300 px thumbnail together.
 import crypto from 'node:crypto';
 import sharp from 'sharp';
 import { applyPatch, summary } from '../domain/card.js';
@@ -95,25 +95,36 @@ export class CardService {
    * Render a saved card again with this version's engine and the settings as they are now; background: it waits while the user renders (until() → true
    * ends the wait early).
    * Its data and `updated` stay as they are. → 'ok' | 'gone' (deleted) | 'changed' (saved meanwhile: already new)
+   * A card patched meanwhile (saved without rendering) is rendered again with its new data.
    */
   async rerender(id, { background = true, until = null } = {}) {
     const rec = await this.cards.get(assertId(id));
     if (!rec) return 'gone';
     const { png, symbol } = await this.renderer.render(rec.card, { background, until });
-    return this.locked(id, async () => {
+    const result = await this.locked(id, async () => {
       const now = await this.cards.get(id);
       if (!now) return 'gone';
-      if (now.updated !== rec.updated) return 'changed';
+      if (now.updated !== rec.updated) return this.outdated(now).version ? 'again' : 'changed';
       await this.writeImages(id, png);
       await this.cards.setRenderVersion(id, this.version, symbol ?? null);
       return 'ok';
     });
+    return result === 'again' ? this.rerender(id, { background, until }) : result;
   }
 
-  /** Bulk edit / Cards table (text, template, set symbol, collector fields), re-rendered. */
+  /**
+   * Bulk edit / Cards table / CSV import (text, template, set symbol, collector fields): saved at once, without
+   * rendering, so many cards never wait for renders. The stored image is then out of date, for the background re-render
+   * job (RerenderService) to draw again. Set code and Language are stored in upper case, collector-line values remembered.
+   */
   async patch(id, patch) {
-    const { card } = await this.get(id);
-    await this.save(id, applyPatch(card, patch));
+    const { card: old } = await this.get(id);
+    const card = withUpperCaseCodes(applyPatch(old, patch));
+    await this.locked(id, async () => {
+      await this.cards.put(id, card);
+      await this.cards.clearRenderVersion(id);
+    });
+    try { await this.remembered?.record(card); } catch (e) { log.warn('remembering values failed', { id, error: e.message }); }
     return { ok: true };
   }
 

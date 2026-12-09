@@ -15,16 +15,15 @@
   at **All sets** each time the library opens.
 - Set symbols: a set can have an **assigned symbol**. Every card of the set shows it, tokens included, whatever symbol
   the card chose; each card keeps its own choice and shows it again when the assignment is removed or the card moves to
-  another set. Assign, change or remove it with **Set symbol** next to the Card library's Set dropdown (one set chosen),
-  with **Assign to set ABC** in the editor's symbol picker, or with **Change** / **Remove** on the editor's Set symbol
-  field, which shows the assigned symbol locked. Bulk **Edit** says how many selected cards keep showing an assigned
-  symbol.
+  another set. Assign, change or remove it with **Set symbol** beside the editor's Set code (also for a code no saved
+  card has yet) or next to the Card library's Set dropdown (one set chosen). The editor's Set symbol field then shows
+  the set's symbol read-only, with a note naming the card's own choice; it follows the Set code as you type. Bulk
+  **Edit** says how many selected cards keep showing an assigned symbol.
 - Set symbols: a set's assigned symbol shows beside its code in the Card library's and Print's **Set** dropdown, the
   Overview, the Table's Set code column (in each card's rarity) and the Set code suggestions (editor, bulk **Edit**,
   Table). A set without one shows no symbol there.
 - Re-rendering: after an assigned symbol or the default symbol changes, or a theme is deleted, the cards whose saved
-  image shows an old symbol are re-rendered in the background, or you're asked first when automatic re-rendering is
-  off. Cards whose image went out of date before (an earlier default symbol change) are found too, and get an
+  image shows an old symbol are re-rendered in the background, without asking. Cards whose image went out of date before (an earlier default symbol change) are found too, and get an
   **old symbol** tag in the Table.
 - Editor, bulk **Edit** and the Card library's Table: **Set code**, **Language**, **Artist** and **Copyright** suggest
   the 50 values your saved cards used most recently, newest first. Typing filters them, and picking one fills the field
@@ -35,8 +34,13 @@
 - Set symbol picker: a group of Set symbols (Zesty, Studio, your own) is now a **theme**: **Upload theme**,
   **Download theme**, **Delete theme**. Deleting a theme lists the sets that have one of its symbols assigned, with
   their card counts, and removes those assignments.
-- Settings menu: **Re-render cards automatically** (was **Re-render cards after updates**) also covers cards that show
-  an old symbol.
+- Settings menu: **Re-render cards after updates** is now **Re-render cards automatically**.
+- Settings menu: the default symbol is changed under **Default symbol…** (was **☆ Default** in the symbol picker). The
+  editor's symbol picker only picks the card's own symbol, and each picker says what it changes: **Symbol for this
+  card**, **Symbol for set ABC** or **Default symbol**.
+- Bulk **Edit**, the Card library's Table and **Import CSV**: changes are saved at once and the cards are re-rendered in
+  the background, so the dialog closes right away, with no progress bar. Until its new image is in, a card shows its old
+  one with a **Re-rendering…** tag in the Grid and the Table.
 - Collector line: the **Set code** and **Language** are saved in upper case, whether a card is saved from the editor,
   changed in **Edit** or a Table cell, or imported. Saved cards keep what they have until they are saved again. **Import
   CSV** compares them the same way, so "abc" in the file is no change for a card with "ABC".

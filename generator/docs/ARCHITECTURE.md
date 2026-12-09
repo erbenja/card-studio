@@ -55,16 +55,16 @@ sequenceDiagram
   participant EP as endpoints/cards.patch.js
   participant Cards as CardService
   participant Domain as domain/card.js
-  participant Render as RenderService
+  participant Rerender as RerenderService
   participant Repo as CardRepository
   UI->>Router: POST /api/cards/:id/patch {footer:{set:"ABC"}}
   Router->>EP: handler({params, req, services})
   EP->>Cards: patch(id, body)
   Cards->>Repo: get(id)
   Cards->>Domain: applyPatch(card, patch)
-  Cards->>Render: render(card) → png, notes
-  Cards->>Repo: put(id, card)  (+ png / thumb to blob store)
+  Cards->>Repo: put(id, card), clearRenderVersion(id)  (saved at once, not rendered: the image is now out of date)
   Cards-->>EP: {ok: true}
+  EP->>Rerender: start([id])  (queued for the background re-render job)
   EP-->>Router: value → JSON 200
 ```
 
@@ -74,7 +74,11 @@ An endpoint is a few lines:
 // server/endpoints/cards.patch.js
 import { readJson } from '../http.js';
 export default { method: 'POST', path: '/api/cards/:id/patch',
-  handler: async ({ params, req, services }) => services.cards.patch(params.id, await readJson(req)) };
+  handler: async ({ params, req, services }) => {
+    const r = await services.cards.patch(params.id, await readJson(req));
+    await services.rerender.start([params.id]);
+    return r;
+  } };
 ```
 
 Handlers return plain values (sent as JSON) or `binary(data, type, headers)` / `file({data, type}, maxAge)`.
@@ -121,7 +125,7 @@ callers.
 
 The Cards table's CSV export and import plan live in `src/domain/card-table.js` (pure: columns, pairing by id then
 name, per-field diff) on top of `src/util/csv.js`. `POST /api/cards/import/preview` only plans; the UI applies the
-planned patches through `/api/cards/:id/patch`, so each card is re-rendered exactly as in bulk edit.
+planned patches through `/api/cards/:id/patch`, so each card is saved and queued for re-rendering exactly as in bulk edit.
 
 UI preferences (library view, table columns) are in `workspace/settings.json` (`SettingsService`, `GET`/`POST /api/settings`),
 not in the browser's localStorage: the desktop app serves the UI on a new port at every start, and localStorage is per port.

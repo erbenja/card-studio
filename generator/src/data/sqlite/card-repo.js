@@ -12,6 +12,7 @@ export class SqliteCardRepo {
         render_symbol = CASE WHEN excluded.render_version IS NULL THEN cards.render_symbol ELSE excluded.render_symbol END,
         render_version = COALESCE(excluded.render_version, cards.render_version)`),
       rendered: db.prepare('UPDATE cards SET render_version = ?, render_symbol = ? WHERE id = ?'),
+      unrendered: db.prepare('UPDATE cards SET render_version = NULL WHERE id = ?'),
       delete: db.prepare('DELETE FROM cards WHERE id = ?'),
     };
   }
@@ -25,5 +26,7 @@ export class SqliteCardRepo {
   }
   /** The stored image was rendered again (same card data, `updated` unchanged), showing `symbol`. */
   async setRenderVersion(id, version, symbol = null) { this.q.rendered.run(version, symbol, id); }
+  /** The stored image no longer shows the card's data (saved without rendering): it counts as out of date. */
+  async clearRenderVersion(id) { this.q.unrendered.run(id); }
   async delete(id) { this.q.delete.run(id); }
 }

@@ -1,4 +1,9 @@
 import { readJson } from '../http.js';
-// Change text, template, set symbol or collector fields of one card (bulk edit, Cards table); re-renders it.
+// Bulk Edit, the Cards table and CSV import: the card is saved at once, without rendering, and queued for the background
+// re-render job, which draws its image again.
 export default { method: 'POST', path: '/api/cards/:id/patch',
-  handler: async ({ params, req, services }) => services.cards.patch(params.id, await readJson(req)) };
+  handler: async ({ params, req, services }) => {
+    const r = await services.cards.patch(params.id, await readJson(req));
+    await services.rerender.start([params.id]);
+    return r;
+  } };

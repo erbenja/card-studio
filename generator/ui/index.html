@@ -46,7 +46,8 @@
       <div class="menu" id="moreMenu" popover>
         <label class="menu-item menu-check"><input type="checkbox" id="optRandomNew" checked><b>Random values for new cards</b><span>Random name, cost, type and text. Off: new cards start blank</span></label>
         <label class="menu-item menu-check"><input type="checkbox" id="optTips" checked><b>Show tips</b><span>A short tip the first time you meet a feature</span></label>
-        <label class="menu-item menu-check"><input type="checkbox" id="optAutoRerender"><b>Re-render cards automatically</b><span>When an update changes how cards are drawn, or a card's image shows an old symbol, re-render saved cards in the background without asking</span></label>
+        <label class="menu-item menu-check"><input type="checkbox" id="optAutoRerender"><b>Re-render cards automatically</b><span>When an update changes how cards are drawn, re-render saved cards in the background without asking</span></label>
+        <button type="button" class="menu-item" id="menuDefaultSymbol"><b>Default symbol…</b><span id="menuDefaultSymbolNote">The Set symbol of every card set to “Use default”</span></button>
         <button type="button" class="menu-item" id="menuRerender"><b>Re-render old cards</b><span id="menuRerenderNote">Cards rendered with an older version, drawn again with this one</span></button>
         <button type="button" class="menu-item" id="menuTour"><b>Take the tour</b><span>A one-minute walk through the editor</span></button>
         <button type="button" class="menu-item" id="menuTipsReset"><b>Show all tips again</b><span>Tips you've closed come back as you meet each feature</span></button>
@@ -212,8 +213,8 @@
             <select name="holoStamp"><option value="blank">Blank</option><option value="design">With design</option><option value="none">None</option></select>
           </label>
           <label class="field"><span>Number</span><input name="footer.number" placeholder="0001"></label>
-          <label class="field"><span>Set code</span><input name="footer.set" placeholder="ABC"></label>
           <label class="field"><span>Language</span><input name="footer.language" placeholder="EN"></label>
+          <div class="field wide"><label class="field-label" for="fieldSet">Set code</label><div class="set-code-row"><input name="footer.set" id="fieldSet" placeholder="ABC"><button type="button" class="btn small ghost set-sym-btn two-labels" id="btnSetSymbol"><img alt="" width="18" height="18"><span>Set symbol</span><span>Assign symbol</span></button></div></div>
           <label class="field"><span>Artist</span><input name="footer.artist" placeholder="Artist name"></label>
           <label class="field"><span>Year</span><input name="footer.year" placeholder=""></label>
           <label class="field wide"><span>Note</span><input name="footer.note" placeholder=""></label>
@@ -230,10 +231,7 @@
                 <button type="button" class="btn small ghost" id="btnSymbol">Upload symbol…</button>
                 <button type="button" class="btn small ghost" id="btnSymbolReset" hidden>Use default</button>
               </div>
-              <div class="row gap off" id="symbolAssigned">
-                <button type="button" class="btn small" id="btnSymbolAssignedChange" disabled>Change</button>
-                <button type="button" class="btn small ghost" id="btnSymbolAssignedRemove" disabled>Remove</button>
-              </div>
+              <p class="symbol-note off" id="symbolLockNote"></p>
             </div>
             <input type="file" id="fileSymbol" accept="image/*" hidden>
           </div>
@@ -329,7 +327,6 @@
       <label class="bk"><input type="checkbox" data-f="copyright"><span>Copyright</span></label>
       <input name="copyright" placeholder="">
     </form>
-    <div class="batch-progress" id="bulkProgress" hidden><div class="bar"><span id="bulkBar"></span></div><span id="bulkCount"></span></div>
     <div class="row gap end">
       <button class="btn ghost" id="bulkCancel">Cancel</button>
       <button class="btn primary" id="bulkApply" disabled>Apply</button>
@@ -343,7 +340,7 @@
       <p id="rerenderBody"></p>
       <div class="rr-changes" id="rerenderChanges"></div>
       <p class="muted">It runs in the background, one card at a time, and waits while you work. Card text and settings stay as they are; only the images are drawn again.</p>
-      <label class="rr-auto"><input type="checkbox" id="rerenderAuto"> Re-render automatically from now on (after updates and symbol changes)</label>
+      <label class="rr-auto"><input type="checkbox" id="rerenderAuto"> Re-render automatically from now on (after updates)</label>
     </div>
     <div class="row gap end">
       <button class="btn ghost" id="rerenderLater">Not now</button>
@@ -374,7 +371,6 @@
     <h2 id="importTitle">Import</h2>
     <p class="lib-sub" id="importSummary"></p>
     <div class="import-body" id="importBody"></div>
-    <div class="batch-progress" id="importProgress" hidden><div class="bar"><span id="importBar"></span></div><span id="importCount"></span></div>
     <div class="row gap end">
       <button class="btn ghost" id="importCancel">Cancel</button>
       <button class="btn primary" id="importApply" disabled>Update cards</button>
@@ -387,9 +383,7 @@
         <h2 id="symTitle">Set symbol</h2>
         <p class="lib-sub">Pick a Set symbol. Each card shows it in the color of its own rarity: common, uncommon, rare or mythic.</p>
         <p class="lib-sub sym-default-line">Default symbol: <b id="symDefaultName"></b> <button type="button" class="link-btn" id="symDefaultReset" hidden>Reset to the star</button>
-          <span class="muted">· used by every card set to “Use default”. Hover a Set symbol and click <b>☆ Default</b> to change it.</span></p>
-        <p class="lib-sub" id="symAssignLine" hidden><label class="sym-assign"><input type="checkbox" id="symAssign"> <b id="symAssignLabel">Assign to set</b></label>
-          <span class="muted">· every card of the set shows the symbol you pick, tokens included, whatever symbol it chose</span></p>
+          <span class="muted">· shown by every card set to “Use default” whose set has no assigned symbol. Pick a Set symbol, or the star.</span></p>
       </div>
       <div class="row gap">
         <button class="btn ghost" id="symUploadToggle" title="Add your own theme: several images (one per Set symbol and rarity) or a ZIP of them">Upload theme</button>
@@ -470,7 +464,7 @@
       </div>
       <input type="search" class="lib-search" id="libSearch" placeholder="Filter cards…" aria-label="Filter cards" autofocus>
       <set-select class="set-select" id="libSet" aria-label="Set" title="Show only the cards of one set"></set-select>
-      <button type="button" class="btn small ghost lib-set-sym off" id="btnLibSetSymbol"><img alt="" width="18" height="18">Set symbol</button>
+      <button type="button" class="btn small ghost set-sym-btn two-labels lib-set-sym off" id="btnLibSetSymbol"><img alt="" width="18" height="18"><span>Set symbol</span><span>Assign symbol</span></button>
       <select class="lib-sort" id="libSortSel" aria-label="Sort cards" title="Sort cards">
         <option value="updated:-1">Last edited</option><option value="updated:1">Oldest edit</option>
         <option value="name:1">Name A–Z</option><option value="name:-1">Name Z–A</option>
@@ -526,7 +520,7 @@
         </tr></thead>
         <tbody id="libRows"></tbody>
       </table>
-      <p class="lib-table-hint">Click a cell to edit; Enter or leaving the cell saves and re-renders the card (Shift+Enter: new line in rules and flavor, Esc: undo). Collector fields left empty use the defaults.</p>
+      <p class="lib-table-hint">Click a cell to edit; Enter or leaving the cell saves the card, and its image is re-rendered in the background (Shift+Enter: new line in rules and flavor, Esc: undo). Collector fields left empty use the defaults.</p>
     </div>
   </dialog>
 

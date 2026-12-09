@@ -213,10 +213,17 @@ test('studio API', { timeout: 180_000 }, async (t) => {
   assert.equal((await json(`/api/cards/${orphan.id}`)).body.card.artId, lib.id);
   assert.equal((await json(`/api/cards/${saved.id}/pair`, { method: 'POST' })).status, 400); // not opened from an image
 
-  // bulk edit
-  assert.deepEqual((await json(`/api/cards/${saved.id}/patch`, { method: 'POST', body: { template: 'borderless', footer: { set: 'TST', number: '007' } } })).body, { ok: true });
-  const patched = (await json(`/api/cards/${saved.id}`)).body.card;
+  // bulk edit: saved at once without rendering, then re-rendered by the background re-render job
+  const before = (await json(`/api/cards/${saved.id}`)).body.updated;
+  assert.deepEqual((await json(`/api/cards/${saved.id}/patch`, { method: 'POST', body: { template: 'borderless', footer: { set: 'tst', number: '007' } } })).body, { ok: true });
+  const patchedRec = (await json(`/api/cards/${saved.id}`)).body, patched = patchedRec.card;
   assert.equal(patched.template, 'borderless'); assert.equal(patched.footer.set, 'TST'); assert.equal(patched.footer.number, '007');
+  assert.notEqual(patchedRec.updated, before);
+  let rr = (await json('/api/rerender', { method: 'POST', body: { action: 'status', ids: [saved.id] } })).body;
+  assert.ok(rr.pending === 1 || rr.job?.done >= 1, JSON.stringify(rr)); // queued (or already re-rendered)
+  for (let i = 0; rr.job?.running && i < 600; i++) { await new Promise((r) => setTimeout(r, 100)); rr = (await json('/api/rerender')).body; }
+  assert.equal(rr.outdated, 0);
+  assert.equal((await json(`/api/cards/${saved.id}`)).body.renderVersion, (await json('/api/config')).body.version);
   assert.equal((await json(`/api/cards/${saved.id}/patch`, { method: 'POST', body: { template: 'weird' } })).status, 400);
 
   // zip
