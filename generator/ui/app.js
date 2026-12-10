@@ -150,7 +150,7 @@ const editHistory = { owner: null, steps: [], at: 0 };
 const FIELD_LABELS = { name: 'Name', mana: 'Mana cost', type: 'Type line', oracle: 'Rules text', flavor: 'Flavor text', pt: 'Power/toughness',
   template: 'Frame', rulesScale: 'Text size', tokenColor: 'Token color', tokenText: 'Token text', artId: 'Art', artName: 'Art', artInfo: 'Art',
   cropId: 'Art', artMode: 'Art fit', artScale: 'Art position', artOffsetX: 'Art position', artOffsetY: 'Art position', sourceId: 'Original card',
-  sourceTemplate: 'Original card', footerOn: 'Collector info', holoStamp: 'Holo stamp', setSymbolId: 'Set symbol', setSymbolPreset: 'Set symbol',
+  sourceTemplate: 'Original card', footerOn: 'Collector info', holoStamp: 'Holo stamp', setSymbolId: 'Own symbol', setSymbolPreset: 'Own symbol',
   'footer.rarity': 'Rarity', 'footer.number': 'Collector number', 'footer.set': 'Set code', 'footer.language': 'Language',
   'footer.artist': 'Artist', 'footer.year': 'Year', 'footer.note': 'Note', 'footer.copyright': 'Copyright' };
 const TEXT_FIELDS = new Set(['name', 'mana', 'type', 'oracle', 'flavor', 'pt', 'tokenText', 'footer.number', 'footer.set', 'footer.artist', 'footer.note', 'footer.copyright']);
@@ -692,18 +692,29 @@ async function changeDefaultSymbol() {
   refreshSetSymbols(); updateFooterUI();
   if (id !== undefined && (id || null) !== defaultSymbol) await setDefaultSymbol(id || null);
 }
-/** A Set symbol button (the Card library's beside the Set dropdown, the editor's beside the Set code) for Set `code`:
- *  the Assigned symbol in its rare variant, or an empty slot and "Assign symbol" (the editor's: "Unassigned", centered). Hidden (lib) or disabled (editor)
- *  without a code. */
+/** The Card library's Set symbol button beside the Set dropdown, for Set `code`: the Assigned symbol in its rare variant,
+ *  or an empty slot and "Assign symbol". Hidden without a Set. */
 function showSetSymbolButton(b, code) {
   const set = setKey(code), d = assignedTo(set);
   const img = b.querySelector('img'), [has, none] = b.querySelectorAll('span');
   img.classList.toggle('off', !d); // no icon without an assignment; its place stays
   if (d) img.src = presetUrl(d.id, 'R');
   has.classList.toggle('off', !d); none.classList.toggle('off', !!d);
-  b.title = !set ? 'Type a Set code first: then you can assign a Set symbol to the set'
-    : d ? `Set ${set}'s assigned symbol: ${d.title}. Every card of the set shows it. Click to change or remove it.`
-    : `Assign a Set symbol to set ${set}: every card of the set shows it, tokens included`;
+  b.title = setSymbolTitle(set, d);
+}
+const setSymbolTitle = (set, d) => !set ? 'Type a Set code first: then you can assign a Set symbol to the set'
+  : d ? `Set ${set}'s assigned symbol: ${d.title}. Every card of the set shows it. Click to change or remove it.`
+  : `Assign a Set symbol to set ${set}: every card of the set shows it, tokens included`;
+/** The editor's Set symbol slot, inside the Set code box: the Assigned symbol of Set `code` in its rare variant, or an
+ *  empty slot (dashed outline). Disabled without a code. */
+function showSetSlot(b, code) {
+  const set = setKey(code), d = assignedTo(set), img = b.querySelector('img');
+  img.classList.toggle('off', !d);
+  if (d) img.src = presetUrl(d.id, 'R');
+  b.classList.toggle('empty', !d);
+  b.disabled = !set;
+  b.title = setSymbolTitle(set, d);
+  b.setAttribute('aria-label', d ? `Set symbol: ${d.title}` : 'Set symbol: none');
 }
 function updateFooterUI() {
   const c = state.card;
@@ -723,11 +734,12 @@ function updateFooterUI() {
   $('#symbolLockNote').classList.toggle('off', !locked);
   if (locked) {
     const own = c.setSymbolPreset && symbolDesign(c.setSymbolPreset) ? symbolDesign(c.setSymbolPreset).title : c.setSymbolId && !c.setSymbolPreset ? 'an uploaded image' : 'Use default';
-    $('#symbolLockNote').textContent = `Every card of set ${shown.assignedTo} shows the symbol assigned to the set: change or remove it with Set symbol beside the Set code. This card's own choice (${own}) comes back once it's removed.`;
-    tips.hint('assigned-symbol', '#symbolLockNote', 'Assigned symbol', `Every card of set ${esc(shown.assignedTo)} shows this symbol. The <b>Set symbol</b> button beside the Set code changes or removes it for the whole set.`);
+    $('#symbolLockNote').textContent = `Set ${shown.assignedTo}'s symbol is shown instead. Click the symbol beside the Set code to change it. This card's own (${own}) comes back when it's removed.`;
+    tips.hint('assigned-symbol', '#btnSetSymbol', 'Assigned symbol', `Every card of set ${esc(shown.assignedTo)} shows this symbol. Click it to change or remove it for the whole set.`);
   }
-  showSetSymbolButton($('#btnSetSymbol'), $('#fieldSet').value);
-  $('#btnSetSymbol').disabled = !setKey($('#fieldSet').value);
+  showSetSlot($('#btnSetSymbol'), $('#fieldSet').value);
+  const set = setKey($('#fieldSet').value);
+  if (set && !locked && c.footerOn !== false) tips.hint('set-slot', '#btnSetSymbol', 'Set symbol', `Click here to give every card of set ${esc(set)} the same symbol. Your card's Own symbol below is for this card only.`);
   $('#menuDefaultSymbolNote').textContent = `Now: ${defaultTitle()}. Shown by every card set to “Use default” whose set has no assigned symbol`;
   $('#btnSymbolReset').hidden = !c.setSymbolPreset && !c.setSymbolId;
 }
@@ -823,8 +835,8 @@ $('#fileSymbol').addEventListener('change', async (e) => {
   catch (err) { toast(`Symbol upload failed: ${err.message}`, 'error'); }
 });
 $('#btnSymbolReset').addEventListener('click', () => { Object.assign(state.card, { setSymbolId: null, setSymbolPreset: null }); updateFooterUI(); changed({ now: true }); });
-// the Set symbol button beside the Set code: the Assigned symbol of the code typed (saved cards or not); it follows the
-// code as it is typed (the form's input handler calls updateFooterUI), and so does the card's Set symbol field
+// the Set symbol slot inside the Set code box: the Assigned symbol of the code typed (saved cards or not); it follows the
+// code as it is typed (the form's input handler calls updateFooterUI), and so does the card's Own symbol field
 $('#btnSetSymbol').addEventListener('click', () => changeAssignment($('#fieldSet').value));
 $('#symDefaultReset').addEventListener('click', async () => { await setDefaultSymbol(null); renderSymGrid(''); });
 $('#menuDefaultSymbol').addEventListener('click', () => { $('#moreMenu').hidePopover(); changeDefaultSymbol(); });

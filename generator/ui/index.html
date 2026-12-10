@@ -214,27 +214,27 @@
           </label>
           <label class="field"><span>Number</span><input name="footer.number" placeholder="0001"></label>
           <label class="field"><span>Language</span><input name="footer.language" placeholder="EN"></label>
-          <div class="field wide"><label class="field-label" for="fieldSet">Set code</label><div class="set-code-row"><input name="footer.set" id="fieldSet" placeholder="ABC"><button type="button" class="btn small ghost set-sym-btn two-labels" id="btnSetSymbol"><img alt="" width="18" height="18"><span>Set symbol</span><span>Unassigned</span></button></div></div>
-          <label class="field"><span>Artist</span><input name="footer.artist" placeholder="Artist name"></label>
-          <label class="field"><span>Year</span><input name="footer.year" placeholder=""></label>
-          <label class="field wide"><span>Note</span><input name="footer.note" placeholder=""></label>
-          <label class="field wide"><span>Copyright</span><input name="footer.copyright" placeholder=""></label>
-          <div class="field wide">
-            <span>Set symbol</span>
+          <div class="field wide"><label class="field-label" for="fieldSet">Set code</label><div class="set-code-box"><button type="button" class="set-slot empty" id="btnSetSymbol" aria-label="Set symbol"><img class="off" alt="" width="22" height="22"></button><input name="footer.set" id="fieldSet" placeholder="ABC"></div></div>
+          <div class="field wide" id="ownSymbolField">
+            <span>Own symbol <small>(this card only)</small></span>
             <div class="row gap">
               <img id="symbolThumb" class="symbol-thumb" alt="" hidden>
               <span class="symbol-name" id="symbolName"></span>
             </div>
             <div class="symbol-actions"><!-- both rows in one place, one visible: the field keeps its size when it locks -->
               <div class="row gap" id="symbolOwn">
-                <button type="button" class="btn small" id="btnSymbolPick">Choose symbol…</button>
-                <button type="button" class="btn small ghost" id="btnSymbol">Upload symbol…</button>
-                <button type="button" class="btn small ghost" id="btnSymbolReset" hidden>Use default</button>
+                <button type="button" class="btn small" id="btnSymbolPick" title="Choose a Set symbol for this card only">Choose</button>
+                <button type="button" class="btn small ghost" id="btnSymbol" title="Upload an image as this card's own symbol">Upload</button>
+                <button type="button" class="btn small ghost" id="btnSymbolReset" hidden title="Show the Default symbol on this card">Use default</button>
               </div>
               <p class="symbol-note off" id="symbolLockNote"></p>
             </div>
             <input type="file" id="fileSymbol" accept="image/*" hidden>
           </div>
+          <label class="field"><span>Artist</span><input name="footer.artist" placeholder="Artist name"></label>
+          <label class="field"><span>Year</span><input name="footer.year" placeholder=""></label>
+          <label class="field wide"><span>Note</span><input name="footer.note" placeholder=""></label>
+          <label class="field wide"><span>Copyright</span><input name="footer.copyright" placeholder=""></label>
         </div>
       </section>
     </form>
@@ -281,7 +281,7 @@
     <form id="bulkForm" class="bulk-grid" autocomplete="off" onsubmit="return false">
       <label class="bk"><input type="checkbox" data-f="set"><span>Set code</span></label>
       <input name="set" placeholder="ABC">
-      <label class="bk"><input type="checkbox" data-f="symbol"><span>Set symbol</span></label>
+      <label class="bk"><input type="checkbox" data-f="symbol"><span>Own symbol</span></label>
       <div class="row gap">
         <img id="bulkSymbolThumb" class="symbol-thumb" alt="" hidden>
         <button type="button" class="btn small" id="btnBulkSymbolPick">Choose symbol…</button>

@@ -23,10 +23,14 @@ One symbol in a **Theme** (e.g. "Lemon royalty: pals"), with a variant for each 
 _Avoid_: Symbol design, symbol set, preset, symbol (alone: that also means a mana symbol)
 
 **Default symbol**:
-The **Set symbol** (or, if none is chosen, the built-in star) shown by every card set to "Use default" whose **Set** has no **Assigned symbol**.
+The **Set symbol** (or, if none is chosen, the built-in star) shown by every card whose **Own symbol** is "Use default" and whose **Set** has no **Assigned symbol**.
+
+**Own symbol**:
+The symbol one card chose for itself: a **Set symbol**, an uploaded image, or "Use default" (the **Default symbol**). It applies to that card only, and the card shows it only while its **Set** has no **Assigned symbol**.
+_Avoid_: Set symbol (for the card's choice), card symbol
 
 **Assigned symbol**:
-The **Set symbol** assigned to a **Set**. Every card of the Set, **Tokens** included, shows it, whatever symbol the card chose, until the assignment is removed. A card keeps its own choice meanwhile and shows it again once its Set has no assigned symbol (the assignment is removed, or the card moves to another Set). The card's own choice can't be changed on the card meanwhile; the Assigned symbol is changed or removed only on the Set.
+The **Set symbol** assigned to a **Set**. Every card of the Set, **Tokens** included, shows it, whatever **Own symbol** the card has, until the assignment is removed. A card keeps its Own symbol meanwhile and shows it again once its Set has no assigned symbol (the assignment is removed, or the card moves to another Set). The Own symbol can't be changed on the card meanwhile; the Assigned symbol is changed or removed only on the Set.
 The Studio shows it, in its rare variant, next to the Set's code wherever Sets are listed. A Set with no Assigned symbol shows no symbol there.
 _Avoid_: Set default symbol, set's symbol, Set's shown symbol
 

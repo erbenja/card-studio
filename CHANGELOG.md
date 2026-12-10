@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+- Editor: the **Set code** is one box with the set's symbol in a slot on its left: click it to assign, change or
+  remove the symbol every card of the set shows. The card's own choice, right below, is now **Own symbol (this card
+  only)** with **Choose**, **Upload** and **Use default**; bulk **Edit** calls it **Own symbol** too.
+
 ### Fixed
 - Card library and Print: the **Set** dropdown is the same height as the fields beside it, with its text centered on
   the same line as theirs.

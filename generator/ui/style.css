@@ -474,11 +474,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .symbol-actions > .row { grid-area: 1 / 1; flex-wrap: wrap; }
 .symbol-actions > .off { visibility: hidden; }
 .symbol-note { grid-area: 1 / 1; margin: 0; font-size: 12px; line-height: 1.4; color: var(--muted); }
-/* Set code | Set symbol: two equal halves, on the same columns as the grid2 fields below */
-.set-code-row { display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; align-items: stretch; }
-.set-code-row input { min-width: 0; }
-.set-code-row .btn { min-width: 0; justify-content: center; }
-.set-code-row .set-sym-btn > span:last-child { grid-column: 1 / -1; text-align: center; } /* "Unassigned": no icon beside it, so it centers across the whole button */
+/* Set code: one box that looks like an input, the Set's Assigned symbol in a slot on the left and the code on the right */
+.set-code-box { display: flex; align-items: center; gap: 4px; padding-left: 4px; background: #15161a; border: 1px solid var(--line); border-radius: 7px; }
+.set-code-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px #d9a44122; }
+.field .set-code-box input { flex: 1; min-width: 0; border: 0; background: transparent; padding-left: 5px; }
+.field .set-code-box input:focus { box-shadow: none; }
+.set-slot { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 5px; background: none; cursor: pointer; }
+.set-slot img { width: 22px; height: 22px; object-fit: contain; }
+.set-slot img.off { visibility: hidden; }
+.set-slot.empty { border: 1px dashed #4a4b55; }
+.set-slot:not(:disabled):hover { background: var(--panel-2); border-color: var(--accent); }
+.set-slot:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.set-slot:disabled { cursor: default; opacity: .5; }
 .sym-none { grid-column: 1 / -1; text-align: center; font-size: 12px; color: var(--muted); }
 .library.symbols { width: min(900px, 94vw); }
 .sym-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; padding: 16px 18px 20px; }
