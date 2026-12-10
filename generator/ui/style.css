@@ -469,11 +469,22 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .import-body .muted { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
 
 /* set symbol: editor field and picker */
-.symbol-name { font-size: 12.5px; color: var(--muted); }
-.symbol-actions { margin-top: 6px; display: grid; min-height: calc(3 * 1.4 * 12px); align-content: start; } /* room for the locked note's three lines: the field keeps its size */
-.symbol-actions > .row { grid-area: 1 / 1; flex-wrap: wrap; }
-.symbol-actions > .off { visibility: hidden; }
-.symbol-note { grid-area: 1 / 1; margin: 0; font-size: 12px; line-height: 1.4; color: var(--muted); }
+/* Own symbol: one control beside the Set code box, as tall as it (both fill their field, the grid row stretches them alike) */
+#ownSymbolField .own-symbol, .field .set-code-box { flex: 1; }
+#ownSymbolField { min-width: 0; } /* a long name is cut off, it doesn't widen its column */
+.own-symbol { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 9px 0 4px; background: #15161a; border: 1px solid var(--line); border-radius: 7px; color: var(--text); cursor: pointer; text-align: left; }
+.own-symbol::after { content: ''; flex: none; width: 12px; height: 8px; background: var(--chevron) no-repeat center / 12px 8px; }
+.own-symbol:hover { border-color: #4a4b55; }
+.own-symbol:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px #d9a44122; }
+.own-symbol img { flex: none; width: 22px; height: 22px; margin-left: 3px; object-fit: contain; }
+.own-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; }
+.own-lock { flex: none; width: 14px; height: 14px; color: var(--muted); }
+.own-lock.off { visibility: hidden; }
+.own-symbol.locked img, .own-symbol.locked .own-name { opacity: .5; } /* the card keeps its choice; its Set's Assigned symbol is shown instead */
+.own-symbol-menu { width: 280px; }
+.menu-note { margin: 0 0 4px; padding: 8px 10px; font-size: 12px; line-height: 1.4; color: var(--muted); border-bottom: 1px solid var(--line); }
+.menu-item:disabled { cursor: default; opacity: .45; }
+.menu-item:disabled:hover { background: none; }
 /* Set code: one box that looks like an input, the Set's Assigned symbol in a slot on the left and the code on the right */
 .set-code-box { display: flex; align-items: center; gap: 4px; padding-left: 4px; background: #15161a; border: 1px solid var(--line); border-radius: 7px; }
 .set-code-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px #d9a44122; }

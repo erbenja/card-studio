@@ -214,20 +214,20 @@
           </label>
           <label class="field"><span>Number</span><input name="footer.number" placeholder="0001"></label>
           <label class="field"><span>Language</span><input name="footer.language" placeholder="EN"></label>
-          <div class="field wide"><label class="field-label" for="fieldSet">Set code</label><div class="set-code-box"><button type="button" class="set-slot empty" id="btnSetSymbol" aria-label="Set symbol"><img class="off" alt="" width="22" height="22"></button><input name="footer.set" id="fieldSet" placeholder="ABC"></div></div>
-          <div class="field wide" id="ownSymbolField">
-            <span>Own symbol <small>(this card only)</small></span>
-            <div class="row gap">
-              <img id="symbolThumb" class="symbol-thumb" alt="" hidden>
-              <span class="symbol-name" id="symbolName"></span>
-            </div>
-            <div class="symbol-actions"><!-- both rows in one place, one visible: the field keeps its size when it locks -->
-              <div class="row gap" id="symbolOwn">
-                <button type="button" class="btn small" id="btnSymbolPick" title="Choose a Set symbol for this card only">Choose</button>
-                <button type="button" class="btn small ghost" id="btnSymbol" title="Upload an image as this card's own symbol">Upload</button>
-                <button type="button" class="btn small ghost" id="btnSymbolReset" hidden title="Show the Default symbol on this card">Use default</button>
-              </div>
-              <p class="symbol-note off" id="symbolLockNote"></p>
+          <div class="field"><label class="field-label" for="fieldSet">Set code</label><div class="set-code-box"><button type="button" class="set-slot empty" id="btnSetSymbol" aria-label="Set symbol"><img class="off" alt="" width="22" height="22"></button><input name="footer.set" id="fieldSet" placeholder="ABC"></div></div>
+          <div class="field" id="ownSymbolField">
+            <label class="field-label" for="btnOwnSymbol">Own symbol</label>
+            <!-- one control as tall as the Set code box beside it: the card's own choice; its menu holds the actions -->
+            <button type="button" class="own-symbol" id="btnOwnSymbol" popovertarget="ownSymbolMenu">
+              <img id="symbolThumb" alt="" width="22" height="22">
+              <span class="own-name" id="symbolName"></span>
+              <svg class="own-lock off" id="ownLock" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+            </button>
+            <div class="menu own-symbol-menu" id="ownSymbolMenu" popover>
+              <p class="menu-note" id="symbolLockNote" hidden></p>
+              <button type="button" class="menu-item" id="btnSymbolPick"><b>Choose</b><span>A Set symbol for this card only</span></button>
+              <button type="button" class="menu-item" id="btnSymbol"><b>Upload</b><span>An image of your own, for this card only</span></button>
+              <button type="button" class="menu-item" id="btnSymbolReset" hidden><b>Use default</b><span id="symbolResetNote">Show the Default symbol</span></button>
             </div>
             <input type="file" id="fileSymbol" accept="image/*" hidden>
           </div>

@@ -37,12 +37,14 @@ const toast = (msg, kind = '') => {
 const status = (html, kind = '') => { const s = $('#status'); s.innerHTML = html; s.className = `status ${kind}`; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const slug = (s) => (s || 'card').trim().replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '') || 'card';
-/** Places a popover menu under its button each time it opens: right-aligned with the button, or left-aligned (kept on screen). */
+/** Places a popover menu under its button each time it opens (above it when there is no room below): right-aligned with
+ *  the button, or left-aligned (kept on screen). */
 function placeMenuUnder(menu, button, align = 'right') {
   $(menu).addEventListener('toggle', (e) => {
     if (e.newState !== 'open') return;
     const r = $(button).getBoundingClientRect(), m = $(menu);
-    m.style.top = `${r.bottom + 6}px`;
+    const below = r.bottom + 6, above = r.top - 6 - m.offsetHeight;
+    m.style.top = `${below + m.offsetHeight > innerHeight - 8 && above >= 8 ? above : below}px`;
     m.style.left = `${Math.max(8, align === 'right' ? r.right - m.offsetWidth : Math.min(r.left, innerWidth - m.offsetWidth - 8))}px`;
   });
 }
@@ -221,6 +223,7 @@ $('#historyList').addEventListener('click', (e) => {
   if (b) goToStep(Number(b.dataset.step));
 });
 placeMenuUnder('#historyMenu', '#btnHistory');
+placeMenuUnder('#ownSymbolMenu', '#btnOwnSymbol');
 // Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z (or Ctrl+Y): step back / forward, except in a text field (it has its own undo)
 window.addEventListener('keydown', (e) => {
   if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
@@ -721,28 +724,32 @@ function updateFooterUI() {
   $('#footerFields').classList.toggle('disabled', !c.footerOn);
   if (/^[RM]$/.test(c.footer?.rarity || '') && c.footerOn !== false) tips.hint('holo-stamp', '#holoStampField', 'Holo stamp', 'Rare and mythic cards get a foil stamp under the text box: blank, with the foil design, or none.');
   $('#holoStampField').classList.toggle('off', !/^[RM]$/.test(c.footer?.rarity || '')); // only rare and mythic cards have the stamp; its place stays, so the fields don't jump
-  // a card in a Set with an Assigned symbol shows it, read-only: a note takes the place of the card's own buttons. The
-  // card's own choice can only be changed while its Set has no Assigned symbol (GLOSSARY.md: Assigned symbol).
+  // the Own symbol control shows the card's own choice, also while its Set has an Assigned symbol: the slot beside it
+  // shows that one. The choice can only be changed while the Set has none (GLOSSARY.md: Assigned symbol): the control
+  // dims and the menu's items lock, under a note.
   const shown = shownSymbol({ ...c, footerOn: true }), locked = !!shown.assignedTo;
-  const v = locked ? { url: presetUrl(shown.id, c.footer?.rarity), label: `Assigned to set ${shown.assignedTo}: ${symbolDesign(shown.id).title}` }
-    : symbolView({ preset: c.setSymbolPreset, id: c.setSymbolId }, c.footer?.rarity);
-  $('#symbolThumb').hidden = !v.url;
-  if (v.url) $('#symbolThumb').src = v.url;
+  const v = symbolView({ preset: c.setSymbolPreset, id: c.setSymbolId }, c.footer?.rarity), own = $('#btnOwnSymbol');
+  $('#symbolThumb').src = v.url;
   $('#symbolName').textContent = v.label;
-  $('#symbolOwn').classList.toggle('off', locked); // invisible, not removed: the field keeps its size
-  for (const b of $('#symbolOwn').querySelectorAll('button')) b.disabled = locked;
-  $('#symbolLockNote').classList.toggle('off', !locked);
+  own.classList.toggle('locked', locked);
+  $('#ownLock').classList.toggle('off', !locked);
+  own.title = locked ? `Locked: set ${shown.assignedTo}'s symbol is shown instead. This card's Own symbol: ${v.label}`
+    : `This card's own Set symbol: shown when its Set has no Assigned symbol. Now: ${v.label}`;
+  own.setAttribute('aria-label', `Own symbol: ${v.label}${locked ? ', locked' : ''}`);
+  for (const b of $('#ownSymbolMenu').querySelectorAll('.menu-item')) b.disabled = locked;
+  $('#symbolLockNote').hidden = !locked;
   if (locked) {
-    const own = c.setSymbolPreset && symbolDesign(c.setSymbolPreset) ? symbolDesign(c.setSymbolPreset).title : c.setSymbolId && !c.setSymbolPreset ? 'an uploaded image' : 'Use default';
-    $('#symbolLockNote').textContent = `Set ${shown.assignedTo}'s symbol is shown instead. Click the symbol beside the Set code to change it. This card's Own symbol (${own}) comes back when it's removed.`;
+    const ownName = c.setSymbolPreset && symbolDesign(c.setSymbolPreset) ? symbolDesign(c.setSymbolPreset).title : c.setSymbolId && !c.setSymbolPreset ? 'an uploaded image' : 'Use default';
+    $('#symbolLockNote').textContent = `Set ${shown.assignedTo}'s symbol is shown instead. Click the symbol beside the Set code to change it. This card's Own symbol (${ownName}) comes back when it's removed.`;
     tips.hint('assigned-symbol', '#btnSetSymbol', 'Assigned symbol', `Every card of set ${esc(shown.assignedTo)} shows this symbol. Click it to change or remove it for the whole set.`);
   }
   showSetSlot($('#btnSetSymbol'), $('#fieldSet').value);
   // not while the code is being typed: a tip takes the focus. The field's change event (on leaving it) shows it then.
   const set = setKey($('#fieldSet').value);
-  if (set && !locked && c.footerOn !== false && document.activeElement !== $('#fieldSet')) tips.hint('set-slot', '#btnSetSymbol', 'Set symbol', `Click here to give every card of set ${esc(set)} the same symbol. Your card's Own symbol below is for this card only.`);
+  if (set && !locked && c.footerOn !== false && document.activeElement !== $('#fieldSet')) tips.hint('set-slot', '#btnSetSymbol', 'Set symbol', `Click here to give every card of set ${esc(set)} the same symbol. Your card's Own symbol beside it is for this card only.`);
   $('#menuDefaultSymbolNote').textContent = `Now: ${defaultTitle()}. Shown by every card set to “Use default” whose set has no assigned symbol`;
   $('#btnSymbolReset').hidden = !c.setSymbolPreset && !c.setSymbolId;
+  $('#symbolResetNote').textContent = `Show the Default symbol (now: ${defaultTitle()})`;
 }
 // the picker: resolves to a Set symbol id, '' (a card: "Use default"; a Set: remove its assignment; the Default symbol:
 // the star), or undefined when cancelled. Its mode says what it changes: 'card' (the card's own symbol, or several
@@ -822,20 +829,21 @@ async function pickSymbol(current, { mode = 'card', set = '', cards = 1 } = {}) 
   });
 }
 $('#btnSymbolPick').addEventListener('click', async () => {
+  $('#ownSymbolMenu').hidePopover();
   const id = await pickSymbol(state.card.setSymbolPreset);
   if (id === undefined) return;
   Object.assign(state.card, { setSymbolPreset: id || null, setSymbolId: null });
   if (id) state.card.footerOn = true;
   fillForm(); changed({ now: true });
 });
-$('#btnSymbol').addEventListener('click', () => $('#fileSymbol').click());
+$('#btnSymbol').addEventListener('click', () => { $('#ownSymbolMenu').hidePopover(); $('#fileSymbol').click(); });
 $('#fileSymbol').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
   try { Object.assign(state.card, { setSymbolId: (await upload(f)).id, setSymbolPreset: null }); updateFooterUI(); changed({ now: true }); }
   catch (err) { toast(`Symbol upload failed: ${err.message}`, 'error'); }
 });
-$('#btnSymbolReset').addEventListener('click', () => { Object.assign(state.card, { setSymbolId: null, setSymbolPreset: null }); updateFooterUI(); changed({ now: true }); });
+$('#btnSymbolReset').addEventListener('click', () => { $('#ownSymbolMenu').hidePopover(); Object.assign(state.card, { setSymbolId: null, setSymbolPreset: null }); updateFooterUI(); changed({ now: true }); });
 // the Set symbol slot inside the Set code box: the Assigned symbol of the code typed (saved cards or not); it follows the
 // code as it is typed (the form's input handler calls updateFooterUI), and so does the card's Own symbol field
 $('#btnSetSymbol').addEventListener('click', () => changeAssignment($('#fieldSet').value));
