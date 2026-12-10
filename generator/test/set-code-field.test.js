@@ -74,7 +74,7 @@ test('editor Set code field: Assigned symbol slot inside the box, Own symbol bel
   assert.match(await slotImg(), /zest-z/);
   assert.ok(!(await slot.evaluate((b) => b.classList.contains('empty'))));
   assert.ok(await page.$eval('#symbolOwn', (el) => el.classList.contains('off')), 'the Own symbol buttons are locked');
-  assert.match(await page.textContent('#symbolLockNote'), /^Set AAA's symbol is shown instead\. Click the symbol beside the Set code to change it\. This card's own \(.+\) comes back when it's removed\.$/);
+  assert.match(await page.textContent('#symbolLockNote'), /^Set AAA's symbol is shown instead\. Click the symbol beside the Set code to change it\. This card's Own symbol \(.+\) comes back when it's removed\.$/);
 
   // another code without an assignment: the slot is empty again and the Own symbol unlocks
   await code.fill('BBB');

@@ -734,12 +734,13 @@ function updateFooterUI() {
   $('#symbolLockNote').classList.toggle('off', !locked);
   if (locked) {
     const own = c.setSymbolPreset && symbolDesign(c.setSymbolPreset) ? symbolDesign(c.setSymbolPreset).title : c.setSymbolId && !c.setSymbolPreset ? 'an uploaded image' : 'Use default';
-    $('#symbolLockNote').textContent = `Set ${shown.assignedTo}'s symbol is shown instead. Click the symbol beside the Set code to change it. This card's own (${own}) comes back when it's removed.`;
+    $('#symbolLockNote').textContent = `Set ${shown.assignedTo}'s symbol is shown instead. Click the symbol beside the Set code to change it. This card's Own symbol (${own}) comes back when it's removed.`;
     tips.hint('assigned-symbol', '#btnSetSymbol', 'Assigned symbol', `Every card of set ${esc(shown.assignedTo)} shows this symbol. Click it to change or remove it for the whole set.`);
   }
   showSetSlot($('#btnSetSymbol'), $('#fieldSet').value);
+  // not while the code is being typed: a tip takes the focus. The field's change event (on leaving it) shows it then.
   const set = setKey($('#fieldSet').value);
-  if (set && !locked && c.footerOn !== false) tips.hint('set-slot', '#btnSetSymbol', 'Set symbol', `Click here to give every card of set ${esc(set)} the same symbol. Your card's Own symbol below is for this card only.`);
+  if (set && !locked && c.footerOn !== false && document.activeElement !== $('#fieldSet')) tips.hint('set-slot', '#btnSetSymbol', 'Set symbol', `Click here to give every card of set ${esc(set)} the same symbol. Your card's Own symbol below is for this card only.`);
   $('#menuDefaultSymbolNote').textContent = `Now: ${defaultTitle()}. Shown by every card set to “Use default” whose set has no assigned symbol`;
   $('#btnSymbolReset').hidden = !c.setSymbolPreset && !c.setSymbolId;
 }
@@ -786,14 +787,14 @@ async function deleteTheme(set, title) {
   checkOldSymbols();
   return true;
 }
-/** Pick a Set symbol: mode 'card' (title: "Symbol for this card", or for `cards` cards), 'set' (Set `set`'s Assigned
+/** Pick a Set symbol: mode 'card' (title: "Own symbol of this card", or of `cards` cards), 'set' (Set `set`'s Assigned
  *  symbol) or 'default' (the Default symbol). */
 async function pickSymbol(current, { mode = 'card', set = '', cards = 1 } = {}) {
   if (!symbolLib.length) await loadSymbols();
   symMode = { mode, set: setKey(set) };
   renderSymGrid(current);
   $('#symTitle').textContent = mode === 'set' ? `Symbol for set ${symMode.set}` : mode === 'default' ? 'Default symbol'
-    : cards > 1 ? `Symbol for ${cards} cards` : 'Symbol for this card';
+    : cards > 1 ? `Own symbol of ${cards} cards` : 'Own symbol of this card';
   $('.sym-default-line').hidden = mode !== 'default';
   $('#symUpload').hidden = true;
   symDlg.showModal();
@@ -838,6 +839,7 @@ $('#btnSymbolReset').addEventListener('click', () => { Object.assign(state.card,
 // the Set symbol slot inside the Set code box: the Assigned symbol of the code typed (saved cards or not); it follows the
 // code as it is typed (the form's input handler calls updateFooterUI), and so does the card's Own symbol field
 $('#btnSetSymbol').addEventListener('click', () => changeAssignment($('#fieldSet').value));
+$('#fieldSet').addEventListener('change', () => updateFooterUI()); // the slot's first-time tip, held back while typing
 $('#symDefaultReset').addEventListener('click', async () => { await setDefaultSymbol(null); renderSymGrid(''); });
 $('#menuDefaultSymbol').addEventListener('click', () => { $('#moreMenu').hidePopover(); changeDefaultSymbol(); });
 // Upload a whole Theme: several images (<design>-<rarity>.svg|png|webp|jpg) or a ZIP, into a Theme named in the dialog

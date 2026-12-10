@@ -1,4 +1,4 @@
-// Browser test: changing an Assigned symbol (the Set symbol button beside the Set code) or the Default symbol (Settings
+// Browser test: changing an Assigned symbol (the Set symbol slot in the Set code box) or the Default symbol (Settings
 // menu) re-renders the cards whose image now shows an old symbol in the background, without the re-render dialog, and
 // only those cards. Driven like a user in Chrome. Skips without Chrome.
 import { test } from 'node:test';
@@ -48,7 +48,7 @@ test('symbol changes start the background re-render without a prompt', { skip, t
     assert.deepEqual(Object.keys(before).filter((id) => after[id] !== before[id]).sort(), [...ids].sort(), `re-rendered after ${what}`);
   };
 
-  // an Assigned symbol for ABC, from the Set symbol button beside the editor's Set code
+  // an Assigned symbol for ABC, from the Set symbol slot in the editor's Set code box
   await page.fill('#fieldSet', 'ABC');
   await page.click('#btnSetSymbol');
   await page.waitForSelector('#symDlg[open]');
