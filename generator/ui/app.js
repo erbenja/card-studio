@@ -1333,7 +1333,7 @@ function renderLib() {
   updateLibSetSymbol();
   $('#libSortSel').hidden = table || overview; // the table sorts by its column headers; order doesn't matter in the Overview
   if (overview) tips.hint('overview', '#libSet', 'Statistics of your cards', 'Pick a set, filter or select cards: the Overview counts them by card color, mana curve, card type and rarity.');
-  if (table) tips.hint('table-view', '#libTable thead th.c-name', 'Edit cards in place', 'Click a cell to change it; Enter saves the card, and its image is re-rendered in the background. The slot in a Set code cell gives the Set a symbol; the <b>Own symbol</b> column is each card\'s own. <b>Columns</b> picks what is shown, the <b>CSV</b> menu exports and imports spreadsheets.');
+  if (table) tips.hint('table-view', '#libTable thead th.c-name', 'Edit cards in place', 'Click a cell to change it; Enter saves the card, and its image is re-rendered in the background. The slot in a Set code cell assigns the set\'s <b>Assigned symbol</b>; the <b>Own symbol</b> column is each card\'s own. <b>Columns</b> picks what is shown, the <b>CSV</b> menu exports and imports spreadsheets.');
   const sortVal = `${libSort.key}:${libSort.dir}`;
   if ([...$('#libSortSel').options].some((o) => o.value === sortVal)) $('#libSortSel').value = sortVal;
   $('#libGrid').hidden = libView !== 'grid'; $('#libOverview').hidden = !overview; $('#libTableWrap').hidden = $('#libTableNew').hidden = !table;
@@ -1378,7 +1378,7 @@ function tableCell(c, key) {
   return input;
 }
 /** The Set symbol slot of a Table Set code cell: the Assigned symbol of the code the cell holds (typed or saved). */
-const showCellSlot = (input) => showSetSlot(input.previousElementSibling, input.value);
+const showCellSlot = (input) => showSetSlot(input.closest('.set-code-box').querySelector('.set-slot'), input.value);
 const ART_BADGE = { yes: '<span class="badge ok" title="Has art">Art</span>', missing: '<span class="badge" title="Opened from a card image; its original art is not in the art library yet">Missing</span>', none: '<span class="muted">—</span>' };
 const tableRow = (c) => `
   <tr data-id="${c.id}" class="${c.footerOn ? '' : 'footer-off'}">
@@ -1669,7 +1669,7 @@ libRows.addEventListener('input', (e) => { if (e.target.dataset.k === 'footer.se
 // while the picker has the focus (it saves when it is left after the picker closes, as usual).
 libRows.addEventListener('mousedown', (e) => { if (e.target.closest('.set-slot')) e.preventDefault(); });
 libRows.addEventListener('click', async (e) => {
-  const input = e.target.closest('.set-slot')?.nextElementSibling;
+  const input = e.target.closest('.c-set .set-slot')?.closest('.set-code-box').querySelector('input');
   if (!input) return;
   input.dataset.hold = '1';
   try { await changeAssignment(input.value); } finally { delete input.dataset.hold; }

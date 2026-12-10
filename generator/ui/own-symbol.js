@@ -23,7 +23,6 @@
  */
 
 const LOCK = '<svg class="own-lock off" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 /** Show `view` on a control's button. */
 export function showOwnSymbolButton(btn, { url, label, title, locked = false }) {
@@ -78,9 +77,12 @@ export function ownSymbolControl(root, { choose, upload, useDefault }) {
 
 /** A row's Own symbol button as markup, showing `view`, opening the menu with id `menuId` (see ownSymbolRows). */
 export function ownSymbolButton(view, menuId) {
-  const { url, label, title, locked = false } = view;
-  return `<button type="button" class="own-symbol${locked ? ' locked' : ''}" popovertarget="${esc(menuId)}" title="${esc(title)}" aria-label="${esc(`Own symbol: ${label}${locked ? ', locked' : ''}`)}">`
-    + `<img alt="" src="${esc(url)}" width="18" height="18"><span class="own-name">${esc(label)}</span>${LOCK.replace(' off', locked ? '' : ' off')}</button>`;
+  const t = document.createElement('template');
+  t.innerHTML = `<button type="button" class="own-symbol"><img alt="" width="18" height="18"><span class="own-name"></span>${LOCK}</button>`;
+  const btn = t.content.firstChild;
+  btn.setAttribute('popovertarget', menuId);
+  showOwnSymbolButton(btn, view); // one place decides what the button shows
+  return btn.outerHTML;
 }
 
 /**

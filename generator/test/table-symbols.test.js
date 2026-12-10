@@ -1,4 +1,4 @@
-// Browser test: the Card library's Table view shows a Set's symbol and a card's Own symbol as the editor does: each Set
+// Browser test: the Card library's Table view shows a Set's Assigned symbol and a card's Own symbol as the editor does: each Set
 // code cell is a Set code box with the Set symbol slot on its left, and the Own symbol column holds the editor's control
 // (one button whose menu holds Choose / Upload / Use default), saved at once like a cell. Driven like a user in Chrome.
 // Skips without Chrome.
@@ -29,7 +29,7 @@ const savedCard = async (studio, id) => (await studio.json(`/api/cards/${id}`)).
 /** The slot's shown symbol (its image's src), or null when it is empty. */
 const slotImg = (slot) => slot.evaluate((b) => { const i = b.querySelector('img'); return getComputedStyle(i).visibility === 'visible' ? i.getAttribute('src') : null; });
 
-test('Table Set code cells: the slot on the left of the code shows, follows and assigns the Set\'s symbol', { skip, timeout: 180_000 }, async (t) => {
+test('Table Set code cells: the slot on the left of the code shows, follows and assigns the Set\'s Assigned symbol', { skip, timeout: 180_000 }, async (t) => {
   const { page, errors, ids, row } = await tableWith(t, [['Alpha', 'AAA'], ['Beta', 'BBB'], ['Gamma', ''], ['Delta', 'BBB']],
     { assignedSymbols: { AAA: 'zesty/zest-z' } });
   const slot = (name) => row(name).locator('.c-set .set-slot'), code = (name) => row(name).locator('input[data-k="footer.set"]');
