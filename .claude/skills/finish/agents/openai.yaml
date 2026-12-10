@@ -1,0 +1,5 @@
+interface:
+  display_name: "Finish work"
+  short_description: "User confirm current implementation work. Pushing changes and updating issues/tickets"
+policy:
+  allow_implicit_invocation: false
