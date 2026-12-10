@@ -733,14 +733,13 @@ function updateFooterUI() {
   $('#symbolName').textContent = v.label;
   own.classList.toggle('locked', locked);
   $('#ownLock').classList.toggle('off', !locked);
-  own.title = locked ? `Locked: set ${shown.assignedTo}'s symbol is shown instead. This card's Own symbol: ${v.label}`
-    : `This card's own Set symbol: shown when its Set has no Assigned symbol. Now: ${v.label}`;
+  own.title = locked ? `Locked: set ${shown.assignedTo}'s Assigned symbol is shown instead. This card's Own symbol: ${v.label}`
+    : `This card's Own symbol: shown when its Set has no Assigned symbol. Now: ${v.label}`;
   own.setAttribute('aria-label', `Own symbol: ${v.label}${locked ? ', locked' : ''}`);
   for (const b of $('#ownSymbolMenu').querySelectorAll('.menu-item')) b.disabled = locked;
   $('#symbolLockNote').hidden = !locked;
   if (locked) {
-    const ownName = c.setSymbolPreset && symbolDesign(c.setSymbolPreset) ? symbolDesign(c.setSymbolPreset).title : c.setSymbolId && !c.setSymbolPreset ? 'an uploaded image' : 'Use default';
-    $('#symbolLockNote').textContent = `Set ${shown.assignedTo}'s symbol is shown instead. Click the symbol beside the Set code to change it. This card's Own symbol (${ownName}) comes back when it's removed.`;
+    $('#symbolLockNote').textContent = `Set ${shown.assignedTo}'s Assigned symbol is shown instead. Click the symbol beside the Set code to change it. This card's Own symbol (${v.label}) comes back when it's removed.`;
     tips.hint('assigned-symbol', '#btnSetSymbol', 'Assigned symbol', `Every card of set ${esc(shown.assignedTo)} shows this symbol. Click it to change or remove it for the whole set.`);
   }
   showSetSlot($('#btnSetSymbol'), $('#fieldSet').value);
@@ -828,24 +827,24 @@ async function pickSymbol(current, { mode = 'card', set = '', cards = 1 } = {}) 
     $('#symGrid').addEventListener('click', click); $('#symCancel').addEventListener('click', cancel); symDlg.addEventListener('cancel', esc_);
   });
 }
+$('#ownSymbolMenu').addEventListener('click', (e) => { if (e.target.closest('.menu-item')) $('#ownSymbolMenu').hidePopover(); });
 $('#btnSymbolPick').addEventListener('click', async () => {
-  $('#ownSymbolMenu').hidePopover();
   const id = await pickSymbol(state.card.setSymbolPreset);
   if (id === undefined) return;
   Object.assign(state.card, { setSymbolPreset: id || null, setSymbolId: null });
   if (id) state.card.footerOn = true;
   fillForm(); changed({ now: true });
 });
-$('#btnSymbol').addEventListener('click', () => { $('#ownSymbolMenu').hidePopover(); $('#fileSymbol').click(); });
+$('#btnSymbol').addEventListener('click', () => $('#fileSymbol').click());
 $('#fileSymbol').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
   try { Object.assign(state.card, { setSymbolId: (await upload(f)).id, setSymbolPreset: null }); updateFooterUI(); changed({ now: true }); }
   catch (err) { toast(`Symbol upload failed: ${err.message}`, 'error'); }
 });
-$('#btnSymbolReset').addEventListener('click', () => { $('#ownSymbolMenu').hidePopover(); Object.assign(state.card, { setSymbolId: null, setSymbolPreset: null }); updateFooterUI(); changed({ now: true }); });
+$('#btnSymbolReset').addEventListener('click', () => { Object.assign(state.card, { setSymbolId: null, setSymbolPreset: null }); updateFooterUI(); changed({ now: true }); });
 // the Set symbol slot inside the Set code box: the Assigned symbol of the code typed (saved cards or not); it follows the
-// code as it is typed (the form's input handler calls updateFooterUI), and so does the card's Own symbol field
+// code as it is typed (the form's input handler calls updateFooterUI), and so does the card's Own symbol control
 $('#btnSetSymbol').addEventListener('click', () => changeAssignment($('#fieldSet').value));
 $('#fieldSet').addEventListener('change', () => updateFooterUI()); // the slot's first-time tip, held back while typing
 $('#symDefaultReset').addEventListener('click', async () => { await setDefaultSymbol(null); renderSymGrid(''); });

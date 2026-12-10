@@ -65,7 +65,7 @@ test('editor Set code field: Assigned symbol slot inside the box, Own symbol bes
   await page.evaluate(() => { document.querySelector('.layout').style.gridTemplateColumns = ''; });
   const ownLabel = await page.$eval('#btnOwnSymbol', (b) => b.closest('.field').querySelector('.field-label, :scope > span').textContent.trim());
   assert.equal(ownLabel, 'Own symbol');
-  assert.match(await own.getAttribute('title'), /This card's own Set symbol: shown when its Set has no Assigned symbol/);
+  assert.match(await own.getAttribute('title'), /This card's Own symbol: shown when its Set has no Assigned symbol/);
   assert.match(await own.getAttribute('aria-label'), /^Own symbol: Default/);
   assert.ok(!(await page.$eval('#ownLock', (e) => getComputedStyle(e).visibility === 'visible')), 'no lock icon while unlocked');
 
@@ -133,14 +133,14 @@ test('editor Set code field: Assigned symbol slot inside the box, Own symbol bes
   assert.equal((await page.textContent('#symbolName')).trim(), chosen, 'the card keeps showing its own choice');
   assert.ok(await page.$eval('#ownLock', (e) => getComputedStyle(e).visibility === 'visible'), 'a lock icon');
   assert.ok(await own.evaluate((b) => Number(getComputedStyle(b).opacity) < 1 || Number(getComputedStyle(b.querySelector('#symbolName')).opacity) < 1), 'dimmed');
-  assert.match(await own.getAttribute('title'), /^Locked: set AAA's symbol is shown instead/);
+  assert.match(await own.getAttribute('title'), /^Locked: set AAA's Assigned symbol is shown instead/);
   assert.match(await own.getAttribute('aria-label'), new RegExp(`^Own symbol: ${chosen}, locked$`));
   assert.deepEqual(await row(), lockedRow, 'nothing in the row moves when the lock turns on');
   // the menu still opens: the lock note on top, the items greyed out
   await own.click();
   await page.waitForSelector('#ownSymbolMenu:popover-open');
   assert.ok(!(await page.$eval('#symbolLockNote', (e) => e.hidden)));
-  assert.match(await page.textContent('#symbolLockNote'), /^Set AAA's symbol is shown instead\. Click the symbol beside the Set code to change it\. This card's Own symbol \(.+\) comes back when it's removed\.$/);
+  assert.match(await page.textContent('#symbolLockNote'), /^Set AAA's Assigned symbol is shown instead\. Click the symbol beside the Set code to change it\. This card's Own symbol \(.+\) comes back when it's removed\.$/);
   assert.deepEqual((await menuItems()).map((i) => [i.title, i.disabled]), [['Choose', true], ['Upload', true], ['Use default', true]]);
   await page.keyboard.press('Escape');
 
