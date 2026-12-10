@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## v1.3.1 — 2026-12-10
+
+- **Set code box**: a set's Assigned symbol sits in a slot beside its code, to assign, change or remove it, in the editor, Card library, bulk Edit and the Table view.
+- **Own symbol**: a card's own choice of symbol is one control with a menu everywhere, now also a column in the Table view.
+
+Plus a Set dropdown that lines up with the fields beside it.
 
 ### Changed
 - Editor: the **Set code** is one box with the set's symbol in a slot on its left: click it to assign, change or
