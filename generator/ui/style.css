@@ -301,10 +301,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .lib-sort option { background: var(--panel); }
 /* Set dropdown (<set-select>, ui/set-select.js): each Set with its symbol and card count. Every row sits stacked in the
    button, only the chosen one visible, so the button keeps the width of the longest row; the list is a popover. */
-.set-select { display: inline-block; }
-.set-select-btn { text-align: left; } /* looks like the other dropdowns (.lib-sort) */
+.set-select { display: inline-flex; }
+/* looks like the other dropdowns (.lib-sort): same height, its row centered (an inline-grid face on the text baseline made it taller and the text sit high) */
+.set-select-btn { display: inline-flex; align-items: center; text-align: left; line-height: inherit; }
 .set-select-btn[aria-expanded="true"] { border-color: var(--accent); }
-.set-select-face { display: inline-grid; }
+.set-select-face { display: grid; }
 .set-select-row { grid-area: 1 / 1; display: flex; align-items: center; gap: 7px; }
 .set-select-row.off { visibility: hidden; }
 .set-select-sym { width: 18px; height: 18px; flex: none; object-fit: contain; }

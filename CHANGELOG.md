@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Card library and Print: the **Set** dropdown is the same height as the fields beside it, with its text centered on
+  the same line as theirs.
+
 ## v1.3.0 — 2026-12-09
 
 - **Overview**: statistics for a set or your selection in the Card library: color, mana curve, card type and rarity.
