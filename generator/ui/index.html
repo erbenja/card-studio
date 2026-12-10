@@ -521,13 +521,23 @@
           <th data-sort="name">Name</th><th data-sort="mana">Mana cost</th><th data-sort="type">Type</th>
           <th data-sort="oracle">Rules text</th><th data-sort="flavor">Flavor</th><th data-sort="pt">P/T</th>
           <th data-sort="template">Frame</th><th data-sort="footer.rarity">Rarity</th><th data-sort="holoStamp" title="The foil stamp of rare and mythic cards">Holo stamp</th><th data-sort="footer.number">#</th>
-          <th data-sort="footer.set">Set</th><th data-sort="footer.language">Lang</th><th data-sort="footer.artist">Artist</th>
+          <th data-sort="footer.set">Set</th><th data-sort="ownSymbol" title="The card's own choice of symbol, shown while its Set has no Assigned symbol">Own symbol</th><th data-sort="footer.language">Lang</th><th data-sort="footer.artist">Artist</th>
           <th data-sort="footer.year">Year</th><th data-sort="footer.note">Note</th><th data-sort="footer.copyright">Copyright</th>
           <th data-sort="art">Art</th><th data-sort="updated">Updated</th><th class="c-act"><span class="sr">Actions</span></th>
         </tr></thead>
         <tbody id="libRows"></tbody>
       </table>
       <p class="lib-table-hint">Click a cell to edit; Enter or leaving the cell saves the card, and its image is re-rendered in the background (Shift+Enter: new line in rules and flavor, Esc: undo). Collector fields left empty use the defaults.</p>
+      <!-- the Own symbol controls' one menu (ui/own-symbol.js), opened for the row whose control was clicked -->
+      <div id="libOwnSymbolField">
+        <div class="menu own-symbol-menu" id="libOwnSymbolMenu" popover>
+          <p class="menu-note" hidden></p>
+          <button type="button" class="menu-item" data-act="choose"><b>Choose</b><span>A Set symbol for this card only</span></button>
+          <button type="button" class="menu-item" data-act="upload"><b>Upload</b><span>An image of your own, for this card only</span></button>
+          <button type="button" class="menu-item" data-act="default" hidden><b>Use default</b><span class="default-line">Show the Default symbol</span></button>
+        </div>
+        <input type="file" accept="image/*" hidden>
+      </div>
     </div>
   </dialog>
 

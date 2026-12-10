@@ -416,8 +416,22 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .lib-table .c-pt { min-width: 56px; } .lib-table .c-template { min-width: 118px; } .lib-table .c-rarity { min-width: 112px; }
 #holoStampField.off { visibility: hidden; } /* keeps its grid cell: the collector fields stay put */ .lib-table .c-holoStamp { min-width: 128px; }
 .lib-table .c-number, .lib-table .c-year { min-width: 66px; } .lib-table .c-set { min-width: 104px; }
-.cell-set { display: flex; align-items: center; gap: 4px; } .cell-set input { flex: 1; min-width: 0; }
-.cell-sym { width: 16px; height: 16px; flex: none; object-fit: contain; } .cell-sym.off { visibility: hidden; } .lib-table .c-language { min-width: 54px; }
+/* the Set code cell: the editor's Set code box sized for a row (as tall as a text cell, and like one only outlined on
+   hover and focus): the Set symbol slot, then the code */
+.lib-table .set-code-box { gap: 2px; padding-left: 2px; background: transparent; border-color: transparent; border-radius: 5px; }
+.lib-table .set-code-box:hover { border-color: var(--line); }
+.lib-table .set-code-box:focus-within { border-color: var(--accent); background: #15161a; box-shadow: none; }
+.lib-table .set-code-box input:not([type=checkbox]) { flex: 1; border: 0; background: transparent; padding-left: 3px; }
+.lib-table .set-code-box .set-slot { width: 22px; height: 22px; }
+.lib-table .set-code-box .set-slot img { width: 18px; height: 18px; }
+.lib-table .c-language { min-width: 54px; }
+/* the Own symbol cell: the editor's control sized for a row (as tall as a text cell, and like one only outlined on
+   hover and focus); a long name is cut off, it doesn't widen the column */
+.lib-table .c-ownSymbol { width: 150px; min-width: 150px; max-width: 150px; }
+.lib-table .own-symbol { width: 100%; height: calc(1.45em + 10px); gap: 4px; padding: 0 7px 0 2px; background: transparent; border-color: transparent; border-radius: 5px; font-size: 13px; }
+.lib-table .own-symbol:hover { border-color: var(--line); }
+.lib-table .own-symbol img { width: 18px; height: 18px; margin-left: 2px; }
+.lib-table .own-symbol .own-lock { width: 12px; height: 12px; }
 .lib-table .c-artist { min-width: 130px; } .lib-table .c-note, .lib-table .c-copyright { min-width: 140px; }
 .lib-table tr.footer-off :is(.c-rarity, .c-number, .c-set, .c-language, .c-artist, .c-year, .c-note, .c-copyright) > * { opacity: .45; }
 .lib-table .c-art, .lib-table .c-when { white-space: nowrap; padding: 7px 6px; color: var(--muted); font-size: 12px; }

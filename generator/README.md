@@ -46,8 +46,9 @@ npm run db -- help      # look into / change studio.db: cards, art, raw SQL (dev
   preview, and pinch / ⌘-scroll on it to zoom. Uncovered edges are reported (filled from the original card when
   the art is matched to one). Reset returns to 100% with no offset.
 - **Table** in Cards (next to Grid): every saved card as a row of data, no images: name, mana, type, rules text, flavor,
-  P/T, frame, collector fields, art status, last change. Click a cell to edit it; Enter or leaving the cell saves
-  that card at once, and its image is re-rendered in the background (Shift+Enter: new line in rules and flavor, Esc: undo). Click a header to sort; the filter box
+  P/T, frame, collector fields, Own symbol, art status, last change. Click a cell to edit it; Enter or leaving the cell saves
+  that card at once, and its image is re-rendered in the background (Shift+Enter: new line in rules and flavor, Esc: undo). Each Set code cell has the Set symbol slot on its left, and the Own symbol cell is the editor's control: picking
+  Choose, Upload or Use default in its menu saves the card at once, like a cell. Click a header to sort; the filter box
   searches all text (it also filters the Grid). Row checkboxes (Shift-click for a range) feed the same Edit… / Download /
   Delete bar; the eye icon next to the checkbox opens a card in the editor. **Columns** picks which columns the table shows.
   **Export CSV** downloads every card's data (id, name, mana, type, rules, flavor, P/T, frame, rarity, number, set,
@@ -110,7 +111,7 @@ npm run db -- help      # look into / change studio.db: cards, art, raw SQL (dev
   special; an uploaded design without a special variant uses its mythic one), so changing the rarity changes the symbol's color. **Upload** uses your own image as it
   is; **Use default** goes back to the default symbol (the star, or the one picked under **Default symbol…** in the
   settings menu). Bulk edit has the same control and choices, for every selected card; its menu also says how many of them are
-  in sets with an Assigned symbol. The slot on the left of the Set code box (in the editor and in bulk edit, for the typed
+  in sets with an Assigned symbol. The Table view in Cards has the same control in its Own symbol column, for each card. The slot on the left of the Set code box (in the editor, in bulk edit and in the Table's Set code cells, for the typed
   code; in Cards, inside the Set dropdown's box, for the picked set) assigns a symbol to the whole set: every card of the set shows it, tokens included, and the
   card's Own symbol is locked (dimmed, with a lock; its menu says why) until the assignment is removed. Cards whose image then shows an old symbol are
   re-rendered in the background. To add a set of designs, put

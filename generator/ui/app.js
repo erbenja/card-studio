@@ -5,7 +5,7 @@ import { textHelpHtml, textHelpText, TEXT_HELP_EXAMPLE } from './text-help.js';
 import { cardStats, compareManaCosts, setCode, isToken, COLORS } from './card-stats.js';
 import { cardSymbol, setKey } from './domain/card-symbol.js';
 import './set-select.js';
-import { ownSymbolControl } from './own-symbol.js';
+import { ownSymbolControl, ownSymbolButton, ownSymbolRows, showOwnSymbolButton } from './own-symbol.js';
 import { attachSuggestions } from './suggest-list.js';
 import { createTips } from './tips.js';
 
@@ -39,11 +39,12 @@ const status = (html, kind = '') => { const s = $('#status'); s.innerHTML = html
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const slug = (s) => (s || 'card').trim().replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '') || 'card';
 /** Places a popover menu under its button each time it opens (above it when there is no room below): right-aligned with
- *  the button, or left-aligned (kept on screen). */
+ *  the button, or left-aligned (kept on screen). `button`: a selector, or a function giving the button (a menu shared by
+ *  many buttons). */
 function placeMenuUnder(menu, button, align = 'right') {
   $(menu).addEventListener('toggle', (e) => {
     if (e.newState !== 'open') return;
-    const r = $(button).getBoundingClientRect(), m = $(menu);
+    const r = (typeof button === 'function' ? button() : $(button)).getBoundingClientRect(), m = $(menu);
     const below = r.bottom + 6, above = r.top - 6 - m.offsetHeight;
     m.style.top = `${below + m.offsetHeight > innerHeight - 8 && above >= 8 ? above : below}px`;
     m.style.left = `${Math.max(8, align === 'right' ? r.right - m.offsetWidth : Math.min(r.left, innerWidth - m.offsetWidth - 8))}px`;
@@ -651,8 +652,8 @@ const presetUrl = (id, rarity) => { const d = symbolDesign(id), v = RARITY_VARIA
 const shownSymbol = (card) => cardSymbol(card, { assigned: assignedSymbols, defaultSymbol, exists: (id) => !!symbolDesign(id) });
 /** The Set symbol assigned to Set `code` (one that still exists), or null. */
 const assignedTo = (code) => { const k = setKey(code), id = k && assignedSymbols[k]; return id && symbolDesign(id) ? symbolDesign(id) : null; };
-/** A Set's icon: its Assigned symbol in the rare variant (the Table: in the row's card rarity), or null (no icon) when it has none. */
-const setIconUrl = (code, rarity = 'R') => { const d = assignedTo(code); return d ? presetUrl(d.id, rarity) : null; };
+/** A Set's icon: its Assigned symbol in the rare variant, or null (no icon) when it has none. */
+const setIconUrl = (code) => { const d = assignedTo(code); return d ? presetUrl(d.id, 'R') : null; };
 /** Thumbnail URL and label for a card's own set symbol choice ({preset, id}) at a rarity. */
 function symbolView({ preset, id }, rarity) {
   if (preset && symbolDesign(preset)) return { url: presetUrl(preset, rarity), label: symbolDesign(preset).title };
@@ -711,22 +712,26 @@ function showSetSlot(b, code, noSetTitle) {
   b.title = setSymbolTitle(set, d, noSetTitle);
   b.setAttribute('aria-label', d ? `Set symbol: ${d.title}` : 'Set symbol: none');
 }
+/** What card `c`'s Own symbol control shows (the editor, the Table): its own choice, in its rarity, also while its Set
+ *  has an Assigned symbol (the Set symbol slot beside it shows that one). The choice can only be changed while the Set
+ *  has none (GLOSSARY.md: Assigned symbol): the control dims and the menu's items lock, under a note. */
+function ownSymbolView(c) {
+  const shown = shownSymbol({ ...c, footerOn: true }), locked = !!shown.assignedTo;
+  const v = symbolView({ preset: c.setSymbolPreset, id: c.setSymbolId }, c.footer?.rarity), instead = `set ${shown.assignedTo}'s Assigned symbol is shown instead`;
+  return { url: v.url, label: v.label, locked,
+    title: locked ? `Locked: ${instead}. This card's Own symbol: ${v.label}` : `This card's Own symbol: shown when its Set has no Assigned symbol. Now: ${v.label}`,
+    note: locked ? `${instead[0].toUpperCase()}${instead.slice(1)}. Click the symbol beside the Set code to change it. This card's Own symbol (${v.label}) comes back when it's removed.` : '',
+    canDefault: !!(c.setSymbolPreset || c.setSymbolId), defaultLine: `Show the Default symbol (now: ${defaultTitle()})` };
+}
 function updateFooterUI() {
   const c = state.card;
   $('#footerFields').classList.toggle('disabled', !c.footerOn);
   if (/^[RM]$/.test(c.footer?.rarity || '') && c.footerOn !== false) tips.hint('holo-stamp', '#holoStampField', 'Holo stamp', 'Rare and mythic cards get a foil stamp under the text box: blank, with the foil design, or none.');
   $('#holoStampField').classList.toggle('off', !/^[RM]$/.test(c.footer?.rarity || '')); // only rare and mythic cards have the stamp; its place stays, so the fields don't jump
-  // the Own symbol control shows the card's own choice, also while its Set has an Assigned symbol: the slot beside it
-  // shows that one. The choice can only be changed while the Set has none (GLOSSARY.md: Assigned symbol): the control
-  // dims and the menu's items lock, under a note.
-  const shown = shownSymbol({ ...c, footerOn: true }), locked = !!shown.assignedTo;
-  const v = symbolView({ preset: c.setSymbolPreset, id: c.setSymbolId }, c.footer?.rarity), instead = `set ${shown.assignedTo}'s Assigned symbol is shown instead`;
-  editorOwnSymbol.show({ url: v.url, label: v.label, locked,
-    title: locked ? `Locked: ${instead}. This card's Own symbol: ${v.label}` : `This card's Own symbol: shown when its Set has no Assigned symbol. Now: ${v.label}`,
-    note: locked ? `${instead[0].toUpperCase()}${instead.slice(1)}. Click the symbol beside the Set code to change it. This card's Own symbol (${v.label}) comes back when it's removed.` : '',
-    canDefault: !!(c.setSymbolPreset || c.setSymbolId), defaultLine: `Show the Default symbol (now: ${defaultTitle()})` });
+  const own = ownSymbolView(c), locked = own.locked;
+  editorOwnSymbol.show(own);
   if (locked) {
-    tips.hint('assigned-symbol', '#btnSetSymbol', 'Assigned symbol', `Every card of set ${esc(shown.assignedTo)} shows this symbol. Click it to change or remove it for the whole set.`);
+    tips.hint('assigned-symbol', '#btnSetSymbol', 'Assigned symbol', `Every card of set ${esc(setCode(c))} shows this symbol. Click it to change or remove it for the whole set.`);
   }
   showSetSlot($('#btnSetSymbol'), $('#fieldSet').value);
   // not while the code is being typed: a tip takes the focus. The field's change event (on leaving it) shows it then.
@@ -1217,13 +1222,14 @@ let libSort = { key: 'updated', dir: -1 };
 const HOLO_STAMPS = [['blank', 'Blank'], ['design', 'With design'], ['none', 'None']];
 const RARITIES = [['C', 'Common'], ['U', 'Uncommon'], ['R', 'Rare'], ['M', 'Mythic'], ['S', 'Special']];
 const FRAMES = [['regular', 'Regular'], ['borderless', 'Borderless'], ['token', 'Token'], ['token-full', 'Token, full art'], ['token-borderless', 'Token, borderless']];
-const TABLE_KEYS = ['name', 'mana', 'type', 'oracle', 'flavor', 'pt', 'template', 'footer.rarity', 'holoStamp', 'footer.number', 'footer.set',
+const TABLE_KEYS = ['name', 'mana', 'type', 'oracle', 'flavor', 'pt', 'template', 'footer.rarity', 'holoStamp', 'footer.number', 'footer.set', 'ownSymbol',
   'footer.language', 'footer.artist', 'footer.year', 'footer.note', 'footer.copyright'];
 const artState = (c) => (c.needsArt ? 'missing' : c.artId ? 'yes' : 'none');
 /** A table cell's value as shown: selects show the default the renderer uses for an empty value. */
 const cellValue = (c, key) => (key === 'template' ? c.template || 'regular' : key === 'footer.rarity' ? c.footer?.rarity || 'C'
   : key === 'holoStamp' ? (HOLO_STAMPS.some(([v]) => v === c.holoStamp) ? c.holoStamp : 'blank')
-  : key === 'art' ? artState(c) : String(getPath(c, key) ?? ''));
+  : key === 'art' ? artState(c) : key === 'ownSymbol' ? symbolView({ preset: c.setSymbolPreset, id: c.setSymbolId }, 'C').label
+  : String(getPath(c, key) ?? ''));
 /** The cards filtered by the search text and the set ('*' all, '' cards without a set code), in the library's sort order. */
 function shownCards(search = $('#libSearch').value, set = $('#libSet').value) {
   const q = search.trim().toLowerCase();
@@ -1252,7 +1258,8 @@ function fillSets(sel) {
 function refreshSetSymbols() {
   updateLibSetSymbol();
   if (bulkDlg.open) updateBulk(); // its Set code slot, and how many selected cards are in sets with an Assigned symbol
-  for (const el of $('#libRows').querySelectorAll('input[data-k="footer.set"]')) setCellIcon(el);
+  for (const el of $('#libRows').querySelectorAll('input[data-k="footer.set"]')) showCellSlot(el);
+  for (const tr of $('#libRows').querySelectorAll('tr[data-id]')) showRowOwnSymbol(tr.dataset.id); // locked or not
   if (!libCards.length) return;
   fillSets($('#libSet')); fillSets($('#printSet'));
   if (lib.open && libView === 'overview') renderOverview();
@@ -1326,7 +1333,7 @@ function renderLib() {
   updateLibSetSymbol();
   $('#libSortSel').hidden = table || overview; // the table sorts by its column headers; order doesn't matter in the Overview
   if (overview) tips.hint('overview', '#libSet', 'Statistics of your cards', 'Pick a set, filter or select cards: the Overview counts them by card color, mana curve, card type and rarity.');
-  if (table) tips.hint('table-view', '#libTable thead th.c-name', 'Edit cards in place', 'Click a cell to change it; Enter saves the card, and its image is re-rendered in the background. <b>Columns</b> picks what is shown, the <b>CSV</b> menu exports and imports spreadsheets.');
+  if (table) tips.hint('table-view', '#libTable thead th.c-name', 'Edit cards in place', 'Click a cell to change it; Enter saves the card, and its image is re-rendered in the background. The slot in a Set code cell gives the Set a symbol; the <b>Own symbol</b> column is each card\'s own. <b>Columns</b> picks what is shown, the <b>CSV</b> menu exports and imports spreadsheets.');
   const sortVal = `${libSort.key}:${libSort.dir}`;
   if ([...$('#libSortSel').options].some((o) => o.value === sortVal)) $('#libSortSel').value = sortVal;
   $('#libGrid').hidden = libView !== 'grid'; $('#libOverview').hidden = !overview; $('#libTableWrap').hidden = $('#libTableNew').hidden = !table;
@@ -1339,6 +1346,7 @@ function renderLib() {
     // New card (and an unsaved draft) above the table, where it stays while the rows scroll
     $('#libTableNew').innerHTML = `<button type="button" class="btn small" data-new><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>New card</button>${draft ? `<button type="button" class="btn small ghost" data-continue>Continue “${esc(draft)}” (not saved)</button>` : ''}`;
     $('#libRows').innerHTML = (cards.length ? cards.map(tableRow).join('') : `<tr><td colspan="20" class="lib-empty">${empty}</td></tr>`);
+    for (const el of $('#libRows').querySelectorAll('input[data-k="footer.set"]')) showCellSlot(el);
     requestAnimationFrame(() => $('#libTable').style.setProperty('--sticky-open', `${$('#libTable th.c-check').offsetWidth}px`)); // the open column sticks right after the checkbox
   } else {
     $('#libGrid').innerHTML = `<div class="lib-new" role="button" tabindex="0" data-new><span class="blank"><span class="plus">+</span></span><span class="name">New card</span><span class="when">${randomNew ? 'Start with random values' : 'Start from a blank card'}</span></div>`
@@ -1361,21 +1369,16 @@ function tableCell(c, key) {
   if (key === 'template') return `<select ${k}>${options(FRAMES, v)}</select>`;
   if (key === 'footer.rarity') return `<select ${k}>${options(RARITIES, v)}</select>`;
   if (key === 'holoStamp') return `<select ${k} title="Shown on rare and mythic cards">${options(HOLO_STAMPS, v)}</select>`;
+  if (key === 'ownSymbol') return ownSymbolButton(ownSymbolView(c), 'libOwnSymbolMenu'); // the editor's control
   if (key === 'oracle' || key === 'flavor') return `<textarea ${k} rows="1" spellcheck="false">${esc(v)}</textarea>`;
   const ph = { name: 'Untitled', 'footer.language': 'EN', 'footer.year': String(new Date().getFullYear()) }[key] || '';
   const input = `<input ${k} size="1" value="${esc(v)}" placeholder="${ph}" spellcheck="false">`;
-  if (key === 'footer.set') { const u = setIconUrl(v, c.footer?.rarity || 'C'); return `<span class="cell-set"><img class="cell-sym${u ? '' : ' off'}" alt=""${u ? ` src="${esc(u)}"` : ''}>${input}</span>`; }
+  // the editor's Set code box: the Set symbol slot (drawn by showCellSlot once the row is in the page), then the code
+  if (key === 'footer.set') return `<span class="set-code-box"><button type="button" class="set-slot empty" aria-label="Set symbol: none"><img class="off" alt="" width="18" height="18"></button>${input}</span>`;
   return input;
 }
-/** The Set icon before a Table Set code cell: the Assigned symbol of the code it holds, in the row's rarity (none: an
- *  empty slot), as the card shows it. */
-function setCellIcon(input) {
-  const rarity = input.closest('tr')?.querySelector('[data-k="footer.rarity"]')?.value || 'C';
-  const img = input.parentElement?.querySelector('.cell-sym'), u = setIconUrl(input.value, rarity);
-  if (!img) return;
-  img.classList.toggle('off', !u);
-  if (u) img.src = u;
-}
+/** The Set symbol slot of a Table Set code cell: the Assigned symbol of the code the cell holds (typed or saved). */
+const showCellSlot = (input) => showSetSlot(input.previousElementSibling, input.value);
 const ART_BADGE = { yes: '<span class="badge ok" title="Has art">Art</span>', missing: '<span class="badge" title="Opened from a card image; its original art is not in the art library yet">Missing</span>', none: '<span class="muted">—</span>' };
 const tableRow = (c) => `
   <tr data-id="${c.id}" class="${c.footerOn ? '' : 'footer-off'}">
@@ -1573,7 +1576,20 @@ async function commitCell(el) {
   const footer = key.startsWith('footer.'), wasOn = c.footerOn, old = getPath(c, key);
   setPath(c, key, value);
   if (footer) { c.footerOn = true; el.closest('tr').classList.remove('footer-off'); }
-  const patch = footer ? { footer: { [key.slice(7)]: value } } : { [key]: value };
+  showRowOwnSymbol(id); // a new rarity: its thumbnail follows; a new Set code: the lock follows
+  await saveRow(c, footer ? { footer: { [key.slice(7)]: value } } : { [key]: value }, () => {
+    setPath(c, key, old); if (footer) c.footerOn = wasOn;
+    const cell = rowEl(id)?.querySelector(`[data-k="${key}"]`);
+    if (cell && document.activeElement !== cell) { cell.value = cellValue(c, key); if (key === 'footer.set') showCellSlot(cell); }
+  });
+}
+/**
+ * Save `patch` to card `c` from its Table row (a cell, the Own symbol control): after the card's earlier edits, with the
+ * row's saving / saved / error state, then the background re-render, the card's tags and the editor's copy. `c` already
+ * shows the change; on failure `undo()` puts it back, the row is redrawn and a toast says why.
+ */
+async function saveRow(c, patch, undo) {
+  const id = c.id;
   rowPending.set(id, (rowPending.get(id) || 0) + 1);
   rowState(id, '<span class="spin"></span>', '', 'Saving…');
   const run = (rowChains.get(id) || Promise.resolve()).then(() =>
@@ -1584,9 +1600,8 @@ async function commitCell(el) {
   const left = rowPending.get(id) - 1;
   if (left) rowPending.set(id, left); else rowPending.delete(id);
   if (failed) {
-    setPath(c, key, old); if (footer) c.footerOn = wasOn;
-    const cell = rowEl(id)?.querySelector(`[data-k="${key}"]`);
-    if (cell && document.activeElement !== cell) cell.value = cellValue(c, key);
+    undo();
+    showRowOwnSymbol(id);
     rowState(id, '!', 'error', failed.message);
     return toast(`Couldn't save “${c.name || 'Untitled'}”: ${failed.message}`, 'error');
   }
@@ -1598,6 +1613,40 @@ async function commitCell(el) {
   watchRerender();
   refreshEditor([id]);
 }
+/** Redraw the Own symbol control of card `id`'s Table row from the card. */
+function showRowOwnSymbol(id) {
+  const btn = rowEl(id)?.querySelector('.c-ownSymbol .own-symbol'), c = libCards.find((x) => x.id === id);
+  if (btn && c) showOwnSymbolButton(btn, ownSymbolView(c));
+}
+// A row's Own symbol control: one menu for every row (index.html), filled for the row whose control was clicked. An
+// item picked saves the card at once, like a cell edit. Choosing a design turns collector info on, as in the editor.
+const rowCard = (btn) => libCards.find((x) => x.id === btn?.closest('tr')?.dataset.id);
+function saveOwnSymbol(btn, choice) {
+  const c = rowCard(btn);
+  if (!c) return;
+  const old = { setSymbolPreset: c.setSymbolPreset, setSymbolId: c.setSymbolId, footerOn: c.footerOn };
+  const turnOn = !!choice.setSymbolPreset && c.footerOn === false;
+  Object.assign(c, { setSymbolPreset: choice.setSymbolPreset || null, setSymbolId: choice.setSymbolId || null });
+  if (turnOn) { c.footerOn = true; rowEl(c.id)?.classList.remove('footer-off'); }
+  showRowOwnSymbol(c.id);
+  // the patch API turns collector info on with any collector field: the Set code, as it is
+  const patch = choice.setSymbolPreset ? { setSymbolPreset: choice.setSymbolPreset, ...(turnOn ? { footer: { set: c.footer?.set ?? '' } } : {}) } : { setSymbolId: choice.setSymbolId || null };
+  return saveRow(c, patch, () => { Object.assign(c, old); if (turnOn) rowEl(c.id)?.classList.add('footer-off'); });
+}
+const libOwnSymbol = ownSymbolRows($('#libRows'), $('#libOwnSymbolField'), {
+  view: (btn) => ownSymbolView(rowCard(btn)),
+  async choose(btn) {
+    const c = rowCard(btn);
+    const id = c ? await pickSymbol(c.setSymbolPreset) : undefined;
+    if (id !== undefined) saveOwnSymbol(btn, { setSymbolPreset: id || null }); // '': Use default
+  },
+  async upload(btn, f) {
+    try { const { id } = await upload(f); saveOwnSymbol(btn, { setSymbolId: id }); }
+    catch (err) { toast(`Symbol upload failed: ${err.message}`, 'error'); }
+  },
+  useDefault: (btn) => saveOwnSymbol(btn, {}),
+});
+placeMenuUnder('#libOwnSymbolMenu', () => libOwnSymbol.button(), 'left');
 const libRows = $('#libRows');
 // rules and flavor are one line in the table; the cell being edited grows to show all of its text
 const fitArea = (el) => { el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight + 2, 240)}px`; };
@@ -1611,11 +1660,19 @@ libRows.addEventListener('focusin', (e) => {
 });
 libRows.addEventListener('input', (e) => { if (e.target.tagName === 'TEXTAREA') fitArea(e.target); });
 libRows.addEventListener('focusout', (e) => { if (e.target.tagName === 'TEXTAREA') { e.target.style.height = ''; e.target.scrollTop = 0; } });
-libRows.addEventListener('change', (e) => { if (e.target.dataset.k) commitCell(e.target); });
-libRows.addEventListener('input', (e) => { if (e.target.dataset.k === 'footer.set') setCellIcon(e.target); });
-libRows.addEventListener('change', (e) => { // a new rarity: the Set icon takes its color
-  const set = e.target.dataset.k === 'footer.rarity' && e.target.closest('tr')?.querySelector('input[data-k="footer.set"]');
-  if (set) setCellIcon(set);
+libRows.addEventListener('change', (e) => { if (e.target.dataset.k && !e.target.dataset.hold) commitCell(e.target); });
+// a cell left after the Set symbol picker held it: saved now (its change event already went by)
+libRows.addEventListener('focusout', (e) => { if (e.target.dataset.k && !e.target.dataset.hold && e.target.tagName === 'INPUT') commitCell(e.target); });
+libRows.addEventListener('input', (e) => { if (e.target.dataset.k === 'footer.set') showCellSlot(e.target); });
+// The Set symbol slot in a Set code cell assigns, changes or removes the Assigned symbol of the code the cell holds, typed
+// or saved. That isn't an edit of the card: the click doesn't take the focus from the code, and the cell doesn't save
+// while the picker has the focus (it saves when it is left after the picker closes, as usual).
+libRows.addEventListener('mousedown', (e) => { if (e.target.closest('.set-slot')) e.preventDefault(); });
+libRows.addEventListener('click', async (e) => {
+  const input = e.target.closest('.set-slot')?.nextElementSibling;
+  if (!input) return;
+  input.dataset.hold = '1';
+  try { await changeAssignment(input.value); } finally { delete input.dataset.hold; }
 });
 libRows.addEventListener('keydown', (e) => {
   const el = e.target;
@@ -1624,6 +1681,7 @@ libRows.addEventListener('keydown', (e) => {
     e.preventDefault(); e.stopPropagation();
     const c = libCards.find((x) => x.id === el.closest('tr').dataset.id);
     if (c) el.value = cellValue(c, el.dataset.k);
+    if (el.dataset.k === 'footer.set') showCellSlot(el);
     el.blur();
   } else if (e.key === 'Enter' && el.tagName !== 'SELECT' && !(el.tagName === 'TEXTAREA' && e.shiftKey)) { e.preventDefault(); el.blur(); }
 });

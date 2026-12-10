@@ -13,6 +13,10 @@
   **Set symbol** button. In bulk **Edit**, the **Set code** box has the slot for the typed set, and **Own symbol** is
   one control whose menu has **Choose**, **Upload** and **Use default**, plus the note on cards in sets with an
   Assigned symbol.
+- Card library, Table view: each **Set code** cell is the editor's Set code box, with the slot on its left to assign,
+  change or remove the set's **Assigned symbol** (shown in its rare variant, as everywhere else). A new **Own symbol**
+  column holds the editor's control: **Choose**, **Upload** and **Use default** save the card at once, like a cell, and
+  it is locked while the card's set has an Assigned symbol.
 
 ### Fixed
 - Card library and Print: the **Set** dropdown is the same height as the fields beside it, with its text centered on
