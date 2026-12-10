@@ -696,19 +696,19 @@ async function changeDefaultSymbol() {
   refreshSetSymbols(); updateFooterUI();
   if (id !== undefined && (id || null) !== defaultSymbol) await setDefaultSymbol(id || null);
 }
-const setSymbolTitle = (set, d, none = 'Type a Set code first: then you can assign a Set symbol to the set') => !set ? none
+const setSymbolTitle = (set, d, noSetTitle = 'Type a Set code first: then you can assign a Set symbol to the set') => !set ? noSetTitle
   : d ? `Set ${set}'s assigned symbol: ${d.title}. Every card of the set shows it. Click to change or remove it.`
   : `Assign a Set symbol to set ${set}: every card of the set shows it, tokens included`;
 /** A Set symbol slot, inside a Set code box (the editor, bulk Edit) or the Card library's Set box: the Assigned symbol
- *  of Set `code` in its rare variant, or an empty slot (dashed outline). Disabled without a code; `none` is then its
- *  tooltip. A click on it calls changeAssignment(code). */
-function showSetSlot(b, code, none) {
+ *  of Set `code` in its rare variant, or an empty slot (dashed outline). Disabled without a code; `noSetTitle` is then
+ *  its tooltip. A click on it calls changeAssignment(code). */
+function showSetSlot(b, code, noSetTitle) {
   const set = setKey(code), d = assignedTo(set), img = b.querySelector('img');
   img.classList.toggle('off', !d);
   if (d) img.src = presetUrl(d.id, 'R');
   b.classList.toggle('empty', !d);
   b.disabled = !set;
-  b.title = setSymbolTitle(set, d, none);
+  b.title = setSymbolTitle(set, d, noSetTitle);
   b.setAttribute('aria-label', d ? `Set symbol: ${d.title}` : 'Set symbol: none');
 }
 function updateFooterUI() {
@@ -720,11 +720,10 @@ function updateFooterUI() {
   // shows that one. The choice can only be changed while the Set has none (GLOSSARY.md: Assigned symbol): the control
   // dims and the menu's items lock, under a note.
   const shown = shownSymbol({ ...c, footerOn: true }), locked = !!shown.assignedTo;
-  const v = symbolView({ preset: c.setSymbolPreset, id: c.setSymbolId }, c.footer?.rarity);
+  const v = symbolView({ preset: c.setSymbolPreset, id: c.setSymbolId }, c.footer?.rarity), instead = `set ${shown.assignedTo}'s Assigned symbol is shown instead`;
   editorOwnSymbol.show({ url: v.url, label: v.label, locked,
-    title: locked ? `Locked: set ${shown.assignedTo}'s Assigned symbol is shown instead. This card's Own symbol: ${v.label}`
-      : `This card's Own symbol: shown when its Set has no Assigned symbol. Now: ${v.label}`,
-    note: locked ? `Set ${shown.assignedTo}'s Assigned symbol is shown instead. Click the symbol beside the Set code to change it. This card's Own symbol (${v.label}) comes back when it's removed.` : '',
+    title: locked ? `Locked: ${instead}. This card's Own symbol: ${v.label}` : `This card's Own symbol: shown when its Set has no Assigned symbol. Now: ${v.label}`,
+    note: locked ? `${instead[0].toUpperCase()}${instead.slice(1)}. Click the symbol beside the Set code to change it. This card's Own symbol (${v.label}) comes back when it's removed.` : '',
     canDefault: !!(c.setSymbolPreset || c.setSymbolId), defaultLine: `Show the Default symbol (now: ${defaultTitle()})` });
   if (locked) {
     tips.hint('assigned-symbol', '#btnSetSymbol', 'Assigned symbol', `Every card of set ${esc(shown.assignedTo)} shows this symbol. Click it to change or remove it for the whole set.`);
@@ -1249,7 +1248,7 @@ function fillSets(sel) {
     ...sets.map((k) => ({ value: k, label: k, count: counts.get(k), img: setIconUrl(k) })),
     ...(counts.get('') ? [{ value: '', label: 'No set code', count: counts.get('') }] : [])]);
 }
-/** Redraw the Sets' icons (Set dropdowns, Overview, Table, Set symbol button) after the Set symbols or an Assigned symbol changed. */
+/** Redraw the Sets' icons (Set dropdowns, Overview, Table, Set symbol slots) after the Set symbols or an Assigned symbol changed. */
 function refreshSetSymbols() {
   updateLibSetSymbol();
   if (bulkDlg.open) updateBulk(); // its Set code slot, and how many selected cards are in sets with an Assigned symbol
@@ -1483,7 +1482,7 @@ $('#libSet').anchor = $('#libSetBox');
 const oneSet = () => { const set = $('#libSet').value; return set === '*' ? '' : set; };
 function updateLibSetSymbol() {
   const set = oneSet();
-  if (set && lib.open) tips.hint('set-symbol', '#btnLibSetSymbol', 'A symbol for this set', 'Click this slot to assign a Set symbol to the set: every card of the set shows it, tokens included, until you remove it.');
+  if (set && lib.open) tips.hint('lib-set-slot', '#btnLibSetSymbol', 'A symbol for this set', 'Click this slot to assign a Set symbol to the set: every card of the set shows it, tokens included, until you remove it.');
   showSetSlot($('#btnLibSetSymbol'), set, 'Pick one set to assign it a Set symbol');
 }
 $('#btnLibSetSymbol').addEventListener('click', () => { if (oneSet()) changeAssignment(oneSet()); });
