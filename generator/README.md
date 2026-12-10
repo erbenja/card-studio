@@ -109,8 +109,9 @@ npm run db -- help      # look into / change studio.db: cards, art, raw SQL (dev
   and 6 Studio designs drawn from the app itself); a card keeps the design and is drawn in the variant of its own rarity (common, uncommon, rare, mythic,
   special; an uploaded design without a special variant uses its mythic one), so changing the rarity changes the symbol's color. **Upload** uses your own image as it
   is; **Use default** goes back to the default symbol (the star, or the one picked under **Default symbol…** in the
-  settings menu). Bulk edit has the same choices. The slot on the left of the Set code box (and the **Set symbol** button beside
-  the Set dropdown in Cards) assigns a symbol to the whole set: every card of the set shows it, tokens included, and the
+  settings menu). Bulk edit has the same control and choices, for every selected card; its menu also says how many of them are
+  in sets with an Assigned symbol. The slot on the left of the Set code box (in the editor and in bulk edit, for the typed
+  code; in Cards, inside the Set dropdown's box, for the picked set) assigns a symbol to the whole set: every card of the set shows it, tokens included, and the
   card's Own symbol is locked (dimmed, with a lock; its menu says why) until the assignment is removed. Cards whose image then shows an old symbol are
   re-rendered in the background. To add a set of designs, put
   `<design>-common|uncommon|rare|mythic|special.svg` files in `set-symbols/<set>/` (optional `options.json` for titles);

@@ -5,6 +5,7 @@ import { textHelpHtml, textHelpText, TEXT_HELP_EXAMPLE } from './text-help.js';
 import { cardStats, compareManaCosts, setCode, isToken, COLORS } from './card-stats.js';
 import { cardSymbol, setKey } from './domain/card-symbol.js';
 import './set-select.js';
+import { ownSymbolControl } from './own-symbol.js';
 import { attachSuggestions } from './suggest-list.js';
 import { createTips } from './tips.js';
 
@@ -695,28 +696,19 @@ async function changeDefaultSymbol() {
   refreshSetSymbols(); updateFooterUI();
   if (id !== undefined && (id || null) !== defaultSymbol) await setDefaultSymbol(id || null);
 }
-/** The Card library's Set symbol button beside the Set dropdown, for Set `code`: the Assigned symbol in its rare variant,
- *  or an empty slot and "Assign symbol". Hidden without a Set. */
-function showSetSymbolButton(b, code) {
-  const set = setKey(code), d = assignedTo(set);
-  const img = b.querySelector('img'), [has, none] = b.querySelectorAll('span');
-  img.classList.toggle('off', !d); // no icon without an assignment; its place stays
-  if (d) img.src = presetUrl(d.id, 'R');
-  has.classList.toggle('off', !d); none.classList.toggle('off', !!d);
-  b.title = setSymbolTitle(set, d);
-}
-const setSymbolTitle = (set, d) => !set ? 'Type a Set code first: then you can assign a Set symbol to the set'
+const setSymbolTitle = (set, d, none = 'Type a Set code first: then you can assign a Set symbol to the set') => !set ? none
   : d ? `Set ${set}'s assigned symbol: ${d.title}. Every card of the set shows it. Click to change or remove it.`
   : `Assign a Set symbol to set ${set}: every card of the set shows it, tokens included`;
-/** The editor's Set symbol slot, inside the Set code box: the Assigned symbol of Set `code` in its rare variant, or an
- *  empty slot (dashed outline). Disabled without a code. */
-function showSetSlot(b, code) {
+/** A Set symbol slot, inside a Set code box (the editor, bulk Edit) or the Card library's Set box: the Assigned symbol
+ *  of Set `code` in its rare variant, or an empty slot (dashed outline). Disabled without a code; `none` is then its
+ *  tooltip. A click on it calls changeAssignment(code). */
+function showSetSlot(b, code, none) {
   const set = setKey(code), d = assignedTo(set), img = b.querySelector('img');
   img.classList.toggle('off', !d);
   if (d) img.src = presetUrl(d.id, 'R');
   b.classList.toggle('empty', !d);
   b.disabled = !set;
-  b.title = setSymbolTitle(set, d);
+  b.title = setSymbolTitle(set, d, none);
   b.setAttribute('aria-label', d ? `Set symbol: ${d.title}` : 'Set symbol: none');
 }
 function updateFooterUI() {
@@ -728,18 +720,13 @@ function updateFooterUI() {
   // shows that one. The choice can only be changed while the Set has none (GLOSSARY.md: Assigned symbol): the control
   // dims and the menu's items lock, under a note.
   const shown = shownSymbol({ ...c, footerOn: true }), locked = !!shown.assignedTo;
-  const v = symbolView({ preset: c.setSymbolPreset, id: c.setSymbolId }, c.footer?.rarity), own = $('#btnOwnSymbol');
-  $('#symbolThumb').src = v.url;
-  $('#symbolName').textContent = v.label;
-  own.classList.toggle('locked', locked);
-  $('#ownLock').classList.toggle('off', !locked);
-  own.title = locked ? `Locked: set ${shown.assignedTo}'s Assigned symbol is shown instead. This card's Own symbol: ${v.label}`
-    : `This card's Own symbol: shown when its Set has no Assigned symbol. Now: ${v.label}`;
-  own.setAttribute('aria-label', `Own symbol: ${v.label}${locked ? ', locked' : ''}`);
-  for (const b of $('#ownSymbolMenu').querySelectorAll('.menu-item')) b.disabled = locked;
-  $('#symbolLockNote').hidden = !locked;
+  const v = symbolView({ preset: c.setSymbolPreset, id: c.setSymbolId }, c.footer?.rarity);
+  editorOwnSymbol.show({ url: v.url, label: v.label, locked,
+    title: locked ? `Locked: set ${shown.assignedTo}'s Assigned symbol is shown instead. This card's Own symbol: ${v.label}`
+      : `This card's Own symbol: shown when its Set has no Assigned symbol. Now: ${v.label}`,
+    note: locked ? `Set ${shown.assignedTo}'s Assigned symbol is shown instead. Click the symbol beside the Set code to change it. This card's Own symbol (${v.label}) comes back when it's removed.` : '',
+    canDefault: !!(c.setSymbolPreset || c.setSymbolId), defaultLine: `Show the Default symbol (now: ${defaultTitle()})` });
   if (locked) {
-    $('#symbolLockNote').textContent = `Set ${shown.assignedTo}'s Assigned symbol is shown instead. Click the symbol beside the Set code to change it. This card's Own symbol (${v.label}) comes back when it's removed.`;
     tips.hint('assigned-symbol', '#btnSetSymbol', 'Assigned symbol', `Every card of set ${esc(shown.assignedTo)} shows this symbol. Click it to change or remove it for the whole set.`);
   }
   showSetSlot($('#btnSetSymbol'), $('#fieldSet').value);
@@ -747,8 +734,6 @@ function updateFooterUI() {
   const set = setKey($('#fieldSet').value);
   if (set && !locked && c.footerOn !== false && document.activeElement !== $('#fieldSet')) tips.hint('set-slot', '#btnSetSymbol', 'Set symbol', `Click here to give every card of set ${esc(set)} the same symbol. Your card's Own symbol beside it is for this card only.`);
   $('#menuDefaultSymbolNote').textContent = `Now: ${defaultTitle()}. Shown by every card set to “Use default” whose set has no assigned symbol`;
-  $('#btnSymbolReset').hidden = !c.setSymbolPreset && !c.setSymbolId;
-  $('#symbolResetNote').textContent = `Show the Default symbol (now: ${defaultTitle()})`;
 }
 // the picker: resolves to a Set symbol id, '' (a card: "Use default"; a Set: remove its assignment; the Default symbol:
 // the star), or undefined when cancelled. Its mode says what it changes: 'card' (the card's own symbol, or several
@@ -827,22 +812,21 @@ async function pickSymbol(current, { mode = 'card', set = '', cards = 1 } = {}) 
     $('#symGrid').addEventListener('click', click); $('#symCancel').addEventListener('click', cancel); symDlg.addEventListener('cancel', esc_);
   });
 }
-$('#ownSymbolMenu').addEventListener('click', (e) => { if (e.target.closest('.menu-item')) $('#ownSymbolMenu').hidePopover(); });
-$('#btnSymbolPick').addEventListener('click', async () => {
-  const id = await pickSymbol(state.card.setSymbolPreset);
-  if (id === undefined) return;
-  Object.assign(state.card, { setSymbolPreset: id || null, setSymbolId: null });
-  if (id) state.card.footerOn = true;
-  fillForm(); changed({ now: true });
+// the card's Own symbol: Choose / Upload / Use default in the control's menu
+const editorOwnSymbol = ownSymbolControl($('#ownSymbolField'), {
+  async choose() {
+    const id = await pickSymbol(state.card.setSymbolPreset);
+    if (id === undefined) return;
+    Object.assign(state.card, { setSymbolPreset: id || null, setSymbolId: null });
+    if (id) state.card.footerOn = true;
+    fillForm(); changed({ now: true });
+  },
+  async upload(f) {
+    try { Object.assign(state.card, { setSymbolId: (await upload(f)).id, setSymbolPreset: null }); updateFooterUI(); changed({ now: true }); }
+    catch (err) { toast(`Symbol upload failed: ${err.message}`, 'error'); }
+  },
+  useDefault() { Object.assign(state.card, { setSymbolId: null, setSymbolPreset: null }); updateFooterUI(); changed({ now: true }); },
 });
-$('#btnSymbol').addEventListener('click', () => $('#fileSymbol').click());
-$('#fileSymbol').addEventListener('change', async (e) => {
-  const f = e.target.files[0]; e.target.value = '';
-  if (!f) return;
-  try { Object.assign(state.card, { setSymbolId: (await upload(f)).id, setSymbolPreset: null }); updateFooterUI(); changed({ now: true }); }
-  catch (err) { toast(`Symbol upload failed: ${err.message}`, 'error'); }
-});
-$('#btnSymbolReset').addEventListener('click', () => { Object.assign(state.card, { setSymbolId: null, setSymbolPreset: null }); updateFooterUI(); changed({ now: true }); });
 // the Set symbol slot inside the Set code box: the Assigned symbol of the code typed (saved cards or not); it follows the
 // code as it is typed (the form's input handler calls updateFooterUI), and so does the card's Own symbol control
 $('#btnSetSymbol').addEventListener('click', () => changeAssignment($('#fieldSet').value));
@@ -1268,6 +1252,7 @@ function fillSets(sel) {
 /** Redraw the Sets' icons (Set dropdowns, Overview, Table, Set symbol button) after the Set symbols or an Assigned symbol changed. */
 function refreshSetSymbols() {
   updateLibSetSymbol();
+  if (bulkDlg.open) updateBulk(); // its Set code slot, and how many selected cards are in sets with an Assigned symbol
   for (const el of $('#libRows').querySelectorAll('input[data-k="footer.set"]')) setCellIcon(el);
   if (!libCards.length) return;
   fillSets($('#libSet')); fillSets($('#printSet'));
@@ -1492,14 +1477,14 @@ $('#libView').addEventListener('click', (e) => setLibView(e.target.closest('butt
 $('#btnLibSelOverview').addEventListener('click', () => setLibView('overview'));
 $('#libSearch').addEventListener('input', renderLib);
 $('#libSet').addEventListener('change', renderLib);
-// A Set's Assigned symbol: the button beside the Set dropdown shows it (rare) and assigns, changes or removes it; only
-// for one Set with a code
+$('#libSet').anchor = $('#libSetBox');
+// A Set's Assigned symbol: the slot in the Set box shows it (rare) and assigns, changes or removes it; only for one Set
+// with a code (disabled otherwise: it keeps its place, so the header doesn't move)
 const oneSet = () => { const set = $('#libSet').value; return set === '*' ? '' : set; };
 function updateLibSetSymbol() {
-  const set = oneSet(), b = $('#btnLibSetSymbol');
-  b.classList.toggle('off', !set); // invisible, not removed: the search box and dropdowns don't shift
-  if (set) tips.hint('set-symbol', '#btnLibSetSymbol', 'A symbol for this set', 'Assign a Set symbol to the set: every card of the set shows it, tokens included, until you remove it.');
-  showSetSymbolButton(b, set);
+  const set = oneSet();
+  if (set && lib.open) tips.hint('set-symbol', '#btnLibSetSymbol', 'A symbol for this set', 'Click this slot to assign a Set symbol to the set: every card of the set shows it, tokens included, until you remove it.');
+  showSetSlot($('#btnLibSetSymbol'), set, 'Pick one set to assign it a Set symbol');
 }
 $('#btnLibSetSymbol').addEventListener('click', () => { if (oneSet()) changeAssignment(oneSet()); });
 
@@ -1740,15 +1725,17 @@ function updateBulk() {
   $('#bulkTitle').textContent = `Edit ${plural(n, 'card')}`;
   const cards = bulkOrder();
   $('#bulkNumPreview').textContent = cards.length ? `${cards[0].name || "Untitled"} → ${bulkNumber(0)}${cards.length > 1 ? ` … ${bulkNumber(cards.length - 1)}` : ''}` : '';
+  // the Own symbol to apply; cards in a Set with an Assigned symbol keep showing it, the chosen symbol is saved as
+  // their own choice for later (no lock here): the menu's note says how many
   const sv = symbolView(bulkSymbol, 'R');
-  $('#bulkSymbolThumb').hidden = !sv.url;
-  if (sv.url) $('#bulkSymbolThumb').src = sv.url;
-  // cards in a Set with an Assigned symbol keep showing it; the chosen symbol is saved as their own choice for later
   const newSet = bulkOn('set') ? bulkForm.set.value : null;
   const assignedN = cards.filter((c) => assignedTo(newSet ?? setCode(c))).length;
-  $('#bulkSymbolNote').textContent = [bulkSymbol.preset ? `${sv.label}, in each card's rarity` : bulkSymbol.id ? '' : sv.label.toLowerCase(),
-    assignedN ? `${assignedN === cards.length ? (assignedN === 1 ? 'The card is' : `All ${assignedN} cards are`) : `${assignedN} of ${cards.length} cards are`} in sets with an assigned symbol and keep showing it` : ''].filter(Boolean).join(' · ');
+  bulkOwnSymbol.show({ url: sv.url, label: sv.label, title: `The Own symbol to give each selected card. Now: ${sv.label}${bulkSymbol.preset ? ", in each card's rarity" : ''}`,
+    note: !assignedN ? '' : cards.length === 1 ? 'The card is in a set with an Assigned symbol and keeps showing it. Its Own symbol is saved for when the assignment is removed.'
+      : `${assignedN === cards.length ? `All ${assignedN} cards are` : `${assignedN} of ${cards.length} cards are`} in sets with an Assigned symbol and keep showing it. Their Own symbol is saved for when the assignment is removed.`,
+    defaultLine: `Show the Default symbol (now: ${defaultTitle()})` });
   setSeg('#bulkTemplate', bulkTemplate);
+  showSetSlot($('#btnBulkSetSymbol'), bulkForm.set.value);
 }
 function openBulk() {
   if (!libSelected.size) return;
@@ -1766,17 +1753,20 @@ bulkForm.addEventListener('input', (e) => {
   if (bulkForm.querySelector(`[data-f="${f}"]`)) tick(f); else updateBulk();
 });
 $('#bulkTemplate').addEventListener('click', (e) => { const b = e.target.closest('button[data-value]'); if (b) { bulkTemplate = b.dataset.value; tick('template'); } });
-$('#btnBulkSymbol').addEventListener('click', () => $('#fileBulkSymbol').click());
-$('#fileBulkSymbol').addEventListener('change', async (e) => {
-  const f = e.target.files[0]; e.target.value = '';
-  if (!f) return;
-  try { bulkSymbol = { preset: null, id: (await upload(f)).id }; tick('symbol'); } catch (err) { toast(`Symbol upload failed: ${err.message}`, 'error'); }
+// Own symbol: picking any item of the control's menu ticks the field
+const bulkOwnSymbol = ownSymbolControl($('#bulkOwnSymbolField'), {
+  async choose() {
+    const id = await pickSymbol(bulkSymbol.preset, { cards: libSelected.size });
+    if (id !== undefined) { bulkSymbol = { preset: id || null, id: null }; tick('symbol'); }
+  },
+  async upload(f) {
+    try { bulkSymbol = { preset: null, id: (await upload(f)).id }; tick('symbol'); } catch (err) { toast(`Symbol upload failed: ${err.message}`, 'error'); }
+  },
+  useDefault() { bulkSymbol = { preset: null, id: null }; tick('symbol'); },
 });
-$('#btnBulkSymbolDefault').addEventListener('click', () => { bulkSymbol = { preset: null, id: null }; tick('symbol'); });
-$('#btnBulkSymbolPick').addEventListener('click', async () => {
-  const id = await pickSymbol(bulkSymbol.preset, { cards: libSelected.size });
-  if (id !== undefined) { bulkSymbol = { preset: id || null, id: null }; tick('symbol'); }
-});
+placeMenuUnder('#bulkOwnSymbolMenu', '#btnBulkOwnSymbol', 'left');
+// the Set symbol slot in the Set code box: the Assigned symbol of the typed code; assigning it isn't a change to the cards
+$('#btnBulkSetSymbol').addEventListener('click', () => changeAssignment(bulkForm.set.value));
 $('#bulkCancel').addEventListener('click', () => bulkDlg.close());
 $('#bulkApply').addEventListener('click', async () => {
   const cards = bulkOrder();

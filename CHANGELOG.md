@@ -8,6 +8,10 @@
   control showing the card's symbol, whose menu has **Choose**, **Upload** and **Use default**. While the set has a
   symbol, it shows the card's own choice dimmed with a lock, and its menu says why. Bulk **Edit** calls it **Own
   symbol** too.
+- Card library and bulk **Edit** show the set's symbol and the Own symbol the way the editor does. In the Card library,
+  the set's symbol sits in a slot inside the **Set** dropdown's box, replacing the separate **Set symbol** button. In
+  bulk **Edit**, the **Set code** box has the slot for the typed set, and **Own symbol** is one control whose menu has
+  **Choose**, **Upload** and **Use default**, plus the note on cards in sets with an assigned symbol.
 
 ### Fixed
 - Card library and Print: the **Set** dropdown is the same height as the fields beside it, with its text centered on

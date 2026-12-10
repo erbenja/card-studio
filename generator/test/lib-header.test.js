@@ -29,7 +29,7 @@ async function assertOneRow(page, width, ids, what = '') {
   assert.equal(titleLines, 1, `"Card library" on one line at ${width}px${what}`);
   assert.ok(items.every((i) => i.right <= headRight + 0.5), `nothing sticks out of the header at ${width}px${what}`);
 }
-const TABLE_HEADER = ['libView', 'libSearch', 'libSet', 'btnLibCols', 'btnLibCsv', 'btnLibZip', 'btnLibClose'];
+const TABLE_HEADER = ['libView', 'libSearch', 'libSetBox', 'btnLibCols', 'btnLibCsv', 'btnLibZip', 'btnLibClose'];
 
 test('Card library header: one row in Table view at 1280 and 1440, CSV menu', { skip, timeout: 180_000 }, async (t) => {
   const studio = await startStudio();
@@ -45,11 +45,16 @@ test('Card library header: one row in Table view at 1280 and 1440, CSV menu', { 
 
   for (const width of [1280, 1440]) await assertOneRow(page, width, TABLE_HEADER);
 
-  // a Set picked: its Set symbol button shows, and the header still fits on one row
+  // a Set picked: the Set symbol slot in the Set box works, the header still fits on one row, and nothing in it moves
+  const places = () => page.$$eval('#library .lib-head > *', (els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const before = await places();
   await page.click('#libSet button');
   await page.click('#libSet [role=option]:has-text("AAA")');
   assert.equal(await page.$eval('#libSet', (el) => el.value), 'AAA');
-  await assertOneRow(page, 1280, [...TABLE_HEADER, 'btnLibSetSymbol'], ' with a Set picked');
+  assert.ok(await page.locator('#libSetBox #btnLibSetSymbol').isEnabled());
+  await assertOneRow(page, 1280, TABLE_HEADER, ' with a Set picked');
+  assert.deepEqual(await places(), before, 'nothing in the header moves between All sets and a Set');
 
   // the CSV menu: opens with the keyboard, holds both items, Escape closes only the menu
   const menu = page.locator('#libCsvMenu');

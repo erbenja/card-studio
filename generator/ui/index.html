@@ -225,9 +225,9 @@
             </button>
             <div class="menu own-symbol-menu" id="ownSymbolMenu" popover>
               <p class="menu-note" id="symbolLockNote" hidden></p>
-              <button type="button" class="menu-item" id="btnSymbolPick"><b>Choose</b><span>A Set symbol for this card only</span></button>
-              <button type="button" class="menu-item" id="btnSymbol"><b>Upload</b><span>An image of your own, for this card only</span></button>
-              <button type="button" class="menu-item" id="btnSymbolReset" hidden><b>Use default</b><span id="symbolResetNote">Show the Default symbol</span></button>
+              <button type="button" class="menu-item" id="btnSymbolPick" data-act="choose"><b>Choose</b><span>A Set symbol for this card only</span></button>
+              <button type="button" class="menu-item" id="btnSymbol" data-act="upload"><b>Upload</b><span>An image of your own, for this card only</span></button>
+              <button type="button" class="menu-item" id="btnSymbolReset" data-act="default" hidden><b>Use default</b><span class="default-line" id="symbolResetNote">Show the Default symbol</span></button>
             </div>
             <input type="file" id="fileSymbol" accept="image/*" hidden>
           </div>
@@ -280,15 +280,22 @@
     <p class="lib-sub">Tick the fields to change on every selected card. Unticked fields stay as they are.</p>
     <form id="bulkForm" class="bulk-grid" autocomplete="off" onsubmit="return false">
       <label class="bk"><input type="checkbox" data-f="set"><span>Set code</span></label>
-      <input name="set" placeholder="ABC">
+      <div class="set-code-box"><button type="button" class="set-slot empty" id="btnBulkSetSymbol" aria-label="Set symbol: none" disabled><img class="off" alt="" width="22" height="22"></button><input name="set" placeholder="ABC" aria-label="Set code"></div>
       <label class="bk"><input type="checkbox" data-f="symbol"><span>Own symbol</span></label>
-      <div class="row gap">
-        <img id="bulkSymbolThumb" class="symbol-thumb" alt="" hidden>
-        <button type="button" class="btn small" id="btnBulkSymbolPick" title="Choose a Set symbol for each selected card">Choose</button>
-        <button type="button" class="btn small ghost" id="btnBulkSymbol" title="Upload an image as each selected card's own symbol">Upload</button>
-        <button type="button" class="btn small ghost" id="btnBulkSymbolDefault">Use default</button>
-        <span class="muted" id="bulkSymbolNote"></span>
-        <input type="file" id="fileBulkSymbol" accept="image/*" hidden>
+      <!-- the editor's Own symbol control (ui/own-symbol.js): what will be applied; its menu holds the actions -->
+      <div class="bulk-own-symbol" id="bulkOwnSymbolField">
+        <button type="button" class="own-symbol" id="btnBulkOwnSymbol" popovertarget="bulkOwnSymbolMenu">
+          <img alt="" width="22" height="22">
+          <span class="own-name"></span>
+          <svg class="own-lock off" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+        </button>
+        <div class="menu own-symbol-menu" id="bulkOwnSymbolMenu" popover>
+          <p class="menu-note" hidden></p>
+          <button type="button" class="menu-item" data-act="choose"><b>Choose</b><span>A Set symbol for each selected card</span></button>
+          <button type="button" class="menu-item" data-act="upload"><b>Upload</b><span>An image of your own, for each selected card</span></button>
+          <button type="button" class="menu-item" data-act="default"><b>Use default</b><span class="default-line">Show the Default symbol</span></button>
+        </div>
+        <input type="file" accept="image/*" hidden>
       </div>
       <label class="bk"><input type="checkbox" data-f="template"><span>Border style</span></label>
       <div class="segmented" id="bulkTemplate" role="radiogroup" aria-label="Border style">
@@ -463,8 +470,8 @@
         <button type="button" data-value="overview" role="radio" title="Statistics of the shown cards: card color, mana curve, card type and rarity">Overview</button>
       </div>
       <input type="search" class="lib-search" id="libSearch" placeholder="Filter cards…" aria-label="Filter cards" autofocus>
-      <set-select class="set-select" id="libSet" aria-label="Set" title="Show only the cards of one set"></set-select>
-      <button type="button" class="btn small ghost set-sym-btn two-labels lib-set-sym off" id="btnLibSetSymbol"><img alt="" width="18" height="18"><span>Set symbol</span><span>Assign symbol</span></button>
+      <!-- one box, like the editor's Set code box: the picked Set's Assigned symbol in a slot on the left, the Set dropdown in the rest -->
+      <div class="set-code-box lib-set-box" id="libSetBox"><button type="button" class="set-slot empty" id="btnLibSetSymbol" aria-label="Set symbol: none" disabled><img class="off" alt="" width="22" height="22"></button><set-select class="set-select" id="libSet" aria-label="Set" title="Show only the cards of one set"></set-select></div>
       <select class="lib-sort" id="libSortSel" aria-label="Sort cards" title="Sort cards">
         <option value="updated:-1">Last edited</option><option value="updated:1">Oldest edit</option>
         <option value="name:1">Name A–Z</option><option value="name:-1">Name Z–A</option>

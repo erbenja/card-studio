@@ -1,7 +1,8 @@
 // <set-select>: the Set dropdown of the Card library and Print. A native select can't show images, so this is a button
 // with a listbox popover (ARIA listbox pattern) that keeps a select's contract: `value` ('*' All sets, '' No set code,
 // else a Set code), a `change` event when the user picks a Set, and setOptions() to refill it. No layout moves: the
-// list floats over the page and the button keeps the width of its longest row.
+// list floats over the page and the button keeps the width of its longest row. Set `anchor` to an element around it
+// (the Card library's Set box) to open the list under that element, as wide as it.
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 let uid = 0;
 
@@ -53,7 +54,7 @@ class SetSelect extends HTMLElement {
 
   show() {
     if (this.open || !this.#rows.length) return;
-    const r = this.btn.getBoundingClientRect();
+    const r = (this.anchor || this.btn).getBoundingClientRect();
     this.list.style.minWidth = `${r.width}px`;
     this.list.style.left = `${r.left}px`;
     this.list.style.top = `${r.bottom + 4}px`;
