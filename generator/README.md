@@ -311,3 +311,10 @@ node cli/extract.js testdata-italic --out testdata-italic/results.json
 node cli/eval.js testdata-italic/cards.json testdata-italic/results.json
 ```
 `node tools/imgdiff.js <dirA> <dirB>` pixel-compares two render runs.
+
+## Renderer checks
+`test/golden.test.js` (part of `npm test`) renders the golden card set and compares it with the committed baseline:
+layout facts exactly, pixels within a tolerance. `CARD_RENDERER=<name> npm test` checks another renderer.
+`node tools/golden.js` regenerates the baseline after a layout change that is meant (check the changed
+`test/golden/refs/*.webp` by eye). `node tools/render-timing.js [--renderer NAME] [--art <image>]` prints cold-start and
+per-card times; the baseline is in `docs/render-speed.md`.

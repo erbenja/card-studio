@@ -212,12 +212,18 @@ fields object; `child(name)` nests scopes (`studio:render`). Warnings and errors
 
 - `test/domain.test.js`: card rules (render text, footer defaults, bulk patch, download names).
 - `test/renderer.test.js`: the Renderer seam: frames picked, text lines, sizes and boxes, dropped Text tags, the switch.
+- `test/golden.test.js`: the Renderer conformance suite. The golden card set (`test/golden/cards.js`: every template ×
+  frame color × regular/legendary, layout edge cases, every Text tag) is rendered through the renderer the switch picks
+  and compared with the baseline Card Conjurer rendered: layout facts exactly (`test/golden/facts.json`), pixels within
+  a tolerance (mean per-channel difference at half size, against `test/golden/refs/<id>.webp`). `node tools/golden.js`
+  regenerates the baseline (`--only id,…` for some cards), only when a layout change is meant.
 - `test/store.test.js`: the SQLite store (cards, art, blobs, reopening).
 - `test/logger.test.js`: formats, levels, scopes.
 - `test/api-smoke.test.js`: starts the Studio on a temporary workspace and exercises every endpoint
   with self-made fixtures (needs Chrome; the extract step needs the OCR helper).
 
-Extraction accuracy is measured separately with `cli/generate.js` + `cli/extract.js` + `cli/eval.js` (see README).
+Render speed is measured separately with `node tools/render-timing.js` (cold start and per-card time through the seam);
+the baseline numbers are in `docs/render-speed.md`. Extraction accuracy is measured separately with `cli/generate.js` + `cli/extract.js` + `cli/eval.js` (see README).
 
 ## Folder map
 
@@ -235,7 +241,7 @@ generator/
     util/        logger.js, pool.js, zip.js
   cli/           generate, extract, render, examples, eval
   ui/            the Studio's browser app (index.html, app.js, style.css)
-  tools/         ocr.swift / ocr.ps1 (OCR helpers), build-ocr, compact-cardconjurer, sharp-binaries, make-icons, imgdiff, italic-fixtures
-  test/
-  docs/          this document
+  tools/         ocr.swift / ocr.ps1 (OCR helpers), build-ocr, compact-cardconjurer, sharp-binaries, make-icons, imgdiff, italic-fixtures, golden, render-timing
+  test/          golden/ (the golden card set and its baseline)
+  docs/          this document, render-speed.md
 ```
