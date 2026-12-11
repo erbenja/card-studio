@@ -26,14 +26,14 @@ const old = fs.existsSync(FACTS_FILE) ? JSON.parse(fs.readFileSync(FACTS_FILE, '
 const todo = GOLDEN.filter((g) => !only || only.has(g.id));
 fs.mkdirSync(REFS_DIR, { recursive: true });
 const renderer = await openRenderer({ renderer: opt('--renderer', undefined), jobs });
-const facts = {};
+const facts = {}, refs = {}; // written only when every card rendered
 let failed = 0;
 try {
   await mapLimit(todo, renderer.jobs, async (g) => {
     try {
       const r = await renderGolden(renderer, g);
       facts[g.id] = r.facts;
-      await fs.promises.writeFile(path.join(REFS_DIR, `${g.id}.webp`), await halfSizeWebp(r.png));
+      refs[g.id] = await halfSizeWebp(r.png);
       log.info(`✓ ${g.id}${JSON.stringify(old[g.id]) === JSON.stringify(r.facts) ? '' : old[g.id] ? '  (layout facts changed)' : '  (new)'}`);
     } catch (e) { failed++; log.error(`✗ ${g.id}: ${e.message}`); }
   });
@@ -41,6 +41,7 @@ try {
 if (failed) { log.error(`${failed} card(s) failed: the baseline is left as it was`); process.exit(1); }
 
 // the facts of every golden card, in the set's order; cards that are no golden card any more are dropped
+for (const [id, webp] of Object.entries(refs)) fs.writeFileSync(path.join(REFS_DIR, `${id}.webp`), webp);
 const all = Object.fromEntries(GOLDEN.map((g) => [g.id, facts[g.id] ?? old[g.id]]).filter(([, f]) => f));
 fs.writeFileSync(FACTS_FILE, JSON.stringify(all, null, 1) + '\n');
 const keep = new Set(GOLDEN.map((g) => `${g.id}.webp`));

@@ -9,10 +9,13 @@
 import os from 'node:os';
 import { openRenderer } from '../src/renderers/index.js';
 import { GOLDEN_ART } from '../test/golden/golden.js';
+import { createLogger } from '../src/util/logger.js';
+
+const log = createLogger('render-timing', { plain: true });
 
 const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf(name); return i < 0 ? def : args[i + 1]; };
-const renderer = opt('--renderer', undefined);
+const rendererName = opt('--renderer', undefined);
 const artPath = opt('--art', GOLDEN_ART);
 const rounds = parseInt(opt('--rounds', '10'), 10);
 const coldRuns = parseInt(opt('--cold', '3'), 10);
@@ -31,30 +34,30 @@ const ms = (t0) => performance.now() - t0;
 
 // cold start: open a renderer and render the first card, each time in a fresh renderer
 const cold = [];
-let name;
+let name; // the renderer that ran, as the switch resolved it
 for (let i = 0; i < coldRuns; i++) {
   const t0 = performance.now();
-  const r = await openRenderer({ renderer, jobs: 1 });
+  const fresh = await openRenderer({ renderer: rendererName, jobs: 1 });
   const opened = ms(t0);
-  await r.render(MIX[0], opts);
+  await fresh.render(MIX[0], opts);
   cold.push({ open: opened, firstCard: ms(t0) });
-  name = r.name;
-  await r.close();
+  name = fresh.name;
+  await fresh.close();
 }
 
 // per card: warm up, then render the mix `rounds` times, one card at a time
-const r = await openRenderer({ renderer, jobs: 1 });
-for (const c of MIX) await r.render(c, opts);
+const warm = await openRenderer({ renderer: rendererName, jobs: 1 });
+for (const c of MIX) await warm.render(c, opts);
 const walls = [], phases = {};
 for (let i = 0; i < rounds; i++) {
   for (const c of MIX) {
     const t0 = performance.now();
-    const png = await r.render(c, opts);
+    const png = await warm.render(c, opts);
     walls.push(ms(t0));
     for (const [k, v] of Object.entries(png.prof || {})) (phases[k] ||= []).push(v);
   }
 }
-await r.close();
+await warm.close();
 
 const round = (x) => Math.round(x);
 const result = {
@@ -65,11 +68,11 @@ const result = {
   coldStart: { runs: coldRuns, openMs: round(median(cold.map((c) => c.open))), firstCardMs: round(median(cold.map((c) => c.firstCard))) },
   perCard: { cards: walls.length, wallMs: round(median(walls)), phasesMs: Object.fromEntries(Object.entries(phases).map(([k, v]) => [k, round(median(v))])) },
 };
-if (args.includes('--json')) console.log(JSON.stringify(result, null, 2));
+if (args.includes('--json')) log.info(JSON.stringify(result, null, 2));
 else {
   const m = result.machine;
-  console.log(`renderer ${result.renderer}, ${m.cpu} (${m.cores} cores, ${m.memoryGB} GB), ${m.os}, Node ${m.node}`);
-  console.log(`cold start (median of ${coldRuns}): open ${result.coldStart.openMs} ms, first card ${result.coldStart.firstCardMs} ms`);
-  console.log(`per card (median of ${walls.length}): ${result.perCard.wallMs} ms`);
-  for (const [k, v] of Object.entries(result.perCard.phasesMs)) console.log(`  ${k.padEnd(12)} ${v} ms`);
+  log.info(`renderer ${result.renderer}, ${m.cpu} (${m.cores} cores, ${m.memoryGB} GB), ${m.os}, Node ${m.node}`);
+  log.info(`cold start (median of ${coldRuns}): open ${result.coldStart.openMs} ms, first card ${result.coldStart.firstCardMs} ms`);
+  log.info(`per card (median of ${walls.length}): ${result.perCard.wallMs} ms`);
+  for (const [k, v] of Object.entries(result.perCard.phasesMs)) log.info(`  ${k.padEnd(12)} ${v} ms`);
 }

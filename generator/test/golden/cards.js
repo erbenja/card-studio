@@ -1,6 +1,6 @@
 // The golden card set: the cards whose layout and pixels are kept in the baseline (golden.js), so that every renderer
 // is checked against them. It covers every template × frame color × regular/legendary, with rarities that turn the holo
-// stamp on (R/M) and off (C/U); edge cases of the layout; and every Text tag Card Conjurer supports.
+// stamp on (R/M) and off (C/U), each on regular and legendary cards (RARITIES); edge cases of the layout; and every Text tag Card Conjurer supports.
 //
 // A golden card: {id, template, card (the Renderer contract's card), art (a file; default GOLDEN_ART, null = none),
 // setSymbol (a file; default the built-in one), artPlacement}. Changing a card here changes the baseline: regenerate it
@@ -37,9 +37,13 @@ const COLORS = [
     { name: 'The War Tent', mana: '', type: 'Legendary Land', rules: '{T}: Add {C}.\n{1}{R}, {T}: Target creature gains haste until end of turn.' }],
 ];
 
+/** Rarities of the i-th regular and legendary card: the holo stamp (R/M) and none (C/U) each on both kinds. */
+const RARITIES = [['C', 'R'], ['U', 'M'], ['R', 'C'], ['M', 'U']];
+const rarity = (i, k) => RARITIES[i % 4][k];
+
 const colorCards = (template) => COLORS.flatMap(([label, regular, legendary], i) => [
-  { id: `${template}-${String(i + 1).padStart(2, '0')}-${label}-regular`, template, card: { ...regular, artist: 'Placeholder', footer: footer('CU'[i % 2], 2 * i + 1) } },
-  { id: `${template}-${String(i + 1).padStart(2, '0')}-${label}-legendary`, template, card: { ...legendary, artist: 'Placeholder', footer: footer('RM'[i % 2], 2 * i + 2) } },
+  { id: `${template}-${String(i + 1).padStart(2, '0')}-${label}-regular`, template, card: { ...regular, artist: 'Placeholder', footer: footer(rarity(i, 0), 2 * i + 1) } },
+  { id: `${template}-${String(i + 1).padStart(2, '0')}-${label}-legendary`, template, card: { ...legendary, artist: 'Placeholder', footer: footer(rarity(i, 1), 2 * i + 2) } },
 ]);
 
 // ---------- tokens: every token color, a regular and a legendary token ----------
@@ -65,8 +69,8 @@ const TOKENS = [
 ];
 
 const tokenCards = (template) => TOKENS.flatMap(([color, regular, legendary], i) => [
-  { id: `${template}-${color}-regular`, template, card: { ...regular, mana: '', tokenColor: color, tokenText: '', artist: 'Placeholder', footer: footer('CU'[i % 2], 2 * i + 1) } },
-  { id: `${template}-${color}-legendary`, template, card: { ...legendary, mana: '', tokenColor: color, tokenText: '', artist: 'Placeholder', footer: footer('RM'[i % 2], 2 * i + 2) } },
+  { id: `${template}-${color}-regular`, template, card: { ...regular, mana: '', tokenColor: color, tokenText: '', artist: 'Placeholder', footer: footer(rarity(i, 0), 2 * i + 1) } },
+  { id: `${template}-${color}-legendary`, template, card: { ...legendary, mana: '', tokenColor: color, tokenText: '', artist: 'Placeholder', footer: footer(rarity(i, 1), 2 * i + 2) } },
 ]);
 
 // ---------- full-art token rules box: auto (the smallest box the text fits) and each one chosen ----------

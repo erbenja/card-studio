@@ -18,7 +18,7 @@ export const GOLDEN_ART = path.join(GOLDEN_DIR, 'art.png');
 const HALF = CARD_SIZE.map((n) => Math.round(n / 2));
 
 /**
- * The most the pixels of a render may differ from the reference: the mean difference per channel (0–255) over the
+ * How much the pixels of a render may differ from the reference (it must stay under this): the mean difference per channel (0–255) over the
  * half-size RGBA image. Anti-aliasing and font rasterizing differences between canvases stay well under it; a frame,
  * art or text in the wrong place goes over.
  */

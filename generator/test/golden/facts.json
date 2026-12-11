@@ -646,12 +646,22 @@
     "masks": [
      "Pinline"
     ]
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampB.png",
+    "masks": []
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "C 0005"
+     "R 0005"
     ],
     "size": 48,
     "box": {
@@ -720,7 +730,7 @@
      "x": 173,
      "y": 1799,
      "width": 1664,
-     "height": 761
+     "height": 749
     }
    }
   },
@@ -788,22 +798,12 @@
     "name": "Black Legend Crown",
     "src": "/img/frames/m15/crowns/m15CrownB.png",
     "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampB.png",
-    "masks": []
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "R 0006"
+     "C 0006"
     ],
     "size": 48,
     "box": {
@@ -872,7 +872,7 @@
      "x": 173,
      "y": 1799,
      "width": 1664,
-     "height": 749
+     "height": 761
     }
    },
    "pt": {
@@ -937,12 +937,22 @@
     "masks": [
      "Pinline"
     ]
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampR.png",
+    "masks": []
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "U 0007"
+     "M 0007"
     ],
     "size": 48,
     "box": {
@@ -1015,7 +1025,7 @@
      "x": 173,
      "y": 1799,
      "width": 1664,
-     "height": 761
+     "height": 749
     }
    }
   },
@@ -1083,22 +1093,12 @@
     "name": "Red Legend Crown",
     "src": "/img/frames/m15/crowns/m15CrownR.png",
     "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampR.png",
-    "masks": []
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "M 0008"
+     "U 0008"
     ],
     "size": 48,
     "box": {
@@ -1167,7 +1167,7 @@
      "x": 173,
      "y": 1799,
      "width": 1664,
-     "height": 749
+     "height": 761
     }
    },
    "pt": {
@@ -1850,12 +1850,29 @@
      "Pinline",
      "Right Half"
     ]
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampW.png",
+    "masks": []
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampU.png",
+    "masks": [
+     "Right Half"
+    ]
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "C 0013"
+     "R 0013"
     ],
     "size": 48,
     "box": {
@@ -1923,7 +1940,7 @@
      "x": 173,
      "y": 1799,
      "width": 1664,
-     "height": 761
+     "height": 749
     }
    }
   },
@@ -2014,29 +2031,12 @@
     "masks": [
      "Right Half"
     ]
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampW.png",
-    "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampU.png",
-    "masks": [
-     "Right Half"
-    ]
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "R 0014"
+     "C 0014"
     ],
     "size": 48,
     "box": {
@@ -2105,7 +2105,7 @@
      "x": 173,
      "y": 1799,
      "width": 1664,
-     "height": 749
+     "height": 761
     }
    },
    "pt": {
@@ -2199,12 +2199,29 @@
     "name": "Colorless Power/Toughness",
     "src": "/img/frames/m15/regular/m15PTC.png",
     "masks": []
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampR.png",
+    "masks": []
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampG.png",
+    "masks": [
+     "Right Half"
+    ]
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "U 0015"
+     "M 0015"
     ],
     "size": 48,
     "box": {
@@ -2271,7 +2288,7 @@
      "x": 173,
      "y": 1799,
      "width": 1664,
-     "height": 761
+     "height": 749
     }
    },
    "pt": {
@@ -2382,29 +2399,12 @@
     "masks": [
      "Right Half"
     ]
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampR.png",
-    "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampG.png",
-    "masks": [
-     "Right Half"
-    ]
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "M 0016"
+     "U 0016"
     ],
     "size": 48,
     "box": {
@@ -2473,7 +2473,7 @@
      "x": 173,
      "y": 1799,
      "width": 1664,
-     "height": 749
+     "height": 761
     }
    },
    "pt": {
@@ -3155,12 +3155,29 @@
      "Pinline",
      "Right Half"
     ]
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampR.png",
+    "masks": []
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampG.png",
+    "masks": [
+     "Right Half"
+    ]
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "C 0021"
+     "R 0021"
     ],
     "size": 48,
     "box": {
@@ -3230,7 +3247,7 @@
      "x": 173,
      "y": 1799,
      "width": 1664,
-     "height": 761
+     "height": 749
     }
    }
   },
@@ -3293,22 +3310,12 @@
     "name": "Land Legend Crown",
     "src": "/img/frames/m15/crowns/m15CrownL.png",
     "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampL.png",
-    "masks": []
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "R 0022"
+     "C 0022"
     ],
     "size": 48,
     "box": {
@@ -3377,7 +3384,7 @@
      "x": 173,
      "y": 1799,
      "width": 1664,
-     "height": 749
+     "height": 761
     }
    }
   },
@@ -4005,12 +4012,22 @@
     "masks": [
      "Pinline"
     ]
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampB.png",
+    "masks": []
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "C 0005"
+     "R 0005"
     ],
     "size": 48,
     "box": {
@@ -4079,7 +4096,7 @@
      "x": 173,
      "y": 1799,
      "width": 1664,
-     "height": 761
+     "height": 749
     }
    }
   },
@@ -4145,22 +4162,12 @@
     "name": "Black Legend Crown",
     "src": "/img/frames/m15/crowns/m15CrownBFloating.png",
     "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampB.png",
-    "masks": []
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "R 0006"
+     "C 0006"
     ],
     "size": 48,
     "box": {
@@ -4229,7 +4236,7 @@
      "x": 173,
      "y": 1799,
      "width": 1664,
-     "height": 749
+     "height": 761
     }
    },
    "pt": {
@@ -4287,12 +4294,22 @@
     "masks": [
      "Pinline"
     ]
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampR.png",
+    "masks": []
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "U 0007"
+     "M 0007"
     ],
     "size": 48,
     "box": {
@@ -4365,7 +4382,7 @@
      "x": 173,
      "y": 1799,
      "width": 1664,
-     "height": 761
+     "height": 749
     }
    }
   },
@@ -4431,22 +4448,12 @@
     "name": "Red Legend Crown",
     "src": "/img/frames/m15/crowns/m15CrownRFloating.png",
     "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampR.png",
-    "masks": []
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "M 0008"
+     "U 0008"
     ],
     "size": 48,
     "box": {
@@ -4515,7 +4522,7 @@
      "x": 173,
      "y": 1799,
      "width": 1664,
-     "height": 749
+     "height": 761
     }
    },
    "pt": {
@@ -5165,12 +5172,29 @@
      "Pinline",
      "Right Half"
     ]
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampW.png",
+    "masks": []
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampU.png",
+    "masks": [
+     "Right Half"
+    ]
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "C 0013"
+     "R 0013"
     ],
     "size": 48,
     "box": {
@@ -5238,7 +5262,7 @@
      "x": 173,
      "y": 1799,
      "width": 1664,
-     "height": 761
+     "height": 749
     }
    }
   },
@@ -5319,29 +5343,12 @@
     "masks": [
      "Right Half"
     ]
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampW.png",
-    "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampU.png",
-    "masks": [
-     "Right Half"
-    ]
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "R 0014"
+     "C 0014"
     ],
     "size": 48,
     "box": {
@@ -5410,7 +5417,7 @@
      "x": 173,
      "y": 1799,
      "width": 1664,
-     "height": 749
+     "height": 761
     }
    },
    "pt": {
@@ -5481,12 +5488,29 @@
     "name": "Colorless Power/Toughness",
     "src": "/img/frames/m15/borderless/pt/c.png",
     "masks": []
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampR.png",
+    "masks": []
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampG.png",
+    "masks": [
+     "Right Half"
+    ]
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "U 0015"
+     "M 0015"
     ],
     "size": 48,
     "box": {
@@ -5553,7 +5577,7 @@
      "x": 173,
      "y": 1799,
      "width": 1664,
-     "height": 761
+     "height": 749
     }
    },
    "pt": {
@@ -5646,29 +5670,12 @@
     "masks": [
      "Right Half"
     ]
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampR.png",
-    "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampG.png",
-    "masks": [
-     "Right Half"
-    ]
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "M 0016"
+     "U 0016"
     ],
     "size": 48,
     "box": {
@@ -5737,7 +5744,7 @@
      "x": 173,
      "y": 1799,
      "width": 1664,
-     "height": 749
+     "height": 761
     }
    },
    "pt": {
@@ -6386,12 +6393,29 @@
      "Pinline",
      "Right Half"
     ]
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampR.png",
+    "masks": []
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampG.png",
+    "masks": [
+     "Right Half"
+    ]
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "C 0021"
+     "R 0021"
     ],
     "size": 48,
     "box": {
@@ -6461,7 +6485,7 @@
      "x": 173,
      "y": 1799,
      "width": 1664,
-     "height": 761
+     "height": 749
     }
    }
   },
@@ -6522,22 +6546,12 @@
     "name": "Land Legend Crown",
     "src": "/img/frames/m15/crowns/m15CrownLFloating.png",
     "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampL.png",
-    "masks": []
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "R 0022"
+     "C 0022"
     ],
     "size": 48,
     "box": {
@@ -6606,7 +6620,7 @@
      "x": 173,
      "y": 1799,
      "width": 1664,
-     "height": 749
+     "height": 761
     }
    }
   },
@@ -7058,12 +7072,22 @@
     "name": "Black Power/Toughness",
     "src": "/img/frames/m15/regular/m15PTB.png",
     "masks": []
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampB.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "C 0005"
+     "R 0005"
     ],
     "size": 48,
     "box": {
@@ -7151,22 +7175,12 @@
     "name": "Black Power/Toughness",
     "src": "/img/frames/m15/regular/m15PTB.png",
     "masks": []
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampB.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "R 0006"
+     "C 0006"
     ],
     "size": 48,
     "box": {
@@ -7232,12 +7246,12 @@
      "creature. If you can't, this creature",
      "deals 7 damage to you."
     ],
-    "size": 98,
+    "size": 101,
     "box": {
      "x": 173,
      "y": 2035,
      "width": 1664,
-     "height": 513
+     "height": 528
     }
    },
    "pt": {
@@ -7270,12 +7284,22 @@
     "name": "Red Power/Toughness",
     "src": "/img/frames/m15/regular/m15PTR.png",
     "masks": []
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampR.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "U 0007"
+     "M 0007"
     ],
     "size": 48,
     "box": {
@@ -7342,7 +7366,7 @@
      "x": 173,
      "y": 2035,
      "width": 1664,
-     "height": 528
+     "height": 513
     }
    },
    "pt": {
@@ -7375,22 +7399,12 @@
     "name": "Red Power/Toughness",
     "src": "/img/frames/m15/regular/m15PTR.png",
     "masks": []
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampR.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "M 0008"
+     "U 0008"
     ],
     "size": 48,
     "box": {
@@ -7459,7 +7473,7 @@
      "x": 173,
      "y": 2035,
      "width": 1664,
-     "height": 513
+     "height": 528
     }
    },
    "pt": {
@@ -7917,12 +7931,22 @@
     "name": "Artifact Frame",
     "src": "/img/frames/token/m15/regular/a.png",
     "masks": []
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampA.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "C 0013"
+     "R 0013"
     ],
     "size": 48,
     "box": {
@@ -7990,7 +8014,7 @@
      "x": 173,
      "y": 2035,
      "width": 1664,
-     "height": 528
+     "height": 513
     }
    }
   },
@@ -8006,22 +8030,12 @@
     "name": "Artifact Frame",
     "src": "/img/frames/token/m15/regular/a.png",
     "masks": []
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampA.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "R 0014"
+     "C 0014"
     ],
     "size": 48,
     "box": {
@@ -8089,7 +8103,7 @@
      "x": 173,
      "y": 2035,
      "width": 1664,
-     "height": 513
+     "height": 528
     }
    }
   },
@@ -8105,12 +8119,22 @@
     "name": "Land Frame",
     "src": "/img/frames/token/m15/regular/l.png",
     "masks": []
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampC.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "U 0015"
+     "M 0015"
     ],
     "size": 48,
     "box": {
@@ -8177,7 +8201,7 @@
      "x": 173,
      "y": 2035,
      "width": 1664,
-     "height": 528
+     "height": 513
     }
    }
   },
@@ -8193,22 +8217,12 @@
     "name": "Land Frame",
     "src": "/img/frames/token/m15/regular/l.png",
     "masks": []
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampC.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "M 0016"
+     "U 0016"
     ],
     "size": 48,
     "box": {
@@ -8275,7 +8289,7 @@
      "x": 173,
      "y": 2035,
      "width": 1664,
-     "height": 513
+     "height": 528
     }
    }
   },
@@ -8727,12 +8741,22 @@
     "name": "Black Power/Toughness",
     "src": "/img/frames/m15/regular/m15PTB.png",
     "masks": []
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampB.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "C 0005"
+     "R 0005"
     ],
     "size": 48,
     "box": {
@@ -8820,22 +8844,12 @@
     "name": "Black Power/Toughness",
     "src": "/img/frames/m15/regular/m15PTB.png",
     "masks": []
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampB.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "R 0006"
+     "C 0006"
     ],
     "size": 48,
     "box": {
@@ -8906,7 +8920,7 @@
      "x": 173,
      "y": 1799,
      "width": 1664,
-     "height": 749
+     "height": 761
     }
    },
    "pt": {
@@ -8939,12 +8953,22 @@
     "name": "Red Power/Toughness",
     "src": "/img/frames/m15/regular/m15PTR.png",
     "masks": []
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampR.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "U 0007"
+     "M 0007"
     ],
     "size": 48,
     "box": {
@@ -9011,7 +9035,7 @@
      "x": 173,
      "y": 2114,
      "width": 1664,
-     "height": 449
+     "height": 434
     }
    },
    "pt": {
@@ -9044,22 +9068,12 @@
     "name": "Red Power/Toughness",
     "src": "/img/frames/m15/regular/m15PTR.png",
     "masks": []
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampR.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "M 0008"
+     "U 0008"
     ],
     "size": 48,
     "box": {
@@ -9128,7 +9142,7 @@
      "x": 173,
      "y": 2114,
      "width": 1664,
-     "height": 434
+     "height": 449
     }
    },
    "pt": {
@@ -9586,12 +9600,22 @@
     "name": "Artifact Frame",
     "src": "/img/frames/token/short/tokenFrameAShort.png",
     "masks": []
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampA.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "C 0013"
+     "R 0013"
     ],
     "size": 48,
     "box": {
@@ -9659,7 +9683,7 @@
      "x": 173,
      "y": 2114,
      "width": 1664,
-     "height": 449
+     "height": 434
     }
    }
   },
@@ -9675,22 +9699,12 @@
     "name": "Artifact Frame",
     "src": "/img/frames/token/short/tokenFrameAShort.png",
     "masks": []
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampA.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "R 0014"
+     "C 0014"
     ],
     "size": 48,
     "box": {
@@ -9758,7 +9772,7 @@
      "x": 173,
      "y": 2114,
      "width": 1664,
-     "height": 434
+     "height": 449
     }
    }
   },
@@ -9774,12 +9788,22 @@
     "name": "Land Frame",
     "src": "/img/frames/token/short/tokenFrameLShort.png",
     "masks": []
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampC.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "U 0015"
+     "M 0015"
     ],
     "size": 48,
     "box": {
@@ -9846,7 +9870,7 @@
      "x": 173,
      "y": 2114,
      "width": 1664,
-     "height": 449
+     "height": 434
     }
    }
   },
@@ -9862,22 +9886,12 @@
     "name": "Land Frame",
     "src": "/img/frames/token/short/tokenFrameLShort.png",
     "masks": []
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampC.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "M 0016"
+     "U 0016"
     ],
     "size": 48,
     "box": {
@@ -9944,7 +9958,7 @@
      "x": 173,
      "y": 2114,
      "width": 1664,
-     "height": 434
+     "height": 449
     }
    }
   },
@@ -10357,12 +10371,22 @@
     "name": "Black Power/Toughness",
     "src": "/img/frames/m15/regular/m15PTB.png",
     "masks": []
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampB.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "C 0005"
+     "R 0005"
     ],
     "size": 48,
     "box": {
@@ -10450,22 +10474,12 @@
     "name": "Black Power/Toughness",
     "src": "/img/frames/m15/regular/m15PTB.png",
     "masks": []
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampB.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "R 0006"
+     "C 0006"
     ],
     "size": 48,
     "box": {
@@ -10553,12 +10567,22 @@
     "name": "Red Power/Toughness",
     "src": "/img/frames/m15/regular/m15PTR.png",
     "masks": []
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampR.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "U 0007"
+     "M 0007"
     ],
     "size": 48,
     "box": {
@@ -10646,22 +10670,12 @@
     "name": "Red Power/Toughness",
     "src": "/img/frames/m15/regular/m15PTR.png",
     "masks": []
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampR.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "M 0008"
+     "U 0008"
     ],
     "size": 48,
     "box": {
@@ -11136,12 +11150,22 @@
     "name": "Artifact Frame",
     "src": "/img/frames/token/textless-borderless/tokenFrameATextless.png",
     "masks": []
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampA.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "C 0013"
+     "R 0013"
     ],
     "size": 48,
     "box": {
@@ -11212,22 +11236,12 @@
     "name": "Artifact Frame",
     "src": "/img/frames/token/textless-borderless/tokenFrameATextless.png",
     "masks": []
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampA.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "R 0014"
+     "C 0014"
     ],
     "size": 48,
     "box": {
@@ -11298,12 +11312,22 @@
     "name": "Land Frame",
     "src": "/img/frames/token/textless-borderless/tokenFrameLTextless.png",
     "masks": []
+   },
+   {
+    "name": "Gray Holo Stamp",
+    "src": "/img/frames/m15/holoStamps/gray.png",
+    "masks": []
+   },
+   {
+    "name": "Holo Stamp Tab",
+    "src": "/img/frames/m15/holoStamps/m15HoloStampC.png",
+    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "U 0015"
+     "M 0015"
     ],
     "size": 48,
     "box": {
@@ -11374,22 +11398,12 @@
     "name": "Land Frame",
     "src": "/img/frames/token/textless-borderless/tokenFrameLTextless.png",
     "masks": []
-   },
-   {
-    "name": "Gray Holo Stamp",
-    "src": "/img/frames/m15/holoStamps/gray.png",
-    "masks": []
-   },
-   {
-    "name": "Holo Stamp Tab",
-    "src": "/img/frames/m15/holoStamps/m15HoloStampC.png",
-    "masks": []
    }
   ],
   "text": {
    "footer.line1": {
     "lines": [
-     "M 0016"
+     "U 0016"
     ],
     "size": 48,
     "box": {

@@ -30,6 +30,6 @@ for (const g of GOLDEN) {
     const { facts, png } = await results.get(g.id);
     assert.deepEqual(facts, baseline.facts[g.id], `layout facts of ${g.id}`);
     const diff = await pixelDiff(png, baseline.reference(g.id));
-    assert.ok(diff <= PIXEL_TOLERANCE, `${g.id}: mean per-channel difference ${diff.toFixed(3)} > ${PIXEL_TOLERANCE}`);
+    assert.ok(diff < PIXEL_TOLERANCE, `${g.id}: mean per-channel difference ${diff.toFixed(3)}, not under ${PIXEL_TOLERANCE}`);
   });
 }
