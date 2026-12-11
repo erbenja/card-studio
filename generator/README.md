@@ -153,7 +153,7 @@ full checkout.
 **Card pack.** The built-in renderer (in progress, see issue #22) draws from `card-pack/` only, never from Card
 Conjurer. `npm run build:card-pack` builds it from the Card Conjurer folder (`CC_ROOT`, or `--from dir`): the frames and
 masks the templates can pick (found by walking the frame picking in `src/domain/card-layout.js`), every mana symbol and
-the card fonts, recompressed losslessly (WebP), ~52 MB. It prints the pack's size against Card Conjurer's. Re-run it
+the card fonts (and those the text help offers for `{font…}`), recompressed losslessly (WebP), ~52 MB. It prints the pack's size against Card Conjurer's. Re-run it
 after changing frame picking or the templates; `test/card-pack.test.js` fails until the pack has every frame.
 
 ## Desktop app (macOS and Windows)

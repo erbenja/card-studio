@@ -10,7 +10,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import sharp from 'sharp';
 import { ROOT, CC_ROOT, CARD_PACK } from '../src/config.js';
-import { PACK_FONTS, pickableFrameImages } from '../src/renderers/card-pack.js';
+import { PACK_FONTS, PATCHED_FONTS, pickableFrameImages } from '../src/renderers/card-pack.js';
 import { mapLimit } from '../src/util/pool.js';
 import { createLogger } from '../src/util/logger.js';
 
@@ -72,8 +72,8 @@ for (const [family, file] of Object.entries(PACK_FONTS)) {
   fs.copyFileSync(path.join(from, 'fonts', file), path.join(to, 'fonts', file));
   fonts[family] = `fonts/${file}`;
 }
-// Czech and Turkish letters: the same patch the compact Card Conjurer gets (safe to repeat on patched fonts)
-const patched = spawnSync(process.platform === 'win32' ? 'python' : 'python3', [path.join(ROOT, 'tools', 'patch-card-fonts.py'), ...Object.values(fonts).map((f) => path.join(to, f))], { encoding: 'utf8' });
+// Czech and Turkish letters in the card fonts: the same patch the compact Card Conjurer gets (safe to repeat on patched fonts)
+const patched = spawnSync(process.platform === 'win32' ? 'python' : 'python3', [path.join(ROOT, 'tools', 'patch-card-fonts.py'), ...PATCHED_FONTS.map((family) => path.join(to, fonts[family]))], { encoding: 'utf8' });
 if (patched.status !== 0) log.warn('could not add the Czech and Turkish letters to the card fonts: run "pip install fonttools" and build again', { error: (patched.stderr || patched.error?.message || '').trim().split('\n').pop() });
 
 const sorted = Object.fromEntries(Object.entries(images).sort(([a], [b]) => a.localeCompare(b)));

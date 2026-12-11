@@ -213,6 +213,8 @@ fields object; `child(name)` nests scopes (`studio:render`). Warnings and errors
 
 - `test/domain.test.js`: card rules (render text, footer defaults, bulk patch, download names).
 - `test/renderer.test.js`: the Renderer seam: frames picked, text lines, sizes and boxes, dropped Text tags, the switch.
+- `test/card-pack.test.js`: the card pack has every frame and mask frame picking can return (walked over every input it
+  reads), every frame the golden baseline drew, every mana symbol and the fonts, and decodes to Card Conjurer's pixels.
 - `test/golden.test.js`: the Renderer conformance suite. The golden card set (`test/golden/cards.js`: every template ×
   frame color × regular/legendary, layout edge cases, every Text tag) is rendered through the renderer the switch picks
   and compared with the baseline Card Conjurer rendered: layout facts exactly (`test/golden/facts.json`), pixels within

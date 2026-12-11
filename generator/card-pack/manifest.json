@@ -691,6 +691,7 @@
   "/img/frames/m15/innerCrowns/m15InnerCrownBundefined.png",
   "/img/frames/m15/innerCrowns/m15InnerCrownCNyx.png",
   "/img/frames/m15/innerCrowns/m15InnerCrownGundefined.png",
+  "/img/frames/m15/innerCrowns/m15InnerCrownLNyx.png",
   "/img/frames/m15/innerCrowns/m15InnerCrownRundefined.png",
   "/img/frames/m15/innerCrowns/m15InnerCrownUundefined.png",
   "/img/frames/m15/innerCrowns/m15InnerCrownWundefined.png"
@@ -700,6 +701,18 @@
   "belerenbsc": "fonts/beleren-bsc.ttf",
   "mplantin": "fonts/mplantin.ttf",
   "mplantini": "fonts/mplantin-i.ttf",
-  "gothammedium": "fonts/gotham-medium.ttf"
+  "gothammedium": "fonts/gotham-medium.ttf",
+  "matrix": "fonts/matrix.ttf",
+  "matrixb": "fonts/matrix-b.ttf",
+  "plantinsemibold": "fonts/plantin-semibold.otf",
+  "goudymedieval": "fonts/goudy-medieval.ttf",
+  "palatino": "fonts/Palatino Font.ttf",
+  "souvenir": "fonts/Souvenir-Itc-T-OT-Bold.otf",
+  "gillsans": "fonts/Gill Sans Medium.otf",
+  "gillsansbold": "fonts/Gill Sans Condensed Bold.otf",
+  "neosans": "fonts/NeoSansProRegular.OTF",
+  "neosansitalic": "fonts/NeoSansProItalic.OTF",
+  "invocation": "fonts/Invocation.ttf",
+  "phyrexian": "fonts/phy.woff2"
  }
 }

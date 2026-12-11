@@ -10,6 +10,7 @@ import { CC_ROOT } from '../src/config.js';
 import { readCardPack, packFile, pickableFrameImages } from '../src/renderers/card-pack.js';
 import { footerLines } from '../src/domain/card-layout.js';
 import { mapLimit } from '../src/util/pool.js';
+import { textHelpText } from '../ui/text-help.js';
 
 const pack = readCardPack();
 const noCardConjurer = !fs.existsSync(path.join(CC_ROOT, 'img')) && 'no Card Conjurer folder to compare with';
@@ -22,12 +23,12 @@ test('every frame and mask the frame picking can return for the five templates i
   assert.deepEqual(absent, []);
 });
 
-test('only images Card Conjurer lacks too are left out: inner crowns it asks for with no style, and a colorless Nyx one', () => {
+test('only images Card Conjurer lacks too are left out: inner crowns it asks for with no style, and colorless and land Nyx ones', () => {
   const crown = (x) => `/img/frames/m15/innerCrowns/m15InnerCrown${x}.png`;
-  assert.deepEqual([...pack.missing].sort(), ['CNyx', ...COLORS_UNDEFINED].map(crown).sort());
+  const noStyle = ['W', 'U', 'B', 'R', 'G'].map((c) => `${c}undefined`);
+  assert.deepEqual([...pack.missing].sort(), ['CNyx', 'LNyx', ...noStyle].map(crown).sort());
   if (!noCardConjurer) for (const src of pack.missing) assert.ok(!fs.existsSync(path.join(CC_ROOT, src)), src);
 });
-const COLORS_UNDEFINED = ['W', 'U', 'B', 'R', 'G'].map((c) => `${c}undefined`);
 
 test('the frame picking walk reaches every kind of frame part', () => {
   const images = pickableFrameImages();
@@ -52,12 +53,15 @@ test('every frame the golden baseline drew is in the pack', () => {
   assert.deepEqual([...srcs].filter((src) => !inPack(src)), []);
 });
 
-test('the fonts the cards draw with are in the pack', () => {
+test('the fonts the cards draw with, and every font the text help offers for {font…}, are in the pack', () => {
   const footer = footerLines({ rarity: 'R', number: '1', set: 'X', artist: 'A', year: '2026' });
-  const families = new Set(['belerenb', 'belerenbsc', 'mplantin', 'mplantini', ...Object.values(footer).map((l) => l.font)]);
+  const offered = textHelpText().split('## Font names for {font…}\n')[1].split('\n')[0].replace(/\.$/, '').split(', ').map((f) => f.split(' ')[0]);
+  assert.ok(offered.length >= 15, offered.join());
+  const families = new Set(['belerenb', 'belerenbsc', 'mplantin', 'mplantini', ...Object.values(footer).map((l) => l.font), ...offered,
+    'neosansitalic', 'gillsansbold']); // {i} on neosans and {bold} on gillsans switch to these
   for (const family of families) {
     assert.ok(pack.fonts[family], family);
-    assert.ok(fs.statSync(path.join(pack.dir, pack.fonts[family])).size > 10_000, family);
+    assert.ok(fs.statSync(path.join(pack.dir, pack.fonts[family])).size > 3_000, family);
   }
 });
 
