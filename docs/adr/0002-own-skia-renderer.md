@@ -1,0 +1,9 @@
+# Cards are drawn by our own Skia renderer in Node, not by Card Conjurer in a browser
+
+Card rendering used to run Card Conjurer's editor page in Chromium (Playwright with the installed Chrome, or hidden Electron windows), with a local HTTP server feeding it a 97 MB folder. We are replacing it with a renderer of our own that draws in Node with a Skia canvas (`@napi-rs/canvas`) in worker threads, using a pruned asset pack built from Card Conjurer's frames, mana symbols and fonts. The aim is speed (no browser start, no page round-trips) and a smaller app, without losing card quality. Card Conjurer's frame picking (autoFrame) and every one of its text tags except `{elemid}` are reproduced. The real-card layout rules (text insets, name and mana fit, P/T avoidance, holo stamp, collector footer) live in one layout module shared by every renderer. Renderers sit behind one Renderer seam. Which renderer draws is a developer switch, never a Studio setting. Card Conjurer stays as a second renderer until golden tests pass for every template, then it is marked obsolete and deleted.
+
+## Considered Options
+
+- **Keep Card Conjurer, drop only the HTTP server** (load files from disk or intercept requests): cheap and pixel-identical, but keeps the browser, Playwright and most of the start-up and per-card cost.
+- **Our own drawing code on an OffscreenCanvas in the browser**: no extra binary in the desktop app, which already ships Chromium, but the server and CLI would still need a browser. We accept about 25 MB more in the desktop app to have one code path everywhere.
+- **Pixel-identical output**: not possible across two canvases. "Identical" means the same layout, checked exactly (frame picks, line breaks, final text sizes, boxes). Pixels are compared within a tolerance against a committed baseline (layout facts as JSON, plus half-size lossless WebP references) made from Card Conjurer renders.
