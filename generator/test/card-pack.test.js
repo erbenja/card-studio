@@ -1,0 +1,79 @@
+// The card pack: the built-in renderer's frames, masks, mana symbols and fonts, built from Card Conjurer by
+// tools/build-card-pack.js. Checked against what the layout module's frame picking can return, what the golden baseline
+// drew, and (while it is still here) the Card Conjurer folder it was built from.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import sharp from 'sharp';
+import { CC_ROOT } from '../src/config.js';
+import { readCardPack, packFile, pickableFrameImages } from '../src/renderers/card-pack.js';
+import { footerLines } from '../src/domain/card-layout.js';
+import { mapLimit } from '../src/util/pool.js';
+
+const pack = readCardPack();
+const noCardConjurer = !fs.existsSync(path.join(CC_ROOT, 'img')) && 'no Card Conjurer folder to compare with';
+const inPack = (src) => !!packFile(pack, src) && fs.existsSync(packFile(pack, src));
+
+test('every frame and mask the frame picking can return for the five templates is in the pack', () => {
+  const images = pickableFrameImages();
+  assert.ok(images.size > 100, `only ${images.size} frame images walked`);
+  const absent = [...images].filter((src) => !inPack(src) && !pack.missing.includes(src));
+  assert.deepEqual(absent, []);
+});
+
+test('only images Card Conjurer lacks too are left out: inner crowns it asks for with no style, and a colorless Nyx one', () => {
+  const crown = (x) => `/img/frames/m15/innerCrowns/m15InnerCrown${x}.png`;
+  assert.deepEqual([...pack.missing].sort(), ['CNyx', ...COLORS_UNDEFINED].map(crown).sort());
+  if (!noCardConjurer) for (const src of pack.missing) assert.ok(!fs.existsSync(path.join(CC_ROOT, src)), src);
+});
+const COLORS_UNDEFINED = ['W', 'U', 'B', 'R', 'G'].map((c) => `${c}undefined`);
+
+test('the frame picking walk reaches every kind of frame part', () => {
+  const images = pickableFrameImages();
+  for (const src of [
+    '/img/frames/m15/regular/m15FrameW.png', '/img/frames/m15/nyx/m15FrameGNyx.png', '/img/frames/m15/regular/m15PTV.png',
+    '/img/frames/m15/regular/lw.png', '/img/frames/m15/crowns/m15CrownM.png', '/img/frames/m15/crowns/m15CrownUFloating.png',
+    '/img/frames/m15/crowns/m15CrownFloatingOutline.png', '/img/frames/m15/innerCrowns/m15InnerCrownBNyx.png',
+    '/img/frames/m15/borderless/m15GenericShowcaseFrameC.png', '/img/frames/m15/borderless/pt/a.png',
+    '/img/frames/m15/genericShowcase/m15GenericShowcaseMaskPinline.png', '/img/frames/m15/regular/m15MaskRules.png',
+    '/img/frames/maskRightHalf.png', '/img/black.png',
+    '/img/frames/m15/holoStamps/m15HoloStampR.png', '/img/frames/m15/holoStamps/gray.png', '/img/frames/m15/holoStamps/stamp.png',
+    '/img/frames/token/m15/regular/g.png', '/img/frames/token/regular/tokenFrameLRegular.png', '/img/frames/token/short/tokenFrameUShort.png',
+    '/img/frames/token/tall/tokenFrameBTall.png', '/img/frames/token/textless/tokenFrameMTextless.png',
+    '/img/frames/token/textless-borderless/tokenFrameATextless.png',
+  ]) assert.ok(images.has(src), src);
+});
+
+test('every frame the golden baseline drew is in the pack', () => {
+  const facts = JSON.parse(fs.readFileSync(new URL('./golden/facts.json', import.meta.url), 'utf8'));
+  const srcs = new Set(Object.values(facts).flatMap((f) => f.frames.map((x) => x.src)));
+  assert.ok(srcs.size > 20);
+  assert.deepEqual([...srcs].filter((src) => !inPack(src)), []);
+});
+
+test('the fonts the cards draw with are in the pack', () => {
+  const footer = footerLines({ rarity: 'R', number: '1', set: 'X', artist: 'A', year: '2026' });
+  const families = new Set(['belerenb', 'belerenbsc', 'mplantin', 'mplantini', ...Object.values(footer).map((l) => l.font)]);
+  for (const family of families) {
+    assert.ok(pack.fonts[family], family);
+    assert.ok(fs.statSync(path.join(pack.dir, pack.fonts[family])).size > 10_000, family);
+  }
+});
+
+test('every mana symbol is in the pack', { skip: noCardConjurer }, () => {
+  const dir = path.join(CC_ROOT, 'img', 'manaSymbols');
+  const all = fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())
+    .map((e) => '/' + path.relative(CC_ROOT, path.join(e.parentPath, e.name)).split(path.sep).join('/'));
+  assert.ok(all.length > 100);
+  assert.deepEqual(all.filter((src) => !inPack(src)), []);
+});
+
+test('every image in the pack decodes to the same pixels as its Card Conjurer source', { skip: noCardConjurer, timeout: 300_000 }, async () => {
+  const raw = async (file) => { const { data, info } = await sharp(file).raw().toBuffer({ resolveWithObject: true }); return { data, info: [info.width, info.height, info.channels, info.depth] }; };
+  const differ = await mapLimit(Object.keys(pack.images).filter((src) => !src.endsWith('.svg')), 8, async (src) => {
+    const [a, b] = await Promise.all([raw(path.join(CC_ROOT, src)), raw(packFile(pack, src))]);
+    return a.data.equals(b.data) && String(a.info) === String(b.info) ? null : src;
+  });
+  assert.deepEqual(differ.filter(Boolean), []);
+});

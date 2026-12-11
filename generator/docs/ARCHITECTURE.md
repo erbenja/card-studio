@@ -183,6 +183,7 @@ helper as `extraResources`, sharp unpacked from the archive, ad-hoc macOS signat
 | card renderer | `--renderer` (CLIs) | `CARD_RENDERER` | `cardconjurer` |
 | workspace folder | `--workspace` | `WORKSPACE` | `./workspace` |
 | Card Conjurer folder | | `CC_ROOT` | `../cardconjurer-compact` if built, else `../cardconjurer` |
+| card pack (built-in renderer) | | `CARD_PACK` | `./card-pack` (`npm run build:card-pack`) |
 | OCR helper | | `OCR_BIN` | `bin/ocr` (macOS), `tools/ocr.ps1` (Windows) |
 | log level | | `LOG_LEVEL` | `info` |
 | log format | | `LOG_FORMAT` (`pretty` / `json`) | `pretty` |
@@ -236,12 +237,13 @@ generator/
     domain/      card.js, templates.js, card-layout.js, errors.js
     services/    *-service.js, index.js
     data/        index.js, blobs.js, sqlite/
-    renderers/   index.js (the Renderer seam), cardconjurer/ (index.js, browsers/)
+    renderers/   index.js (the Renderer seam), cardconjurer/ (index.js, browsers/), card-pack.js (the card pack's manifest, frames frame picking can return)
     engines/     extract-card, extract-pool, extract-worker, ocr, symbols, place-art, art-window, setsymbol
     util/        logger.js, pool.js, zip.js
   cli/           generate, extract, render, examples, eval
+  card-pack/     the built-in renderer's frames, mana symbols and fonts (built by tools/build-card-pack.js)
   ui/            the Studio's browser app (index.html, app.js, style.css)
-  tools/         ocr.swift / ocr.ps1 (OCR helpers), build-ocr, compact-cardconjurer, sharp-binaries, make-icons, imgdiff, italic-fixtures, golden, render-timing
+  tools/         ocr.swift / ocr.ps1 (OCR helpers), build-ocr, compact-cardconjurer, build-card-pack, sharp-binaries, make-icons, imgdiff, italic-fixtures, golden, render-timing
   test/          golden/ (the golden card set and its baseline)
   docs/          this document, render-speed.md
 ```

@@ -150,6 +150,12 @@ automatically once built, so a server deployment needs only that folder. Re-run 
 adding a template, add its frame folders to `tools/compact-cardconjurer.js`. `CC_ROOT=../cardconjurer` forces the
 full checkout.
 
+**Card pack.** The built-in renderer (in progress, see issue #22) draws from `card-pack/` only, never from Card
+Conjurer. `npm run build:card-pack` builds it from the Card Conjurer folder (`CC_ROOT`, or `--from dir`): the frames and
+masks the templates can pick (found by walking the frame picking in `src/domain/card-layout.js`), every mana symbol and
+the card fonts, recompressed losslessly (WebP), ~52 MB. It prints the pack's size against Card Conjurer's. Re-run it
+after changing frame picking or the templates; `test/card-pack.test.js` fails until the pack has every frame.
+
 ## Desktop app (macOS and Windows)
 The Card Studio also ships as a desktop app (Electron). It is the same UI, API, services and data; the difference is
 that Electron's own Chromium renders the cards in hidden windows, so users need neither Google Chrome nor Node.

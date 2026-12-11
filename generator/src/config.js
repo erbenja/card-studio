@@ -2,6 +2,7 @@
 //   --port 4300 | PORT        --jobs 2 | JOBS (cards rendered at once)
 //   CARD_RENDERER=<name>      the card renderer (src/renderers/index.js; default cardconjurer)
 //   CC_ROOT=<dir>             the Card Conjurer folder (default ../cardconjurer-compact if built, else ../cardconjurer)
+//   CARD_PACK=<dir>           the built-in renderer's asset pack (default ./card-pack; tools/build-card-pack.js)
 //   WORKSPACE=<dir>           uploads, saved cards, art library (default ./workspace)
 //   CHANGELOG_FILE=<file>     the changelog shown in the app (default ../CHANGELOG.md; the desktop app sets it)
 //   records live in <workspace>/studio.db (SQLite); images are files in the workspace
@@ -16,6 +17,8 @@ export const CARD_RENDERER = process.env.CARD_RENDERER || '';
 export const CC_ROOT = process.env.CC_ROOT ? path.resolve(process.env.CC_ROOT)
   : [path.join(ROOT, '..', 'cardconjurer-compact'), path.join(ROOT, '..', 'cardconjurer')]
     .find((d) => fs.existsSync(path.join(d, 'creator', 'index.html'))) || path.join(ROOT, '..', 'cardconjurer');
+/** The built-in renderer's asset pack (frames, mana symbols, fonts), built from Card Conjurer by tools/build-card-pack.js. */
+export const CARD_PACK = path.resolve(process.env.CARD_PACK || path.join(ROOT, 'card-pack'));
 /** The app version, from package.json (the release bumps it): the server reports it and stamps it into the web UI. */
 export const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 
