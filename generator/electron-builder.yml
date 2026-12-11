@@ -25,6 +25,7 @@ extraResources:
 # archive can't require modules inside it, so tesseract.js's whole dependency tree is unpacked.
 asarUnpack:
   - "**/node_modules/sharp/**/*"
+  - "**/node_modules/@napi-rs/**/*" # the built-in renderer's Skia canvas (native)
   - "**/node_modules/@img/**/*"
   - "**/node_modules/{tesseract.js,tesseract.js-core,@tesseract.js-data,bmp-js,idb-keyval,is-url,node-fetch,whatwg-url,tr46,webidl-conversions,regenerator-runtime,wasm-feature-detect,zlibjs}/**/*"
 

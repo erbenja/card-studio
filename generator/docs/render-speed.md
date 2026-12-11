@@ -28,3 +28,26 @@ Per-card phases (median ms):
 The large art was made with
 `sharp({ create: { width: 4000, height: 3000, channels: 3, noise: { type: 'gaussian', mean: 128, sigma: 60 } } }).jpeg({ quality: 90 })`.
 Noise doesn't compress, so the PNG encode is slower than with a photo.
+
+## Built-in renderer, regular template (2026-12-11)
+
+Same machine, Node v24.16.0, `@napi-rs/canvas` 1.2.1, `--renderer skia` (issue #26). PNG at zlib level 1 with the
+Paeth filter.
+
+| Art | Cold start: open | Cold start: first card | Per card |
+|---|---|---|---|
+| Golden art, `--cold 5 --rounds 10` | 35 ms | 307 ms | 136 ms |
+| Large art (the same 4000×3000 noise JPEG), `--cold 3 --rounds 10` | 36 ms | 540 ms | 379 ms |
+
+Per-card phases (median ms). Drawing is deferred in Skia: a phase's time lands where the drawing is next needed, mostly
+in `drawCard` and `encode` (which includes rasterizing the card).
+
+| Art | drawArt | drawCard | encode | pixels | total |
+|---|---|---|---|---|---|
+| Golden art | 1 | 44 | 85 | 4 | 135 |
+| Large art | 104 | 0 | 268 | 5 | 378 |
+
+The timing mix repeats three cards, so their composed frames are always among the few a worker keeps (as when a card
+is being edited). With frames that change on every card (the 22 regular golden color cards in turn, golden art,
+`jobs: 1`), the median per card is 188 ms for the built-in renderer and 177 ms for Card Conjurer: composing the frames
+then costs about 45 ms.

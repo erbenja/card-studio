@@ -88,9 +88,12 @@ export class CardService {
   /** Every saved card with outdated() as `old`, most recently edited first: [{id, card, updated, renderVersion, …, old}]. */
   async listOutdated() { return (await this.cards.list()).map((r) => ({ ...r, old: this.outdated(r) })); }
 
+  /** The full PNG and its thumbnail, made from the render's raw pixels when the renderer gives them (no PNG decode). */
   async writeImages(id, png) {
     await this.cardImages.write(`${id}.png`, png);
-    await this.cardImages.write(`${id}.webp`, await sharp(png).resize(300).webp({ quality: 80 }).toBuffer());
+    const p = png.pixels;
+    const image = p ? sharp(p.data, { raw: { width: p.width, height: p.height, channels: 4 } }) : sharp(png);
+    await this.cardImages.write(`${id}.webp`, await image.resize(300).webp({ quality: 80 }).toBuffer());
   }
 
   /**

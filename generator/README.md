@@ -150,9 +150,10 @@ automatically once built, so a server deployment needs only that folder. Re-run 
 adding a template, add its frame folders to `tools/compact-cardconjurer.js`. `CC_ROOT=../cardconjurer` forces the
 full checkout.
 
-**Card pack.** The built-in renderer (in progress, see issue #22) draws from `card-pack/` only, never from Card
-Conjurer. `npm run build:card-pack` builds it from the Card Conjurer folder (`CC_ROOT`, or `--from dir`): the frames and
-masks the templates can pick (found by walking the frame picking in `src/domain/card-layout.js`), every mana symbol and
+**Card pack.** The built-in renderer (`CARD_RENDERER=skia`, or `--renderer skia` on the CLIs; in progress, see issue
+#22: it draws the regular template so far) draws from `card-pack/` only, never from Card Conjurer, and needs no browser.
+`npm run build:card-pack` builds the pack from the Card Conjurer folder (`CC_ROOT`, or `--from dir`): the frames and
+masks the templates can pick (found by walking the frame picking in `src/domain/card-layout.js`), the corner cutout, every mana symbol and
 the card fonts (and those the text help offers for `{font…}`), recompressed losslessly (WebP), ~52 MB. It prints the pack's size against Card Conjurer's. Re-run it
 after changing frame picking or the templates; `test/card-pack.test.js` fails until the pack has every frame.
 
@@ -320,7 +321,8 @@ node cli/eval.js testdata-italic/cards.json testdata-italic/results.json
 
 ## Renderer checks
 `test/golden.test.js` (part of `npm test`) renders the golden card set and compares it with the committed baseline:
-layout facts exactly, pixels within a tolerance. `CARD_RENDERER=<name> npm test` checks another renderer.
+layout facts exactly, pixels within a tolerance, for every renderer (Card Conjurer only with Chrome; cards of templates
+a renderer doesn't draw yet skip). `CARD_RENDERER=<name> npm test` checks one renderer, and runs the Studio's tests with it.
 `node tools/golden.js` regenerates the baseline after a layout change that is meant (check the changed
 `test/golden/refs/*.webp` by eye). `node tools/render-timing.js [--renderer NAME] [--art <image>]` prints cold-start and
 per-card times; the baseline is in `docs/render-speed.md`.

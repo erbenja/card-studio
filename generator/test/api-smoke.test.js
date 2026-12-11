@@ -1,5 +1,6 @@
 // End-to-end: starts the Studio on a temporary workspace and exercises every endpoint.
-// Needs Chrome (Card Conjurer renderer); the extract step also needs the OCR helper (skipped without it).
+// Uses the renderer the developer switch picks (CARD_RENDERER; Card Conjurer needs Chrome), and only the templates it
+// can draw; the extract step also needs the OCR helper (skipped without it).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,6 +8,10 @@ import path from 'node:path';
 import http from 'node:http';
 import sharp from 'sharp';
 import { startStudio } from './studio-helper.js';
+import { rendererTemplates } from '../src/renderers/index.js';
+
+/** Whether the renderer the Studio uses can draw a template (the built-in one doesn't draw every template yet). */
+const draws = (template) => rendererTemplates().includes(template);
 
 /**
  * Structured noise: correlates well with itself after scaling, nothing else in the library looks like it.
@@ -86,7 +91,7 @@ test('studio API', { timeout: 180_000 }, async (t) => {
     // frame Card Conjurer doesn't have (m15FrameLNyx.png) and gets the plain one
     ...['{2}{W}', '{G/W}{G/W}'].map((mana) => render({ mana, type: 'Enchantment Creature — Nymph' })),
     // tokens: the token frame renders (with and without P/T, rare with a holo stamp)
-    ...tokens.map((tok) => render({ mana: '', template: 'token', type: 'Token Creature — Zesty Human', ...tok })),
+    ...(draws('token') ? tokens : []).map((tok) => render({ mana: '', template: 'token', type: 'Token Creature — Zesty Human', ...tok })),
   ]);
   for (const r of [preview, ptLong, ptNone, snow, gold, hybrid, rareRender, czechRender, turkishRender, latinRender, longName, ...rest]) {
     assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/png');
@@ -215,9 +220,10 @@ test('studio API', { timeout: 180_000 }, async (t) => {
 
   // bulk edit: saved at once without rendering, then re-rendered by the background re-render job
   const before = (await json(`/api/cards/${saved.id}`)).body.updated;
-  assert.deepEqual((await json(`/api/cards/${saved.id}/patch`, { method: 'POST', body: { template: 'borderless', footer: { set: 'tst', number: '007' } } })).body, { ok: true });
+  const newTemplate = draws('borderless') ? 'borderless' : 'regular';
+  assert.deepEqual((await json(`/api/cards/${saved.id}/patch`, { method: 'POST', body: { template: newTemplate, footer: { set: 'tst', number: '007' } } })).body, { ok: true });
   const patchedRec = (await json(`/api/cards/${saved.id}`)).body, patched = patchedRec.card;
-  assert.equal(patched.template, 'borderless'); assert.equal(patched.footer.set, 'TST'); assert.equal(patched.footer.number, '007');
+  assert.equal(patched.template, newTemplate); assert.equal(patched.footer.set, 'TST'); assert.equal(patched.footer.number, '007');
   assert.notEqual(patchedRec.updated, before);
   let rr = (await json('/api/rerender', { method: 'POST', body: { action: 'status', ids: [saved.id] } })).body;
   assert.ok(rr.pending === 1 || rr.job?.done >= 1, JSON.stringify(rr)); // queued (or already re-rendered)

@@ -126,6 +126,18 @@ export const typeWidth = (type, { setSymbolX, footer }) => (footer ? Math.min(ty
  */
 export const ptZone = (template) => { const b = TEMPLATES[template].ptBox; return { x0: Math.round((b.x + 0.008) * CARD_W), y0: Math.round((b.y + 0.006) * CARD_H) }; };
 export const ptAvoidedHeight = (template, rulesY) => Math.max(0.05, TEMPLATES[template].ptBox.y + 0.004 - rulesY);
+/**
+ * Whether the rules text runs into the P/T zone, worked out from where its lines' ink is (no test draw): ink is a list
+ * of boxes {x0, y0, x1, y1} in card px (each word, symbol and flavor bar as measured), rules the rules box {x, y, width,
+ * height}. Ink counts from the coverage that makes a pixel visibly drawn (alpha over 40 of 255), as the test draw
+ * did: a box must reach that far past the zone's edge.
+ */
+export function runsIntoPt(ink, template, rules) {
+  const { x0, y0 } = ptZone(template);
+  const x1 = Math.round((rules.x + rules.width) * CARD_W), y1 = Math.round((rules.y + rules.height) * CARD_H);
+  const reach = 40 / 255;
+  return x1 > x0 && y1 > y0 && ink.some((b) => b.x1 > x0 + reach && b.y1 > y0 + reach && b.x0 < x1 - reach && b.y0 < y1 - reach);
+}
 /** Whether the P/T rule applies: a card with P/T and rules text, on a template with a P/T box and a rules box. */
 export const ptMatters = (c, template, hasRulesBox) => !!(c.pt && TEMPLATES[template].ptBox && c.rules && hasRulesBox);
 

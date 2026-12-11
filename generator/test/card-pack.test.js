@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { CC_ROOT } from '../src/config.js';
-import { readCardPack, packFile, pickableFrameImages } from '../src/renderers/card-pack.js';
+import { readCardPack, packFile, pickableFrameImages, pickableMasks, maskRegions, CARD_IMAGES } from '../src/renderers/card-pack.js';
 import { footerLines } from '../src/domain/card-layout.js';
 import { mapLimit } from '../src/util/pool.js';
 import { textHelpText } from '../ui/text-help.js';
@@ -80,4 +80,38 @@ test('every image in the pack decodes to the same pixels as its Card Conjurer so
     return a.data.equals(b.data) && String(a.info) === String(b.info) ? null : src;
   });
   assert.deepEqual(differ.filter(Boolean), []);
+});
+
+test('the images every card is drawn with are in the pack', () => {
+  assert.deepEqual(CARD_IMAGES.filter((src) => !inPack(src)), []);
+});
+
+test('every mask has its regions, and they hold every pixel the mask doesn\'t leave transparent', async () => {
+  const masks = [...pickableMasks()].filter((src) => !pack.missing.includes(src));
+  assert.ok(masks.length >= 8, masks.join());
+  assert.deepEqual(masks.filter((src) => !pack.maskRegions[src]), []);
+  for (const src of masks) {
+    const { data, info } = await sharp(packFile(pack, src)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const rects = pack.maskRegions[src];
+    const sx = 2010 / info.width, sy = 2814 / info.height;
+    const inside = (x, y) => rects.some(([rx, ry, w, h]) => x >= rx && x < rx + w && y >= ry && y < ry + h);
+    let outside = 0;
+    for (let y = 0; y < info.height; y++) for (let x = 0; x < info.width; x++) {
+      if (data[(y * info.width + x) * 4 + 3] && !(inside(Math.floor(x * sx), Math.floor(y * sy)) && inside(Math.ceil((x + 1) * sx) - 1, Math.ceil((y + 1) * sy) - 1))) outside++;
+    }
+    assert.equal(outside, 0, `${src}: ${outside} px outside its regions`);
+    assert.deepEqual(maskRegions(data, info.width, info.height), rects, `${src}: regions as the pack tool works them out`);
+  }
+});
+
+test('mask regions: bands of rows, split at wide gaps, joined down, grown a little', () => {
+  // a 64×32 mask, card-sized 2010×2814 when drawn: two blocks in the top band, one row-spanning bar below
+  const w = 64, h = 32, rgba = new Uint8Array(w * h * 4);
+  const fill = (x0, y0, x1, y1) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) rgba[(y * w + x) * 4 + 3] = 255; };
+  fill(0, 0, 4, 16); fill(40, 0, 44, 16); fill(0, 16, 4, 32);
+  const sx = 2010 / w, sy = 2814 / h;
+  assert.deepEqual(maskRegions(rgba, w, h), [
+    [0, 0, Math.ceil(4 * sx) + 2, 2814], // the left column: two bands joined, down to the card's edge
+    [Math.floor(40 * sx) - 2, 0, Math.ceil(44 * sx) + 2 - (Math.floor(40 * sx) - 2), Math.ceil(16 * sy) + 2],
+  ]);
 });

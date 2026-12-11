@@ -1,7 +1,7 @@
 // Build the built-in renderer's card pack from Card Conjurer: only the frames and masks the templates can pick (found by
-// walking the layout module's frame picking, holo stamps included), every mana symbol (any can appear in rules text),
-// and the fonts the cards draw with. Images are recompressed losslessly: each frame becomes a lossless WebP when that is
-// smaller and decodes to exactly the same pixels, else the original is copied. Re-running replaces the pack.
+// walking the layout module's frame picking, holo stamps included), the images every card is drawn with (CARD_IMAGES),
+// every mana symbol (any can appear in rules text), and the fonts the cards draw with. Images are recompressed
+// losslessly: each frame becomes a lossless WebP when that is smaller and decodes to exactly the same pixels, else the original is copied. Re-running replaces the pack.
 // Usage: node tools/build-card-pack.js [--from <Card Conjurer folder, default CC_ROOT>] [--to <pack, default CARD_PACK>]
 //   (npm run build:card-pack). Prints the pack's size against the Card Conjurer folder's.
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import sharp from 'sharp';
 import { ROOT, CC_ROOT, CARD_PACK } from '../src/config.js';
-import { PACK_FONTS, PATCHED_FONTS, pickableFrameImages } from '../src/renderers/card-pack.js';
+import { PACK_FONTS, PATCHED_FONTS, CARD_IMAGES, pickableFrameImages, pickableMasks, maskRegions } from '../src/renderers/card-pack.js';
 import { mapLimit } from '../src/util/pool.js';
 import { createLogger } from '../src/util/logger.js';
 
@@ -25,7 +25,7 @@ const filesIn = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: t
 const srcOf = (file) => '/' + path.relative(from, file).split(path.sep).join('/');
 const sizeOf = (dir) => filesIn(dir).reduce((n, f) => n + fs.statSync(f).size, 0);
 
-const frames = [...pickableFrameImages()].sort();
+const frames = [...new Set([...pickableFrameImages(), ...CARD_IMAGES])].sort();
 const missing = frames.filter((src) => !fs.existsSync(path.join(from, src)));
 const manaSymbols = filesIn(path.join(from, 'img', 'manaSymbols')).map(srcOf).sort();
 
@@ -77,7 +77,13 @@ const patched = spawnSync(process.platform === 'win32' ? 'python' : 'python3', [
 if (patched.status !== 0) log.warn('could not add the Czech and Turkish letters to the card fonts: run "pip install fonttools" and build again', { error: (patched.stderr || patched.error?.message || '').trim().split('\n').pop() });
 
 const sorted = Object.fromEntries(Object.entries(images).sort(([a], [b]) => a.localeCompare(b)));
-fs.writeFileSync(path.join(to, 'manifest.json'), JSON.stringify({ images: sorted, missing, fonts }, null, 1) + '\n');
+// where each mask covers anything, so the renderer composes masked frames only there
+const regions = {};
+for (const src of [...pickableMasks()].filter((m) => images[m]).sort()) {
+  const { data, info } = await sharp(path.join(to, images[src])).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  regions[src] = maskRegions(data, info.width, info.height);
+}
+fs.writeFileSync(path.join(to, 'manifest.json'), JSON.stringify({ images: sorted, missing, fonts, maskRegions: regions }, null, 1) + '\n');
 
 const mb = (n) => `${(n / 1e6).toFixed(1)} MB`;
 const part = (prefix) => Object.entries(sorted).filter(([src]) => src.startsWith(prefix)).reduce((n, [, f]) => n + fs.statSync(path.join(to, f)).size, 0);

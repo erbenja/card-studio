@@ -42,7 +42,7 @@ flowchart TD
 | Endpoints | `server/endpoints/*.js` | read the request, call **one** service method, return its result | touch files, engines or stores |
 | Services | `src/services/*.js` | the application logic, one responsibility each | see `req`/`res`, know how records are stored |
 | Domain | `src/domain/*.js` | pure functions and data: card record rules, templates, the real-card layout rules (`card-layout.js`), error types | do I/O |
-| Renderers | `src/renderers/` | draw a card to PNG behind one seam (`index.js`); Card Conjurer in a browser page is the one renderer for now | know about the Studio |
+| Renderers | `src/renderers/` | draw a card to PNG behind one seam (`index.js`): Card Conjurer in a browser page (the default), or the built-in Skia renderer | know about the Studio |
 | Engines | `src/engines/*.js` | heavy algorithms: OCR, text extraction, art matching math | know about the Studio |
 | Data | `src/data/` | persist records (repositories) and images (blob stores) | contain logic beyond storage |
 
@@ -147,9 +147,27 @@ the layout decided (`nameFit`, `ptAvoided`, `tokenText`, `textDropped`, per-phas
 drawn, the lines, final text size and box of each text box, dropped Text tags). Which renderer draws is a developer switch:
 `CARD_RENDERER`, or `--renderer` on the CLIs; the Studio has no setting for it. What decides where things go on a real
 card (rules text inset and italics, name and mana cost, type line and set symbol, P/T avoidance, holo stamp, collector
-footer, full-art token rules box, frame picking) lives in `src/domain/card-layout.js`, shared by every renderer.
+footer, full-art token rules box, frame picking) lives in `src/domain/card-layout.js`, shared by every renderer. An opened
+renderer also says which templates it can draw (`templates`; `rendererTemplates(name)` without opening it); it fails with
+a clear error for the others.
 
-The one renderer for now, Card Conjurer (`src/renderers/cardconjurer/`), renders through a **page driver**, a private
+| Renderer | Switch name | Draws with | Templates |
+|---|---|---|---|
+| Card Conjurer (`src/renderers/cardconjurer/`) | `cardconjurer` (default) | Card Conjurer's editor page in a browser, fed by a local HTTP server | all |
+| Built-in (`src/renderers/skia/`) | `skia` | Skia (`@napi-rs/canvas`) in Node worker threads, from the card pack only | regular (the others follow, one per issue) |
+
+**The built-in renderer** (ADR 0002) opens `jobs` worker threads (`worker.js`), each with the card pack open (fonts
+registered, images decoded on first use and kept); the main thread never draws. A worker draws a card
+(`draw-card.js`) as Card Conjurer composes it: art (fitted to the art window, or placed as given), the frames (each kept
+where its masks are; the last few frame stacks are kept, so a card being edited is cheap to draw again), the text boxes,
+the set symbol, the collector footer, the corners cut out. `text-engine.js` is Card Conjurer's text engine ported:
+every Text tag but `{elemid…}`, shrink-to-fit and one-line text, recording each line's text and ink. The P/T rule uses
+that ink (`runsIntoPt` in the layout module) instead of a test draw. `frame-versions.js` holds each Card Conjurer frame
+version's art window, set symbol box and text boxes. The PNG is encoded in the worker (zlib level 1, Paeth filter,
+measured in `index.js`), and the raw RGBA comes back with it (`png.pixels`) so the Card library thumbnail is made without
+decoding the PNG. Text is drawn in Skia's portable mode, so layout facts and pixels don't depend on the OS.
+
+Card Conjurer (`src/renderers/cardconjurer/`) renders through a **page driver**, a private
 detail of it: `driver.openPage({ base, viewport, onError })` returns `{ evaluate(fn, arg), waitFor(fn, timeout), close() }`,
 and the driver blocks every request outside the local Card Conjurer server. Card Conjurer, the per-card files (art, set
 symbols under `/__file/<id>/`) and the layout module (under `/__lib/`, imported by the page) come from one Node static
@@ -197,7 +215,7 @@ fields object; `child(name)` nests scopes (`studio:render`). Warnings and errors
   `debug` (`LOG_LEVEL=debug`). `LOG_FORMAT=json` writes one JSON object per line for log tools.
 - CLIs use `createLogger(name, { plain: true })`: their report prints as plain lines. `cli/extract.js --debug`
   turns on the extractor's debug output (also in its worker threads).
-- Renderers and engines log under their own scope (`cardconjurer`, `extract`, `symbols`).
+- Renderers and engines log under their own scope (`cardconjurer`, `skia`, `extract`, `symbols`).
 
 ## Adding things
 
@@ -213,17 +231,21 @@ fields object; `child(name)` nests scopes (`studio:render`). Warnings and errors
 
 - `test/domain.test.js`: card rules (render text, footer defaults, bulk patch, download names).
 - `test/renderer.test.js`: the Renderer seam: frames picked, text lines, sizes and boxes, dropped Text tags, the switch.
+  Like the conformance suite, it runs the renderer `CARD_RENDERER` names, or every renderer when it isn't set.
+- `test/skia-renderer.test.js`: the built-in renderer: the templates it draws, the raw pixels, the main thread kept
+  free while it draws, and that it needs only the card pack (no Card Conjurer folder, no browser).
 - `test/card-pack.test.js`: the card pack has every frame and mask frame picking can return (walked over every input it
   reads), every frame the golden baseline drew, every mana symbol and the fonts, and decodes to Card Conjurer's pixels.
 - `test/golden.test.js`: the Renderer conformance suite. The golden card set (`test/golden/cards.js`: every template ×
   frame color × regular/legendary, layout edge cases, every Text tag) is rendered through the renderer the switch picks
-  and compared with the baseline Card Conjurer rendered: layout facts exactly (`test/golden/facts.json`), pixels within
+  (every renderer when it isn't set; cards of templates a renderer doesn't draw yet skip) and compared with the baseline Card Conjurer rendered: layout facts exactly (`test/golden/facts.json`), pixels within
   a tolerance (mean per-channel difference at half size, against `test/golden/refs/<id>.webp`). `node tools/golden.js`
   regenerates the baseline (`--only id,…` for some cards), only when a layout change is meant.
 - `test/store.test.js`: the SQLite store (cards, art, blobs, reopening).
 - `test/logger.test.js`: formats, levels, scopes.
 - `test/api-smoke.test.js`: starts the Studio on a temporary workspace and exercises every endpoint
-  with self-made fixtures (needs Chrome; the extract step needs the OCR helper).
+  with self-made fixtures, using only the templates the chosen renderer draws (Card Conjurer needs Chrome; the extract
+  step needs the OCR helper).
 
 Render speed is measured separately with `node tools/render-timing.js` (cold start and per-card time through the seam);
 the baseline numbers are in `docs/render-speed.md`. Extraction accuracy is measured separately with `cli/generate.js` + `cli/extract.js` + `cli/eval.js` (see README).
@@ -239,7 +261,7 @@ generator/
     domain/      card.js, templates.js, card-layout.js, errors.js
     services/    *-service.js, index.js
     data/        index.js, blobs.js, sqlite/
-    renderers/   index.js (the Renderer seam), cardconjurer/ (index.js, browsers/), card-pack.js (the card pack's manifest, frames frame picking can return)
+    renderers/   index.js (the Renderer seam), cardconjurer/ (index.js, browsers/), skia/ (the built-in renderer: index.js, worker.js, draw-card.js, text-engine.js, assets.js, frame-versions.js), card-pack.js (the card pack's manifest, frames frame picking can return)
     engines/     extract-card, extract-pool, extract-worker, ocr, symbols, place-art, art-window, setsymbol
     util/        logger.js, pool.js, zip.js
   cli/           generate, extract, render, examples, eval

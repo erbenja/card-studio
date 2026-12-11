@@ -1,6 +1,6 @@
 // Runtime settings for the Studio, from flags and environment. The only place paths are decided.
 //   --port 4300 | PORT        --jobs 2 | JOBS (cards rendered at once)
-//   CARD_RENDERER=<name>      the card renderer (src/renderers/index.js; default cardconjurer)
+//   CARD_RENDERER=<name>      the card renderer: cardconjurer (default) or skia, the built-in one (src/renderers/index.js)
 //   CC_ROOT=<dir>             the Card Conjurer folder (default ../cardconjurer-compact if built, else ../cardconjurer)
 //   CARD_PACK=<dir>           the built-in renderer's asset pack (default ./card-pack; tools/build-card-pack.js)
 //   WORKSPACE=<dir>           uploads, saved cards, art library (default ./workspace)
