@@ -1,12 +1,13 @@
 // Render a showcase of a frame template: every frame color, each as a regular and a legendary card,
-// plus a contact sheet. Colors and crowns are chosen by Card Conjurer's autoFrame from mana cost / type.
+// plus a contact sheet. Colors and crowns are picked from mana cost / type (src/domain/card-layout.js pickFrames).
 // Each card gets a collector footer and set symbol; rarities cycle C/U (regular) and R/M (legendary, holo stamp).
 //
-// Usage: node cli/examples.js <art image> [--template borderless] [--out examples/<template>] [--jobs N]
+// Usage: node cli/examples.js <art image> [--template borderless] [--out examples/<template>] [--jobs N] [--renderer NAME]
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
-import { openCardConjurer, TEMPLATES, CARD_SIZE } from '../src/engines/cardconjurer.js';
+import { openRenderer } from '../src/renderers/index.js';
+import { TEMPLATES, CARD_SIZE } from '../src/domain/templates.js';
 import { mapLimit, defaultRenderJobs } from '../src/util/pool.js';
 import { createLogger } from '../src/util/logger.js';
 
@@ -16,10 +17,11 @@ const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf(name); if (i < 0) return def; const v = args[i + 1]; args.splice(i, 2); return v; };
 const template = opt('--template', 'borderless');
 const jobs = parseInt(opt('--jobs', String(defaultRenderJobs())), 10);
+const renderer = opt('--renderer', undefined);
 const outDir = path.resolve(opt('--out', path.join('examples', template)));
 const artPath = args[0] && path.resolve(args[0]);
 if (!artPath || !TEMPLATES[template]) {
-  log.error(`Usage: node cli/examples.js <art image> [--template ${Object.keys(TEMPLATES).join('|')}] [--out <dir>] [--jobs N]`);
+  log.error(`Usage: node cli/examples.js <art image> [--template ${Object.keys(TEMPLATES).join('|')}] [--out <dir>] [--jobs N] [--renderer NAME]`);
   process.exit(1);
 }
 
@@ -55,7 +57,7 @@ const items = SETS.flatMap(([label, regular, legendary], i) => [['regular', regu
     c: { ...c, footer: { rarity: kind === 'regular' ? 'CU'[i % 2] : 'RM'[i % 2], number: String(2 * i + k + 1).padStart(4, '0'), set: 'CUS', language: 'EN', artist: 'Placeholder', year: String(new Date().getFullYear()) } },
     file: `${String(i + 1).padStart(2, '0')}-${label}-${kind}.png`,
   })));
-const cc = await openCardConjurer({ jobs });
+const cc = await openRenderer({ renderer, jobs });
 const files = await mapLimit(items, cc.jobs, async ({ c, file }) => {
   await fs.promises.writeFile(path.join(outDir, file), await cc.render({ ...c, artist: 'Placeholder' }, { artPath, template }));
   log.info(`✓ ${file}  ${c.mana} | ${c.type} | ${c.footer.rarity}`);

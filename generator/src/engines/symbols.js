@@ -1,7 +1,7 @@
 // Mana-symbol detection by masked normalized cross-correlation against Card Conjurer's own symbol SVGs.
 import sharp from 'sharp';
 import path from 'node:path';
-import { CC_ROOT } from './cardconjurer.js';
+import { CC_ROOT } from '../renderers/cardconjurer/index.js';
 import { createLogger } from '../util/logger.js';
 
 const log = createLogger('symbols');

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Card text: the `{elemid…}` code, which read a field of the old card editor rather than the card, is no longer drawn.
+
 ## v1.3.1 — 2026-12-10
 
 - **Set code box**: a set's Assigned symbol sits in a slot beside its code, to assign, change or remove it, in the editor, Card library, bulk Edit and the Table view.

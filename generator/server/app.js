@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import { createStore } from '../src/data/index.js';
 import { createServices } from '../src/services/index.js';
-import { CC_ROOT } from '../src/engines/cardconjurer.js';
+import { CC_ROOT } from '../src/renderers/cardconjurer/index.js';
 import { createRouter } from './router.js';
 import endpoints from './endpoints/index.js';
 import { createLogger } from '../src/util/logger.js';
@@ -12,7 +12,7 @@ import { createLogger } from '../src/util/logger.js';
 const log = createLogger('studio');
 
 /**
- * Start the Studio. `config` from loadConfig (port 0 = any free port), `engine` from openCardConjurer, `ocr` from
+ * Start the Studio. `config` from loadConfig (port 0 = any free port), `engine` from openRenderer, `ocr` from
  * ocrServer() or null. Returns { url, port, store, close() }; close() stops the server and the store, not the
  * engine or OCR (their owner closes them).
  */

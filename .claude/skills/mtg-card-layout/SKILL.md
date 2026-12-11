@@ -1,6 +1,6 @@
 ---
 name: mtg-card-layout
-description: Rules for how Card Studio lays out Magic: The Gathering cards — card name vs mana cost, type line vs set symbol, rules/flavor text box (insets, italics, text size, holo stamp, P/T box), collector line, set symbols and rarity variants, art window and placement, type line structure, and MTG text templating. Use this skill whenever changing the card renderer (src/engines/cardconjurer.js), the editor's card fields, card data (src/domain/card.js, templates.js), set symbols, or when a card renders wrong (clipped or overlapping text, wrong frame, failed render, art in the wrong place), and when writing or checking card text for a set — even if the request only says "the text looks off" or "add a field to the card".
+description: Rules for how Card Studio lays out Magic: The Gathering cards — card name vs mana cost, type line vs set symbol, rules/flavor text box (insets, italics, text size, holo stamp, P/T box), collector line, set symbols and rarity variants, art window and placement, type line structure, and MTG text templating. Use this skill whenever changing the card renderer (src/renderers/, the layout rules in src/domain/card-layout.js), the editor's card fields, card data (src/domain/card.js, templates.js), set symbols, or when a card renders wrong (clipped or overlapping text, wrong frame, failed render, art in the wrong place), and when writing or checking card text for a set — even if the request only says "the text looks off" or "add a field to the card".
 ---
 
 # MTG card layout in Card Studio
@@ -20,7 +20,8 @@ is left and shrink to fit it. When adding a new element or field, decide which s
 |---|---|
 | Frame templates (`regular`, `borderless`, `token`): CC pack, art window `artBounds`, P/T box `ptBox`, `TOKEN_FRAMES` | `generator/src/domain/templates.js` |
 | Card record fields, defaults, `toRenderText`, `applyPatch` (bulk edit / table / CSV) | `generator/src/domain/card.js` |
-| Everything drawn: text geometry, fitting, footer, holo stamp, frames | `generator/src/engines/cardconjurer.js` (inside `page.evaluate`, after `autoFrame()`) |
+| The real-card layout rules, shared by every renderer: rules text inset/italics/spacing, name vs mana cost, type line vs set symbol, P/T avoidance, holo stamp, footer lines, full-art token box, frame picking | `generator/src/domain/card-layout.js` |
+| Applying them in Card Conjurer: text geometry, fitting, layout facts | `generator/src/renderers/cardconjurer/index.js` (inside `page.evaluate`, after `autoFrame()`) |
 | Render notes shown to the user (art, name squeeze) | `generator/src/services/render-service.js` |
 | Art placement math (fit, match, zoom/offset, inverse) | `generator/src/engines/art-window.js`, `art-placement-service.js` |
 | Ready-made set symbols | `generator/set-symbols/<set>/<design>-<rarity>.svg`, `set-symbol-service.js`, generators in `generator/tools/make-*-symbols.js` |

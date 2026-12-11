@@ -5,7 +5,7 @@
 // cards.json holds the expected *extracted* fields (rules = oracle + {flavor} + flavor), like generate.js.
 import fs from 'node:fs';
 import path from 'node:path';
-import { openCardConjurer } from '../src/engines/cardconjurer.js';
+import { openRenderer } from '../src/renderers/index.js';
 import { createLogger } from '../src/util/logger.js';
 
 const log = createLogger('fixtures', { plain: true });
@@ -26,7 +26,7 @@ const CASES = [
     rules: 'Defender\n(This creature can\'t attack.)' },
 ];
 fs.mkdirSync(out, { recursive: true });
-const cc = await openCardConjurer();
+const cc = await openRenderer();
 for (const c of CASES) fs.writeFileSync(path.join(out, c.file), await cc.render({ ...c, rules: c.render }));
 await cc.close();
 fs.writeFileSync(path.join(out, 'cards.json'), JSON.stringify(CASES.map(({ render, ...c }) => c), null, 2));

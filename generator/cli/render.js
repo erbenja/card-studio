@@ -1,8 +1,8 @@
-// Re-render cards from a results JSON (from extract.js) with Card Conjurer, pairing each card with
+// Re-render cards from a results JSON (from extract.js) with the card renderer, pairing each card with
 // full-resolution art from a directory when available.
 //
 // Usage: node cli/render.js <results.json> [--art <dir>] [--out <dir>] [--template regular|borderless] [--no-fallback] [--jobs N]
-//                         [--set CODE] [--rarity C|U|R|M|S] [--year YYYY] [--language EN] [--artist NAME] [--note TEXT]
+//                         [--renderer NAME] [--set CODE] [--rarity C|U|R|M|S] [--year YYYY] [--language EN] [--artist NAME] [--note TEXT]
 //                         [--copyright TEXT] [--number auto] [--set-symbol <image>] [--no-footer] [--autofit]
 //
 // Art position: hi-res art is placed exactly where it sits on the source card (scale + offset found by image
@@ -31,7 +31,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { openCardConjurer } from '../src/engines/cardconjurer.js';
+import { openRenderer } from '../src/renderers/index.js';
 import { TEMPLATES, artBox } from '../src/domain/templates.js';
 import { footerDefaults } from '../src/domain/card.js';
 import { ArtPlacementService } from '../src/services/art-placement-service.js';
@@ -46,6 +46,7 @@ const flag = (name) => { const i = args.indexOf(name); if (i < 0) return false; 
 const artDir = opt('--art', null);
 const noFallback = flag('--no-fallback');
 const jobs = parseInt(opt('--jobs', String(defaultRenderJobs())), 10);
+const renderer = opt('--renderer', undefined);
 const forceTemplate = opt('--template', null);
 const noFooter = flag('--no-footer');
 const autofit = flag('--autofit');
@@ -145,7 +146,7 @@ for (const [i, card] of cards.entries()) {
   work.push({ card: { ...card, footer }, art, artFile, template, notes, name, setSymbol, artPlacement, renderPlacement: renderPlacement || artPlacement });
 }
 const t0 = performance.now();
-const cc = await openCardConjurer({ jobs: Math.min(jobs, Math.max(1, work.length)) });
+const cc = await openRenderer({ renderer, jobs: Math.min(jobs, Math.max(1, work.length)) });
 const manifest = await mapLimit(work, cc.jobs, async ({ card, art, artFile, template, notes, name, setSymbol, artPlacement, renderPlacement }) => {
   const t1 = performance.now();
   const png = await cc.render(card, { artPath: artFile, template, setSymbolPath: setSymbol, artPlacement: renderPlacement });

@@ -1,5 +1,5 @@
-// Card Studio desktop app (Electron main process): starts the Studio in-process with Electron's own Chromium as the
-// card renderer, and shows the Studio UI in a window. Same UI, API, services and data as `npm run studio`.
+// Card Studio desktop app (Electron main process): starts the Studio in-process with its card renderer (Card Conjurer
+// draws in Electron's own Chromium), and shows the Studio UI in a window. Same UI, API, services and data as `npm run studio`.
 //   npm run desktop                      development (uses ../cardconjurer-compact, bin/ocr, WORKSPACE if set)
 //   npm run dist:mac / dist:win          packaged app (Card Conjurer + OCR helper in the app's resources folder)
 import { app, BrowserWindow, Menu, dialog, shell } from 'electron';
@@ -23,22 +23,22 @@ let win = null;
 let running = null; // { studio, engine, ocr }
 
 async function start() {
-  const [{ loadConfig }, { openCardConjurer }, { electronDriver }, { ocrServer, ocrAvailable, ocrEngineName }, { startStudio }, { createLogger }] = await Promise.all([
-    import('../src/config.js'), import('../src/engines/cardconjurer.js'), import('../src/engines/browsers/electron.js'),
+  const [{ loadConfig }, { openRenderer }, { ocrServer, ocrAvailable, ocrEngineName }, { startStudio }, { createLogger }] = await Promise.all([
+    import('../src/config.js'), import('../src/renderers/index.js'),
     import('../src/engines/ocr.js'), import('../server/app.js'), import('../src/util/logger.js')]);
   const { startLogFiles } = await import('../src/util/log-files.js');
   const log = createLogger('desktop');
   const config = loadConfig([], { ...process.env, WORKSPACE: workspace, PORT: '0' });
   startLogFiles(config.dirs.logs);
   log.info('Card Studio desktop starting', { version: app.getVersion(), electron: process.versions.electron, platform: `${process.platform} ${process.arch}`, packaged: app.isPackaged });
-  const engine = await openCardConjurer({ driver: electronDriver, jobs: config.jobs });
+  const engine = await openRenderer({ jobs: config.jobs, handleSignals: false });
   // Chromium's own view of GPU use: "enabled" is hardware; "software"/"disabled_*" mean slow software rendering
   const gpuStatus = app.getGPUFeatureStatus();
   log.info('GPU features', { canvas2d: gpuStatus['2d_canvas'], rasterization: gpuStatus.rasterization, compositing: gpuStatus.gpu_compositing });
   const ocr = ocrAvailable() ? ocrServer() : null;
   const studio = await startStudio({ config, engine, ocr });
   running = { studio, engine, ocr };
-  log.info(`Card Studio running at ${studio.url}`, { renderers: engine.jobs, ocr: ocr ? ocrEngineName() : 'off', workspace });
+  log.info(`Card Studio running at ${studio.url}`, { renderer: engine.name, renderers: engine.jobs, ocr: ocr ? ocrEngineName() : 'off', workspace });
   return studio.url;
 }
 

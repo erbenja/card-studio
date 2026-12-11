@@ -1,6 +1,7 @@
-// Generate MTG-style cards with Card Conjurer (headless Chrome via Playwright).
-// Usage: node cli/generate.js [count=6] [outDir=./output] [seed] [--template regular|borderless] [--jobs N]
-import { openCardConjurer, TEMPLATES } from '../src/engines/cardconjurer.js';
+// Generate MTG-style cards with the card renderer.
+// Usage: node cli/generate.js [count=6] [outDir=./output] [seed] [--template regular|borderless] [--jobs N] [--renderer NAME]
+import { openRenderer } from '../src/renderers/index.js';
+import { TEMPLATES } from '../src/domain/templates.js';
 import { mapLimit, defaultRenderJobs } from '../src/util/pool.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,6 +16,8 @@ const TEMPLATE = ti > 0 ? process.argv.splice(ti, 2)[1] : 'regular';
 if (!TEMPLATES[TEMPLATE]) { log.error(`Unknown template "${TEMPLATE}" (available: ${Object.keys(TEMPLATES).join(', ')})`); process.exit(1); }
 const ji = process.argv.indexOf('--jobs');
 const JOBS = ji > 0 ? parseInt(process.argv.splice(ji, 2)[1], 10) : defaultRenderJobs();
+const ri = process.argv.indexOf('--renderer');
+const RENDERER = ri > 0 ? process.argv.splice(ri, 2)[1] : undefined;
 const COUNT = parseInt(process.argv[2] || '6', 10);
 const OUT = path.resolve(process.argv[3] || path.join(here, '..', 'output'));
 let seed = parseInt(process.argv[4] || String(Date.now() % 1e9), 10);
@@ -97,7 +100,7 @@ function randomCard() {
 fs.mkdirSync(OUT, { recursive: true });
 const cards = Array.from({ length: COUNT }, randomCard); // drawn up front so the seed fully determines the set
 const t0 = performance.now();
-const cc = await openCardConjurer({ jobs: Math.min(JOBS, COUNT) });
+const cc = await openRenderer({ renderer: RENDERER, jobs: Math.min(JOBS, COUNT) });
 const manifest = await mapLimit(cards, cc.jobs, async (c, i) => {
   const t1 = performance.now();
   const png = await cc.render(c, { template: TEMPLATE });

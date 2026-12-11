@@ -275,7 +275,7 @@ Portrait art suits `borderless`.
 
 Rules text is set like printed cards rather than Card Conjurer's defaults: text area, maximum size, leading and the
 paragraph and flavor-divider gaps were tuned against scans of real M15 cards rendered with the same text (same line
-breaks, line widths within ~10 px, positions within ~6 px). See `RULES_INSET` in `src/engines/cardconjurer.js`. Reminder text
+breaks, line widths within ~10 px, positions within ~6 px). See `RULES_INSET` in `src/domain/card-layout.js`. Reminder text
 `(…)` and ability words (`Landfall — …`) are italicized automatically unless the text already has `{i}` tags.
 
 `node cli/examples.js <art> [--template borderless] [--out dir] [--jobs N]` renders every color as a regular and a legendary

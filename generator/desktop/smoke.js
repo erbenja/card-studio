@@ -14,10 +14,9 @@ const opt = (name) => { const i = args.indexOf(name); return i < 0 ? null : args
 
 async function main() {
   await app.whenReady();
-  const { openCardConjurer } = await import('../src/engines/cardconjurer.js');
-  const { electronDriver } = await import('../src/engines/browsers/electron.js');
+  const { openRenderer } = await import('../src/renderers/index.js');
   const { ocrAvailable, ocrOnce } = await import('../src/engines/ocr.js');
-  const cc = await openCardConjurer({ driver: electronDriver, jobs: 2 });
+  const cc = await openRenderer({ jobs: 2, handleSignals: false });
   try {
     if (opt('--cards')) {
       const out = path.resolve(opt('--out') || 'electron-renders');

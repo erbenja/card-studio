@@ -31,4 +31,3 @@ export function createPlaywrightDriver({ handleSignals = true } = {}) {
   },
   };
 }
-export const playwrightDriver = createPlaywrightDriver();

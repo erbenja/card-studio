@@ -94,7 +94,7 @@ test('rules text size: a factor of the normal size, kept between 60% and 140%; b
 });
 
 test('rules text: {Q} from Oracle text becomes Card Conjurer\'s untap symbol', async () => {
-  const { realCardRules } = await import('../src/engines/cardconjurer.js');
+  const { realCardRules } = await import('../src/domain/card-layout.js');
   assert.match(realCardRules('{1}, {Q}: Untap it. {q}'), /^\{1\}, \{untap\}: Untap it\. \{untap\}$/);
 });
 
@@ -102,7 +102,7 @@ test('rules text: {Q} from Oracle text becomes Card Conjurer\'s untap symbol', a
 // (MPlantin) or borrows the letters from a system font (Beleren, Gotham). Reads each font's character map.
 test('the card fonts contain every Czech and Turkish letter', async () => {
   const fs = await import('node:fs'), path = await import('node:path');
-  const { CC_ROOT } = await import('../src/engines/cardconjurer.js');
+  const { CC_ROOT } = await import('../src/renderers/cardconjurer/index.js');
   const codepoints = (buf) => {
     const tables = buf.readUInt16BE(4), out = new Set();
     let cmap = -1;
