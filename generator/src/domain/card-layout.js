@@ -74,6 +74,20 @@ export function dropUndrawableTags(c) {
   return { card: out, dropped };
 }
 
+// ---------- the card as a renderer draws it ----------
+
+/**
+ * A card ready to draw, the same for every renderer: the undrawable Text tags dropped, the footer's rarity in upper
+ * case, rules text as on real cards. → {card (as drawn), pick (what frames are picked from: its own rules text),
+ * footer (or null), dropped (the Text tags removed)}.
+ */
+export function cardToDraw(card) {
+  const { card: cleaned, dropped } = dropUndrawableTags(card);
+  const footer = cleaned.footer ? { ...cleaned.footer, rarity: (cleaned.footer.rarity || '').toUpperCase() } : null;
+  const pick = { mana: cleaned.mana, type: cleaned.type, rules: cleaned.rules || '', pt: cleaned.pt, tokenColor: cleaned.tokenColor };
+  return { card: { ...cleaned, rules: realCardRules(cleaned.rules || '') }, pick, footer, dropped };
+}
+
 // ---------- name and mana cost ----------
 
 /** Room between the end of the name and the first mana symbol (about a third of a symbol). */

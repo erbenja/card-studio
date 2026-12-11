@@ -37,11 +37,11 @@ const measureContext = () => (measurer ??= createCanvas(4, 4).getContext('2d'));
  */
 export function writeText(textObject, target, state, { prePT = null } = {}) {
   const startSize = scaleHeight(textObject.size) || scaleHeight(0.038);
-  const text = prepare(textObject, state);
+  const words = prepare(textObject, state);
   // find the size it fits at without drawing, then draw it at that size
   let size = startSize, out;
   for (;;) {
-    out = layout(textObject, text, state, size, startSize, null, null);
+    out = layout(textObject, words, state, { size, startSize });
     if (out.fits) break;
     size = out.retry;
   }
@@ -49,7 +49,7 @@ export function writeText(textObject, target, state, { prePT = null } = {}) {
     // drawn straight on the target where the measuring put each line, unless the text needs the line and paragraph
     // canvases: a {roll} table (shaded rows under the text) or turned text
     const direct = !out.roll && !out.rotation ? out.place : null;
-    out = layout(textObject, text, state, size, startSize, target, prePT, direct);
+    out = layout(textObject, words, state, { size, startSize, target, prePT, direct });
   }
   return {
     lines: out.lines.map((l) => l.text.trimEnd()), size: size + parseInt(textObject.fontSize || '0'), toPrePT: out.toPrePT, ink: out.ink,
@@ -75,12 +75,13 @@ function prepare(textObject, state) {
 }
 
 /**
- * One try at a text size (Card Conjurer's outer loop). Without a target nothing is drawn. direct: where the measuring
+ * One try at a text size (Card Conjurer's outer loop): size, the box's own text size startSize (the line canvas's
+ * height comes from it). Without a target nothing is drawn; prePT: where a {roll} table goes. direct: where the measuring
  * put the paragraph ({dx, dy}): each line is drawn there on the target, with no line or paragraph canvas. → {fits:
  * false, retry: the next size} or {fits: true, lines, ink, toPrePT, roll: a {roll} table was laid out, rotation,
  * place: {dx, dy}}.
  */
-function layout(textObject, splitText, state, startingTextSize, canvasSize, target, prePT, direct = null) {
+function layout(textObject, splitText, state, { size: startingTextSize, startSize, target = null, prePT = null, direct = null }) {
   const draw = !!target;
   const textX = scaleX(textObject.x) || scaleX(0);
   const textY = scaleY(textObject.y) || scaleY(0);
@@ -116,7 +117,7 @@ function layout(textObject, splitText, state, startingTextSize, canvasSize, targ
   else if (draw) {
     paragraphCanvas = createCanvas(textWidth + 2 * canvasMargin, textHeight + 2 * canvasMargin);
     paragraphContext = paragraphCanvas.getContext('2d');
-    lineCanvas = createCanvas(textWidth + 2 * canvasMargin, canvasSize + 2 * canvasMargin);
+    lineCanvas = createCanvas(textWidth + 2 * canvasMargin, startSize + 2 * canvasMargin);
     lineContext = lineCanvas.getContext('2d');
   } else lineContext = measureContext();
   const lc = lineContext;

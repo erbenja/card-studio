@@ -20,5 +20,6 @@ export const FRAME_VERSIONS = {
   },
 };
 
-/** The templates the built-in renderer can draw (the others fail with a clear error). */
-export const SKIA_TEMPLATES = Object.keys(TEMPLATES).filter((t) => FRAME_VERSIONS[TEMPLATES[t].version] && !TEMPLATES[t].token);
+/** The templates the built-in renderer can draw (the others fail with a clear error): each added once it passes the golden cards. */
+export const SKIA_TEMPLATES = ['regular'];
+for (const t of SKIA_TEMPLATES) if (!FRAME_VERSIONS[TEMPLATES[t].version]) throw new Error(`no frame version for the "${t}" template`);

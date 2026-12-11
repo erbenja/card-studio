@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defaultSetSymbol } from '../../engines/setsymbol.js';
 import { TEMPLATES } from '../../domain/templates.js';
-import { dropUndrawableTags, realCardRules } from '../../domain/card-layout.js';
+import { cardToDraw } from '../../domain/card-layout.js';
 import { createLogger } from '../../util/logger.js';
 import { CC_ROOT } from '../../config.js';
 
@@ -124,14 +124,13 @@ async function openInstance(base, files, driver, verbose) {
   async function render(card, { artPath = null, template = 'regular', setSymbolPath = null, artPlacement = null } = {}) {
     const tpl = TEMPLATES[template];
     if (!tpl) throw new Error(`unknown template "${template}" (available: ${Object.keys(TEMPLATES).join(', ')})`);
-    const { card: cleaned, dropped } = dropUndrawableTags(card);
+    const { card: c, pick, footer, dropped } = cardToDraw(card);
     let artUrl = '/img/blank.png';
     if (artPath) {
       const id = String(files.size);
       files.set(id, path.resolve(artPath));
       artUrl = `/__file/${id}/${encodeURIComponent(path.basename(artPath))}`;
     }
-    const footer = cleaned.footer ? { ...cleaned.footer, rarity: (cleaned.footer.rarity || '').toUpperCase() } : null;
     let symbolUrl = '/img/blank.png';
     if (footer && setSymbolPath) {
       const id = String(files.size);
@@ -139,9 +138,6 @@ async function openInstance(base, files, driver, verbose) {
       symbolUrl = `/__file/${id}/${encodeURIComponent(path.basename(setSymbolPath))}`;
     } else if (footer) symbolUrl = defaultSetSymbol(footer.rarity);
     const t0 = performance.now();
-    // the card as frames are picked from it (its own rules text), and as it is drawn (rules text as on real cards)
-    const pick = { mana: cleaned.mana, type: cleaned.type, rules: cleaned.rules || '', pt: cleaned.pt, tokenColor: cleaned.tokenColor };
-    const c = { ...cleaned, rules: realCardRules(cleaned.rules || '') };
     const result = await page.evaluate(async ({ c, pick, template, tpl, footer, symbolUrl, artUrl, artPlacement }) => {
       const L = await import('/__lib/card-layout.js');
       const stamped = L.isStamped(c, footer);

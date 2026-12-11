@@ -5,16 +5,16 @@ import fs from 'node:fs';
 import { createCanvas } from '@napi-rs/canvas';
 import { TEMPLATES, CARD_SIZE } from '../../domain/templates.js';
 import {
-  scaleWidth, scaleHeight, dropUndrawableTags, realCardRules, isStamped, pickFrames, withHoloStamp, ptText, footerLines,
+  scaleWidth, scaleHeight, cardToDraw, isStamped, pickFrames, withHoloStamp, ptText, footerLines,
   typeWidth, manaCostWidth, nameWidth, nameFit, rulesBox, ptMatters, runsIntoPt, ptAvoidedHeight,
 } from '../../domain/card-layout.js';
 import { defaultSetSymbol } from '../../engines/setsymbol.js';
-import { FRAME_VERSIONS, SKIA_TEMPLATES } from './frame-versions.js';
+import { FRAME_VERSIONS } from './frame-versions.js';
+import { CORNER_CUTOUT } from '../card-pack.js';
 import { writeText, textState } from './text-engine.js';
 import { decode } from './assets.js';
 
 const [W, H] = CARD_SIZE;
-const scaleX = scaleWidth, scaleY = scaleHeight; // no card margins
 /** Text boxes in the order Card Conjurer draws them, and the layout facts' name for each. */
 const TEXT_FACTS = { mana: null, title: 'name', type: 'type', rules: 'rules', pt: 'pt' };
 /** Collector lines Card Conjurer never writes (its own trademark and site lines). */
@@ -25,18 +25,12 @@ const SKIPPED_FOOTER = ['NOT FOR SALE', 'Wizards of the Coast', 'CardConjurer.co
  * ptAvoided, tokenText, textDropped, layoutFacts, prof}.
  */
 export function drawCard(assets, card, { artPath = null, template = 'regular', setSymbolPath = null, artPlacement = null } = {}) {
-  const tpl = TEMPLATES[template];
-  if (!tpl) throw new Error(`unknown template "${template}" (available: ${Object.keys(TEMPLATES).join(', ')})`);
-  if (!SKIA_TEMPLATES.includes(template)) throw new Error(`the built-in renderer can't draw the "${template}" template yet (it draws: ${SKIA_TEMPLATES.join(', ')})`);
+  const tpl = TEMPLATES[template]; // one the renderer draws (checked before the card was sent to the worker)
   const version = FRAME_VERSIONS[tpl.version];
   const prof = {}; let tp = performance.now();
   const lap = (k) => { const n = performance.now(); prof[k] = Math.round(n - tp); tp = n; };
 
-  const { card: cleaned, dropped } = dropUndrawableTags(card);
-  const footer = cleaned.footer ? { ...cleaned.footer, rarity: (cleaned.footer.rarity || '').toUpperCase() } : null;
-  // the card as frames are picked from it (its own rules text), and as it is drawn (rules text as on real cards)
-  const pick = { mana: cleaned.mana, type: cleaned.type, rules: cleaned.rules || '', pt: cleaned.pt, tokenColor: cleaned.tokenColor };
-  const c = { ...cleaned, rules: realCardRules(cleaned.rules || '') };
+  const { card: c, pick, footer, dropped } = cardToDraw(card);
   const stamped = isStamped(c, footer);
   const picked = pickFrames(pick, template, tpl.pack);
   const frames = stamped && picked.length ? withHoloStamp(picked, c, template) : picked;
@@ -121,7 +115,7 @@ export function drawCard(assets, card, { artPath = null, template = 'regular', s
   cardText.replay(ctx);
   if (symbol) ctx.drawImage(symbol.img, symbol.x, symbol.y, symbol.img.width * symbol.zoom, symbol.img.height * symbol.zoom);
   footerText.replay(ctx);
-  cutCorners(ctx, assets.image('/img/frames/cornerCutout.png'));
+  cutCorners(ctx, assets.image(CORNER_CUTOUT));
   lap('drawCard');
 
   return {
@@ -138,21 +132,21 @@ function placeArt(art, b, placement) {
   if (placement) return { x: placement.x * W, y: placement.y * H, zoom: placement.scale };
   if (art.width / art.height > scaleWidth(b.width) / scaleHeight(b.height)) {
     const zoom = Number((scaleHeight(b.height) / art.height * 100).toFixed(1)) / 100;
-    return { y: Math.round(scaleY(b.y)), zoom, x: Math.round(scaleX(b.x) - (zoom * art.width - scaleWidth(b.width)) / 2) };
+    return { y: Math.round(scaleHeight(b.y)), zoom, x: Math.round(scaleWidth(b.x) - (zoom * art.width - scaleWidth(b.width)) / 2) };
   }
   const zoom = Number((scaleWidth(b.width) / art.width * 100).toFixed(1)) / 100;
-  return { x: Math.round(scaleX(b.x)), zoom, y: Math.round(scaleY(b.y) - (zoom * art.height - scaleHeight(b.height)) / 2) };
+  return { x: Math.round(scaleWidth(b.x)), zoom, y: Math.round(scaleHeight(b.y) - (zoom * art.height - scaleHeight(b.height)) / 2) };
 }
 
 /** Card Conjurer's resetSetSymbol: the symbol fitted inside its box, aligned as the box says. → {x, y, zoom}. */
 function placeSetSymbol(img, b) {
   const zoom = Number((img.width / img.height > scaleWidth(b.width) / scaleHeight(b.height)
     ? scaleWidth(b.width) / img.width * 100 : scaleHeight(b.height) / img.height * 100).toFixed(1)) / 100;
-  let x = Math.round(scaleX(b.x)), y = Math.round(scaleY(b.y));
-  if (b.horizontal === 'center') x = Math.round(scaleX(b.x) - (img.width * zoom) / 2);
-  else if (b.horizontal === 'right') x = Math.round(scaleX(b.x) - img.width * zoom);
-  if (b.vertical === 'center') y = Math.round(scaleY(b.y) - (img.height * zoom) / 2);
-  else if (b.vertical === 'bottom') y = Math.round(scaleY(b.y) - img.height * zoom);
+  let x = Math.round(scaleWidth(b.x)), y = Math.round(scaleHeight(b.y));
+  if (b.horizontal === 'center') x = Math.round(scaleWidth(b.x) - (img.width * zoom) / 2);
+  else if (b.horizontal === 'right') x = Math.round(scaleWidth(b.x) - img.width * zoom);
+  if (b.vertical === 'center') y = Math.round(scaleHeight(b.y) - (img.height * zoom) / 2);
+  else if (b.vertical === 'bottom') y = Math.round(scaleHeight(b.y) - img.height * zoom);
   return { x, y, zoom };
 }
 
@@ -196,7 +190,7 @@ function drawFrames(ctx, frames, assets, prePT) {
     if (!img) throw new Error(`frame image ${f.src} doesn't exist (Card Conjurer can't draw this card either)`);
     if (!prePTDrawn && f.name.includes('Power/Toughness')) { prePT.replay(ctx); prePTDrawn = true; }
     const b = f.bounds || {};
-    const x = Math.round(scaleX(b.x || 0)), y = Math.round(scaleY(b.y || 0));
+    const x = Math.round(scaleWidth(b.x || 0)), y = Math.round(scaleHeight(b.y || 0));
     const w = Math.round(scaleWidth(b.width || 1)), h = Math.round(scaleHeight(b.height || 1));
     if (!f.masks?.length && !f.erase) { ctx.drawImage(img, x, y, w, h); continue; }
     // the frame on a layer, kept only where every mask is. The layer covers only where the frame and its masks are

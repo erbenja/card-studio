@@ -2,6 +2,7 @@
 // path Card Conjurer serves them at, decoded once and kept, the mana symbols by code, and the fonts. Runs in a worker.
 import fs from 'node:fs';
 import { Image, GlobalFonts } from '@napi-rs/canvas';
+import path from 'node:path';
 import { readCardPack, packFile } from '../card-pack.js';
 
 /**
@@ -28,7 +29,7 @@ const IMAGE_CACHE = 48;
 /** Open the pack: register its fonts and index its mana symbols. → assets {image(src), maskRegion(src), manaSymbol(code), pack}. */
 export function openAssets(dir) {
   const pack = readCardPack(dir);
-  for (const [family, file] of Object.entries(pack.fonts)) GlobalFonts.registerFromPath(`${pack.dir}/${file}`, family);
+  for (const [family, file] of Object.entries(pack.fonts)) GlobalFonts.registerFromPath(path.join(pack.dir, file), family);
   const images = new Map(); // src → Image, least recently used first
 
   /** The image at a Card Conjurer path ("/img/…"), from the pack; null for an image Card Conjurer lacks too. */

@@ -2,14 +2,12 @@
 // switch picks (CARD_RENDERER), or every renderer when it isn't set: Card Conjurer needs Google Chrome.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { openRenderer, rendererName, RENDERER_NAMES } from '../src/renderers/index.js';
-import { CARD_RENDERER } from '../src/config.js';
-import { browserTestSkip, longTestSkip } from './studio-helper.js';
+import { openRenderer, rendererName } from '../src/renderers/index.js';
+import { renderersUnderTest } from './studio-helper.js';
 
 const frameNames = (png) => png.layoutFacts.frames.map((f) => f.name);
 
-for (const name of CARD_RENDERER ? [rendererName()] : RENDERER_NAMES) {
-  const skip = name === 'cardconjurer' ? await browserTestSkip() : longTestSkip;
+for (const { name, skip } of await renderersUnderTest()) {
   const renderer = skip ? null : await openRenderer({ renderer: name, jobs: 2 });
   after(async () => { await renderer?.close(); });
 

@@ -45,6 +45,16 @@ export async function startStudio({ settings = null } = {}) {
 export const longTestSkip = process.env.SKIP_LONG_TESTS ? 'long tests are off (SKIP_LONG_TESTS)' : false;
 
 /**
+ * The renderers a renderer test checks: the one CARD_RENDERER names, or every renderer when it isn't set. → [{name,
+ * skip}]: skip is false, or why that renderer's tests skip (Card Conjurer needs Chrome; both are long tests).
+ */
+export async function renderersUnderTest() {
+  const { rendererName, RENDERER_NAMES } = await import('../src/renderers/index.js');
+  const names = process.env.CARD_RENDERER ? [rendererName()] : RENDERER_NAMES;
+  return Promise.all(names.map(async (name) => ({ name, skip: name === 'cardconjurer' ? await browserTestSkip() : longTestSkip })));
+}
+
+/**
  * The `skip` option for a browser (UI) test: false to run it, or why it skips. Browser tests are long tests (see
  * longTestSkip), and they skip when Google Chrome can't be launched.
  */

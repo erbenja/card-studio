@@ -22,6 +22,7 @@ is left and shrink to fit it. When adding a new element or field, decide which s
 | Card record fields, defaults, `toRenderText`, `applyPatch` (bulk edit / table / CSV) | `generator/src/domain/card.js` |
 | The real-card layout rules, shared by every renderer: rules text inset/italics/spacing, name vs mana cost, type line vs set symbol, P/T avoidance, holo stamp, footer lines, full-art token box, frame picking | `generator/src/domain/card-layout.js` |
 | Applying them in Card Conjurer: text geometry, fitting, layout facts | `generator/src/renderers/cardconjurer/index.js` (inside `page.evaluate`, after `autoFrame()`) |
+| Applying them in the built-in renderer: text geometry, fitting, layout facts; Card Conjurer's page code it ports (art fit, set symbol fit, text engine, frame versions' boxes) | `generator/src/renderers/skia/draw-card.js`, `text-engine.js`, `frame-versions.js` |
 | Render notes shown to the user (art, name squeeze) | `generator/src/services/render-service.js` |
 | Art placement math (fit, match, zoom/offset, inverse) | `generator/src/engines/art-window.js`, `art-placement-service.js` |
 | Ready-made set symbols | `generator/set-symbols/<set>/<design>-<rarity>.svg`, `set-symbol-service.js`, generators in `generator/tools/make-*-symbols.js` |

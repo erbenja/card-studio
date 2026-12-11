@@ -220,10 +220,11 @@ test('studio API', { timeout: 180_000 }, async (t) => {
 
   // bulk edit: saved at once without rendering, then re-rendered by the background re-render job
   const before = (await json(`/api/cards/${saved.id}`)).body.updated;
-  const newTemplate = draws('borderless') ? 'borderless' : 'regular';
-  assert.deepEqual((await json(`/api/cards/${saved.id}/patch`, { method: 'POST', body: { template: newTemplate, footer: { set: 'tst', number: '007' } } })).body, { ok: true });
+  // the frame changes too, when the renderer can draw the other one
+  const frameChange = draws('borderless') ? { template: 'borderless' } : {};
+  assert.deepEqual((await json(`/api/cards/${saved.id}/patch`, { method: 'POST', body: { ...frameChange, footer: { set: 'tst', number: '007' } } })).body, { ok: true });
   const patchedRec = (await json(`/api/cards/${saved.id}`)).body, patched = patchedRec.card;
-  assert.equal(patched.template, newTemplate); assert.equal(patched.footer.set, 'TST'); assert.equal(patched.footer.number, '007');
+  if (frameChange.template) assert.equal(patched.template, 'borderless'); assert.equal(patched.footer.set, 'TST'); assert.equal(patched.footer.number, '007');
   assert.notEqual(patchedRec.updated, before);
   let rr = (await json('/api/rerender', { method: 'POST', body: { action: 'status', ids: [saved.id] } })).body;
   assert.ok(rr.pending === 1 || rr.job?.done >= 1, JSON.stringify(rr)); // queued (or already re-rendered)

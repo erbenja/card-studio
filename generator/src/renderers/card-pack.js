@@ -26,8 +26,10 @@ export const PACK_FONTS = {
   palatino: 'Palatino Font.ttf', souvenir: 'Souvenir-Itc-T-OT-Bold.otf', gillsans: 'Gill Sans Medium.otf', gillsansbold: 'Gill Sans Condensed Bold.otf',
   neosans: 'NeoSansProRegular.OTF', neosansitalic: 'NeoSansProItalic.OTF', invocation: 'Invocation.ttf', phyrexian: 'phy.woff2',
 };
-/** Images every card is drawn with, whatever its frames: the cutout that rounds the card's corners. */
-export const CARD_IMAGES = ['/img/frames/cornerCutout.png'];
+/** The cutout that rounds the card's corners. */
+export const CORNER_CUTOUT = '/img/frames/cornerCutout.png';
+/** Images every card is drawn with, whatever its frames. */
+export const CARD_IMAGES = [CORNER_CUTOUT];
 
 /** The fonts Card Conjurer's Czech and Turkish letter patch is for (tools/patch-card-fonts.py). */
 export const PATCHED_FONTS = ['belerenb', 'belerenbsc', 'mplantin', 'mplantini', 'gothammedium'];

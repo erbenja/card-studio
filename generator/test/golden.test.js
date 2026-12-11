@@ -6,9 +6,8 @@
 // layout is meant).
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { openRenderer, rendererName, RENDERER_NAMES } from '../src/renderers/index.js';
-import { CARD_RENDERER } from '../src/config.js';
-import { browserTestSkip, longTestSkip } from './studio-helper.js';
+import { openRenderer } from '../src/renderers/index.js';
+import { renderersUnderTest } from './studio-helper.js';
 import { GOLDEN } from './golden/cards.js';
 import { renderGolden, readBaseline, pixelDiff, PIXEL_TOLERANCE } from './golden/golden.js';
 
@@ -18,8 +17,7 @@ test('the baseline has every golden card, and only those', () => {
   assert.deepEqual(Object.keys(baseline.facts).sort(), GOLDEN.map((g) => g.id).sort());
 });
 
-for (const name of CARD_RENDERER ? [rendererName()] : RENDERER_NAMES) {
-  const skip = name === 'cardconjurer' ? await browserTestSkip() : longTestSkip;
+for (const { name, skip } of await renderersUnderTest()) {
   const renderer = skip ? null : await openRenderer({ renderer: name, jobs: 4 });
   after(async () => { await renderer?.close(); });
   // start every render now: the renderer spreads them over its jobs, and each test below waits for its own

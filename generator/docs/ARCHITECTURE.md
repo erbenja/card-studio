@@ -163,7 +163,9 @@ where its masks are; the last few frame stacks are kept, so a card being edited 
 the set symbol, the collector footer, the corners cut out. `text-engine.js` is Card Conjurer's text engine ported:
 every Text tag but `{elemid…}`, shrink-to-fit and one-line text, recording each line's text and ink. The P/T rule uses
 that ink (`runsIntoPt` in the layout module) instead of a test draw. `frame-versions.js` holds each Card Conjurer frame
-version's art window, set symbol box and text boxes. The PNG is encoded in the worker (zlib level 1, Paeth filter,
+version's art window, set symbol box and text boxes. What stays in the renderer is Card Conjurer's own page code it ports (fitting
+the art and the set symbol, the text engine, the corner cutout), not real-card rules: those come from the layout
+module, and `cardToDraw` prepares the card the same way for both renderers. The PNG is encoded in the worker (zlib level 1, Paeth filter,
 measured in `index.js`), and the raw RGBA comes back with it (`png.pixels`) so the Card library thumbnail is made without
 decoding the PNG. Text is drawn in Skia's portable mode, so layout facts and pixels don't depend on the OS.
 

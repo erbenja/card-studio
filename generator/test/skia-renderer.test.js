@@ -36,6 +36,18 @@ test('a lossless 2010×2814 PNG, with the same image as raw pixels for the thumb
   assert.ok(png.prof.total > 0 && png.prof.encode > 0, 'per-phase times');
 });
 
+test('the Card library thumbnail is made from the raw pixels, without decoding the PNG', { skip: longTestSkip }, async () => {
+  const { CardService } = await import('../src/services/card-service.js');
+  const png = await renderer.render(CARD, { template: 'regular' });
+  const written = new Map();
+  const service = new CardService({ cardImages: { write: async (k, v) => { written.set(k, v); } } });
+  // the PNG bytes broken: only the raw pixels can make the thumbnail
+  const broken = Object.assign(Buffer.from('not a png'), { pixels: png.pixels });
+  await service.writeImages('x', broken);
+  const thumb = await sharp(written.get('x.webp')).metadata();
+  assert.deepEqual([thumb.format, thumb.width], ['webp', 300]);
+});
+
 test('the main thread stays responsive while cards are drawn (they are drawn in worker threads)', { skip: longTestSkip }, async () => {
   let last = performance.now(), worst = 0;
   const tick = setInterval(() => { const now = performance.now(); worst = Math.max(worst, now - last); last = now; }, 5);
