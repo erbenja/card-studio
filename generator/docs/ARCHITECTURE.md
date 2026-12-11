@@ -179,7 +179,8 @@ helper as `extraResources`, sharp unpacked from the archive, ad-hoc macOS signat
 | Setting | Flag | Env | Default |
 |---|---|---|---|
 | port | `--port` | `PORT` | 4300 |
-| renderers (headless Chrome instances) | `--jobs` | `JOBS` | 2 |
+| cards rendered at once | `--jobs` | `JOBS` | 2 |
+| card renderer | `--renderer` (CLIs) | `CARD_RENDERER` | `cardconjurer` |
 | workspace folder | `--workspace` | `WORKSPACE` | `./workspace` |
 | Card Conjurer folder | | `CC_ROOT` | `../cardconjurer-compact` if built, else `../cardconjurer` |
 | OCR helper | | `OCR_BIN` | `bin/ocr` (macOS), `tools/ocr.ps1` (Windows) |
@@ -195,7 +196,7 @@ fields object; `child(name)` nests scopes (`studio:render`). Warnings and errors
   `debug` (`LOG_LEVEL=debug`). `LOG_FORMAT=json` writes one JSON object per line for log tools.
 - CLIs use `createLogger(name, { plain: true })`: their report prints as plain lines. `cli/extract.js --debug`
   turns on the extractor's debug output (also in its worker threads).
-- Engines log under their own scope (`cardconjurer`, `extract`, `symbols`).
+- Renderers and engines log under their own scope (`cardconjurer`, `extract`, `symbols`).
 
 ## Adding things
 
@@ -210,6 +211,7 @@ fields object; `child(name)` nests scopes (`studio:render`). Warnings and errors
 `npm test` (Node's built-in test runner):
 
 - `test/domain.test.js`: card rules (render text, footer defaults, bulk patch, download names).
+- `test/renderer.test.js`: the Renderer seam: frames picked, text lines, sizes and boxes, dropped Text tags, the switch.
 - `test/store.test.js`: the SQLite store (cards, art, blobs, reopening).
 - `test/logger.test.js`: formats, levels, scopes.
 - `test/api-smoke.test.js`: starts the Studio on a temporary workspace and exercises every endpoint

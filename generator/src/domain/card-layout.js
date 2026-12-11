@@ -299,7 +299,6 @@ const TOKEN_FRAME_SRC = {
   'TokenTextless-1': (l) => `/img/frames/token/textless/tokenFrame${l}Textless.png`,
   TokenTextlessBorderless: (l) => `/img/frames/token/textless-borderless/tokenFrame${l}Textless.png`,
 };
-const PT_LETTER = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G', Multicolored: 'M', Artifact: 'A', Colorless: 'C' };
 /** The token color a card uses: its own, or artifact. */
 export const tokenColorOf = (c) => (TOKEN_FRAMES[c.tokenColor] ? c.tokenColor : 'A');
 
@@ -315,7 +314,7 @@ export function pickFrames(c, template, pack = TEMPLATES[template].pack) {
   if (tpl.token) {
     const names = TOKEN_FRAMES[tokenColorOf(c)];
     const frame = { name: `${names.frame} Frame`, src: TOKEN_FRAME_SRC[pack](tokenColorOf(c)), masks: [] };
-    const pt = c.pt && { name: `${names.pt} Power/Toughness`, src: `/img/frames/m15/regular/m15PT${PT_LETTER[names.pt]}.png`, masks: [], bounds: { x: 0.7573, y: 0.8848, width: 0.188, height: 0.0733 } };
+    const pt = c.pt && { name: `${names.pt} Power/Toughness`, src: `/img/frames/m15/regular/m15PT${LETTER[names.pt]}.png`, masks: [], bounds: { x: 0.7573, y: 0.8848, width: 0.188, height: 0.0733 } };
     return [frame, pt].filter(Boolean);
   }
   const type = framePickType(c.type), mana = framePickCost(c.mana), borderless = pack === 'Borderless';

@@ -24,6 +24,8 @@
 //         droppedTags: the Text tags no renderer draws ({elemid…}), as written in the card
 //   close() → stops the renderer.
 
+import { CARD_RENDERER } from '../config.js';
+
 /** The renderers, by the name the switch uses. */
 const RENDERERS = {
   cardconjurer: async (options) => (await import('./cardconjurer/index.js')).openCardConjurer(options),
@@ -32,7 +34,7 @@ export const RENDERER_NAMES = Object.keys(RENDERERS);
 export const DEFAULT_RENDERER = 'cardconjurer';
 
 /** The renderer the switch picks: name (a CLI flag), else CARD_RENDERER, else the default. Throws for an unknown one. */
-export function rendererName(name = process.env.CARD_RENDERER) {
+export function rendererName(name = CARD_RENDERER) {
   const n = name || DEFAULT_RENDERER;
   if (!RENDERERS[n]) throw new Error(`unknown renderer "${n}" (available: ${RENDERER_NAMES.join(', ')})`);
   return n;

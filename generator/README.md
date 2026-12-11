@@ -278,7 +278,7 @@ paragraph and flavor-divider gaps were tuned against scans of real M15 cards ren
 breaks, line widths within ~10 px, positions within ~6 px). See `RULES_INSET` in `src/domain/card-layout.js`. Reminder text
 `(…)` and ability words (`Landfall — …`) are italicized automatically unless the text already has `{i}` tags.
 
-`node cli/examples.js <art> [--template borderless] [--out dir] [--jobs N]` renders every color as a regular and a legendary
+`node cli/examples.js <art> [--template borderless] [--out dir] [--jobs N] [--renderer NAME]` renders every color as a regular and a legendary
 card (some with flavor text, all with footers; rarities cycle C/U/R/M), plus `contact-sheet.png`.
 See `examples/borderless/` and `examples/regular/`.
 

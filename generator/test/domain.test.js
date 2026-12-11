@@ -102,7 +102,7 @@ test('rules text: {Q} from Oracle text becomes Card Conjurer\'s untap symbol', a
 // (MPlantin) or borrows the letters from a system font (Beleren, Gotham). Reads each font's character map.
 test('the card fonts contain every Czech and Turkish letter', async () => {
   const fs = await import('node:fs'), path = await import('node:path');
-  const { CC_ROOT } = await import('../src/renderers/cardconjurer/index.js');
+  const { CC_ROOT } = await import('../src/config.js');
   const codepoints = (buf) => {
     const tables = buf.readUInt16BE(4), out = new Set();
     let cmap = -1;

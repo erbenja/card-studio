@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import { createStore } from '../src/data/index.js';
 import { createServices } from '../src/services/index.js';
-import { CC_ROOT } from '../src/renderers/cardconjurer/index.js';
+import { CC_ROOT } from '../src/config.js';
 import { createRouter } from './router.js';
 import endpoints from './endpoints/index.js';
 import { createLogger } from '../src/util/logger.js';

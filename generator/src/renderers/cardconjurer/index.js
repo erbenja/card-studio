@@ -11,13 +11,9 @@ import { defaultSetSymbol } from '../../engines/setsymbol.js';
 import { TEMPLATES } from '../../domain/templates.js';
 import { dropUndrawableTags, realCardRules } from '../../domain/card-layout.js';
 import { createLogger } from '../../util/logger.js';
+import { CC_ROOT } from '../../config.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const REPO = path.resolve(here, '../../../..');
-// Card Conjurer folder: CC_ROOT env, else the compact copy (tools/compact-cardconjurer.js) if built, else the full checkout.
-export const CC_ROOT = process.env.CC_ROOT ? path.resolve(process.env.CC_ROOT)
-  : [path.join(REPO, 'cardconjurer-compact'), path.join(REPO, 'cardconjurer')]
-    .find((d) => fs.existsSync(path.join(d, 'creator', 'index.html'))) || path.join(REPO, 'cardconjurer');
 // The layout module and what it imports, served to the page under /__lib/ (it imports them from there)
 const DOMAIN = path.resolve(here, '../../domain');
 const LIB = new Map(['card-layout.js', 'templates.js'].map((f) => [f, path.join(DOMAIN, f)]));
@@ -221,10 +217,10 @@ async function openInstance(base, files, driver, verbose) {
         card.frames = [];
         document.querySelector('#autoFrame').value = spec.pack;
         // the frames the layout module picks (drawing order); Card Conjurer keeps card.frames top first
-        let expected = L.pickFrames(pick, template, spec.pack);
-        if (stamped && expected.length) expected = L.withHoloStamp(expected, c, template);
+        const picked = L.pickFrames(pick, template, spec.pack);
+        const expected = stamped && picked.length ? L.withHoloStamp(picked, c, template) : picked;
         if (tpl.token) { // Card Conjurer has no autoFrame for tokens: the module's frames are drawn
-          card.frames = L.pickFrames(pick, template, spec.pack).reverse();
+          card.frames = picked.slice().reverse();
           for (const f of card.frames) addFrame([], f);
         } else {
           // Card Conjurer's autoFrame picks the frames; the module's pick is checked against them below. It is fed what
